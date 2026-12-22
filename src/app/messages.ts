@@ -1,0 +1,67 @@
+import type { ErrorCode } from "../core/errors.ts";
+import type { Overrides } from "../core/rules.ts";
+import type { Account, ZaloConversation } from "../core/types.ts";
+import type { Tried } from "../core/schedule.ts";
+import type { Only, Progress, Reach, RunKind, RunReport, Settings } from "../engine/types.ts";
+import type { Command, Reply, Target } from "../zalo/protocol.ts";
+
+/** Tin gửi tới service worker */
+export type ToBackground =
+  | { to: "bg"; type: "start"; kind: RunKind; only?: Only; reach?: Reach }
+  | { to: "bg"; type: "stop" }
+  /** Bỏ qua cuộc trò chuyện đang tải tin cũ */
+  | { to: "bg"; type: "skip" }
+  | { to: "bg"; type: "sync" }
+  /** wake: Zalo chưa mở thì tự mở ở tab nền */
+  | { to: "bg"; type: "connect"; wake?: boolean }
+  /** Một trang của extension sắp đóng: lúc không còn trang nào là lúc biết được quyền ghi có lâu dài không */
+  | { to: "bg"; type: "closing" }
+  /** Đóng hết trang của extension rồi mở lại trang cài đặt, để Chrome đưa ra lựa chọn "mỗi lần truy cập" */
+  | { to: "bg"; type: "reopen" }
+  | { to: "bg"; type: "zalo"; target: Target; cmd: Command; args: unknown }
+  | { to: "bg"; type: "open"; accountId: string; key: string }
+  | { to: "bg"; type: "progress"; job: Job }
+  | { to: "bg"; type: "finished"; run: LastRun; held: Held | null };
+
+/** Gửi tới các trang giao diện */
+export type ToPages = { to: "pages"; type: "close" };
+
+export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; version: string } | { to: "offscreen"; type: "stop" | "skip" };
+export type ToPanel = { to: "panel"; cmd: Command; args: unknown };
+export type Connected = Reply<{ target: Target; account: Account }>;
+/** Nơi cuộc trò chuyện vừa được mở */
+export type Opened = Reply<Target>;
+
+/** Bản lúc build. Khác nhau giữa service worker và trang nghĩa là vừa build lại mà chưa tải lại extension. */
+declare const __VERSION__: string;
+export const VERSION = __VERSION__;
+
+/** Luật riêng của từng cuộc, theo tài khoản. Nằm ở storage.local.rules */
+export type Rules = Record<string, Overrides>;
+/** Danh sách đọc được lần gần nhất, để mở mục Chọn nhóm khi Zalo đang đóng. Nằm ở storage.local.roster */
+export interface Roster { account: Account; at: number; list: Pick<ZaloConversation, "id" | "type" | "name" | "blocked" | "last">[] }
+
+/** Phần đang giữ tạm vì chưa ghi được vào thư mục. Nằm ở storage.local.held */
+export interface Held { bytes: number }
+/** Tình trạng backup hàng ngày. Nằm ở storage.local.daily */
+export interface DailyState extends Tried {
+  /** Ngày cuối đã chốt, theo tài khoản */
+  closed?: Record<string, string>;
+  /** Ngày của lượt chạy trọn vẹn gần nhất, theo tài khoản */
+  ran?: Record<string, string>;
+  next?: number;
+  /** Lý do lượt gần nhất chưa xong */
+  problem?: string;
+  /** Ngày đã báo lỗi, để không báo đi báo lại */
+  told?: string;
+}
+
+/** Lần backup tất cả gần nhất, để biết còn dở không. Nằm ở storage.local.all */
+export interface AllState { reach: Reach; startedAt: number; done: number; total: number; complete: boolean }
+
+/** Lượt đang chạy, nằm trong storage.session */
+export interface Job { kind: RunKind; only?: Only; startedAt: number; stopping?: true; progress: Progress | null }
+/** Lượt gần nhất, nằm trong storage.local */
+export type LastRun = RunReport | { kind: RunKind; only?: Only; outcome: "failed"; startedAt: string; finishedAt: string; error: { code: ErrorCode; message: string } };
+
+export const send = <T = unknown>(m: ToBackground) => chrome.runtime.sendMessage<ToBackground, T>(m);

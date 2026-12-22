@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Kho Chat: sao lưu Zalo Web",
+  "short_name": "Kho Chat",
+  "version": "0.4.0",
+  "description": "Lưu tin nhắn, ảnh và file từ Zalo Web vào thư mục trên máy bạn. Không phải sản phẩm của Zalo.",
+  "minimum_chrome_version": "122",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "permissions": ["sidePanel", "storage", "unlimitedStorage", "offscreen", "scripting", "alarms", "notifications"],
+  "host_permissions": [
+    "https://*.zalo.me/*", "https://*.zdn.vn/*", "https://*.zadn.vn/*", "https://*.dlfl.vn/*",
+    "https://*.dlfl.me/*", "https://*.dlmd.me/*", "https://*.zaloapp.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    { "matches": ["https://chat.zalo.me/*"], "js": ["reader.js"], "world": "MAIN", "all_frames": true, "run_at": "document_idle" },
+    { "matches": ["https://chat.zalo.me/*"], "js": ["bridge.js"], "all_frames": true, "run_at": "document_idle" }
+  ],
+  "web_accessible_resources": [{ "resources": ["old.html"], "matches": ["https://chat.zalo.me/*"] }],
+  "side_panel": { "default_path": "panel.html" },
+  "options_ui": { "page": "settings.html", "open_in_tab": true },
+  "action": { "default_title": "Mở Kho Chat" }
+}

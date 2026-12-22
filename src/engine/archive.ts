@@ -1,0 +1,74 @@
+/** Cách xếp file trong kho. Dùng chung cho lượt backup và cho việc ghi phần giữ tạm xuống kho. */
+import { addCoverage, addDays } from "../core/day.ts";
+import { AppError, type ErrorCode } from "../core/errors.ts";
+import { toMarkdown } from "../core/markdown.ts";
+import type { ConversationInfo, DayFile, Media, Message, ZaloConversation } from "../core/types.ts";
+import { exists, readJson, writeJson, type Store } from "../storage/store.ts";
+
+export const TIMEZONE = "Asia/Ho_Chi_Minh";
+/** Lỗi khiến mọi cuộc trò chuyện đều không ghi được. Lỗi khác chỉ hỏng riêng một cuộc, ví dụ một file bị sửa tay thành sai định dạng. */
+export const FATAL = new Set<ErrorCode>(["no-folder", "permission", "missing", "full", "network", "key", "no-zalo", "login", "silent", "account", "changed", "refused"]);
+
+export interface ArchiveInfo { schema: "khochat/archive@1"; accountId: string; timezone: string; createdAt: string }
+interface IndexEntry extends Pick<ConversationInfo, "id" | "type" | "name" | "dir" | "newest" | "coverage" | "totals"> {}
+interface ConversationIndex { schema: "khochat/conversations@1"; updatedAt: string; conversations: IndexEntry[] }
+
+/** Thư mục đã có, theo mã, vì tên cuộc trò chuyện có thể đã đổi. */
+export const conversationDirs = async (store: Store, root: string) => new Map((await store.list(`${root}conversations`)).map((d) => [d.split("__")[0]!, d]));
+
+export function statsOf(messages: Message[]): DayFile["stats"] {
+  const count = (test: (m: Media) => boolean) => messages.reduce((n, m) => n + (m.media?.filter(test).length ?? 0), 0);
+  return { messages: messages.length, images: count((m) => m.kind === "image"), files: count((m) => m.kind !== "image") };
+}
+
+/** Thử tải từng này lần không được thì thôi */
+export const TRIES = 5;
+const unsaved = (messages: Message[]) => messages.reduce((n, m) => n + (m.recalled ? 0 : m.media?.filter((x) => x.status === "failed" && x.urls?.length && (x.tries ?? 0) < TRIES).length ?? 0), 0);
+export const hasFailed = (file: Pick<DayFile, "messages"> | null) => !!file && unsaved(file.messages) > 0;
+
+/** Không có gì đổi thì không ghi và giữ nguyên updatedAt, để thời điểm sửa của file còn có nghĩa. Trả về true khi có đổi. */
+export async function writeDay(store: Store, path: string, saved: DayFile | null, file: DayFile, markdown: boolean) {
+  const same = !!saved && JSON.stringify({ ...saved, updatedAt: "" }) === JSON.stringify({ ...file, updatedAt: "" });
+  if (!same) await writeJson(store, `${path}.json`, file);
+  if (markdown && (!same || !(await exists(store, `${path}.md`)))) await store.write(`${path}.md`, toMarkdown(same ? saved : file));
+  if (same) file.updatedAt = saved.updatedAt;
+  return !same;
+}
+
+export function updateInfo(old: ConversationInfo | null, x: {
+  conv: Pick<ZaloConversation, "id" | "type">; name: string; dir: string; today: string;
+  /** Các file ngày vừa ghi, theo thứ tự ngày */
+  files: DayFile[]; covered: { from: string; to: string }[];
+  /** Bỏ trống thì giữ như cũ */
+  history?: ConversationInfo["history"];
+}): ConversationInfo {
+  const days = { ...old?.days, ...Object.fromEntries(x.files.map((f) => [f.date, { ...f.stats, at: f.updatedAt, ...(unsaved(f.messages) && { pending: unsaved(f.messages) }) }])) };
+  // Hôm nay chưa hết ngày nên chưa thể coi là đã quét đủ
+  const yesterday = addDays(x.today, -1), covered = x.covered.map((r) => ({ from: r.from, to: r.to < yesterday ? r.to : yesterday })).filter((r) => r.from <= r.to);
+  const sum = (k: keyof DayFile["stats"]) => Object.values(days).reduce((n, d) => n + d[k], 0);
+  const edge = (m: Message | undefined) => (m ? { id: m.id, time: m.time } : null);
+  const first = edge(x.files[0]?.messages[0]), last = edge(x.files.at(-1)?.messages.at(-1));
+  const history = x.history ?? old?.history;
+  const nameHistory = [...(old?.nameHistory ?? [])];
+  if (old && old.name !== x.name) nameHistory.push({ name: old.name, until: x.today });
+  return {
+    schema: "khochat/conversation@1", id: x.conv.id, type: x.conv.type, name: x.name, nameHistory, dir: x.dir,
+    coverage: covered.reduce((list, r) => addCoverage(list, r.from, r.to), old?.coverage ?? []),
+    oldest: old?.oldest && (!first || old.oldest.time < first.time) ? old.oldest : first,
+    newest: old?.newest && (!last || old.newest.time > last.time) ? old.newest : last,
+    ...(history && { history }), days, totals: { messages: sum("messages"), images: sum("images"), files: sum("files"), days: Object.keys(days).length },
+  };
+}
+
+/** Chạy lại khi có máy khác vừa ghi vào cùng file: lần sau sẽ đọc được bản mới của máy kia rồi gộp vào. */
+export async function again<T>(fn: () => Promise<T>, times = 2): Promise<T> {
+  for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i > times || !(e instanceof AppError && e.code === "conflict")) throw e; }
+}
+
+export const updateIndex = (store: Store, root: string, infos: ConversationInfo[], updatedAt: string) => again(async () => {
+  const path = `${root}conversations.json`;
+  const all = new Map((await readJson<ConversationIndex>(store, path))?.conversations.map((c) => [c.dir, c]));
+  for (const { id, type, name, dir, newest, coverage, totals } of infos) all.set(dir, { id, type, name, dir, newest, coverage, totals });
+  const conversations = [...all.values()].sort((a, b) => (b.newest?.time ?? "").localeCompare(a.newest?.time ?? "") || a.dir.localeCompare(b.dir));
+  await writeJson(store, path, { schema: "khochat/conversations@1", updatedAt, conversations } satisfies ConversationIndex);
+});

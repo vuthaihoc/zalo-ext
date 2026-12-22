@@ -10,14 +10,15 @@ Extension chỉ đọc. Nó không gửi tin, không tự mở cuộc trò chuy�
 2. Bấm **Load unpacked**, chọn thư mục này.
 3. Nếu Zalo đang mở sẵn ở một tab, tải lại tab đó.
 
-## Chạy, khoảng 20 phút
+## Chạy, khoảng 25 phút
 
-1. Mở `chat.zalo.me` ở một tab và đăng nhập như thường. Chờ danh sách trò chuyện hiện đủ.
-2. Bấm biểu tượng extension để mở side panel, chọn **Thử**.
-3. Bấm **Đọc tin nhắn**, rồi **Tải thử ảnh**.
-4. Tự mở một **nhóm** nhiều tin, bấm **Cuộn cuộc trò chuyện đang mở**. Làm lại với một **chat cá nhân**. Người kia sẽ thấy "Đã xem" như khi bạn tự mở.
-5. Chọn **Zalo**, bấm **Đóng tab đó, dùng ở đây**. Xem có phải đăng nhập lại không và giao diện có dùng được không, thử cả cỡ 80% và 60%. Sang **Thử**, bấm **Đọc tin nhắn** lần nữa.
-6. Đóng rồi mở lại side panel, bấm **Thử tab nền 10 phút**. Trong lúc chờ hãy dùng tab khác, và nhờ ai đó nhắn cho bạn một tin.
-7. Sau 10 phút, bấm **Chép báo cáo**.
+Nếu đã cài bản cũ: bấm nút tải lại của extension trong `chrome://extensions`, rồi **tải lại tab Zalo**.
 
-Đọc lướt báo cáo trước khi gửi đi. Kèm hai câu trả lời cho bước 5.
+1. Mở `chat.zalo.me` ở một tab, chờ danh sách trò chuyện hiện đủ. Bấm biểu tượng extension, chọn **Thử**.
+2. Bấm **Đọc tin nhắn**, rồi **Tải thử ảnh**.
+3. Tự mở một **nhóm** nhiều tin, bấm **Cuộn cuộc trò chuyện đang mở** và để tab Zalo hiện trên màn hình đến khi xong (tối đa 4 phút). Làm lại với một **chat cá nhân**. Người kia sẽ thấy "Đã xem" như khi bạn tự mở.
+4. Chọn **Zalo**, bấm **Đóng tab đó, dùng ở đây**. Xem có phải đăng nhập lại không và giao diện có dùng được không, thử cả cỡ 80% và 60%. Sang **Thử**, bấm **Đọc tin nhắn** lần nữa.
+5. Đóng rồi mở lại side panel, bấm **Thử tab nền 10 phút**, rồi dùng tab khác. Tab Zalo tự đóng khi xong; đừng đóng nó trước.
+6. Bấm **Chép báo cáo**.
+
+Đọc lướt báo cáo trước khi gửi đi. Kèm hai câu trả lời cho bước 4.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kho Chat · thử phần lõi Zalo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Kiểm tra đọc tin nhắn, cuộn tin cũ, tải ảnh và side panel với Zalo Web. Mã thử, bỏ đi sau khi xong.",
   "minimum_chrome_version": "122",
   "permissions": ["sidePanel", "storage", "alarms", "tabs"],

@@ -1,0 +1,45 @@
+import type { ErrorCode } from "../core/errors.ts";
+import type { Account, ZaloConversation, ZaloMessage } from "../core/types.ts";
+import type { Mark, Older } from "../engine/types.ts";
+
+/** Các lệnh bộ đọc nhận. Tất cả đều chỉ đọc, trừ `older` và `open`. */
+export interface Commands {
+  /** Cuộc đang mở trên màn hình, và tin cũ nhất của nó mà Zalo có trên máy này. null khi không mở cuộc nào. */
+  current: { args: Record<string, never>; value: { accountId: string; key: string; oldest: Mark | null } | null };
+  /** Tình trạng trang Zalo, chỉ dùng cho nhật ký */
+  health: { args: Record<string, never>; value: Record<string, unknown> };
+  account: { args: Record<string, never>; value: Account };
+  conversations: { args: { accountId: string }; value: ZaloConversation[] };
+  messages: { args: { accountId: string; key: string; from: number; to: number }; value: ZaloMessage[] };
+  oldest: { args: { accountId: string; key: string }; value: Mark | null };
+  /** Nhờ Zalo tải thêm một trang tin cũ về máy, bằng chính hàm Zalo dùng cho mục Ảnh/Video. Không mở cuộc trò chuyện nên không gửi "Đã xem". */
+  older: { args: { accountId: string; key: string; before: Mark | null }; value: Older };
+  /** Tin trong [from, to) đã lưu xong, bộ đọc thôi giữ hộ */
+  saved: { args: { accountId: string; key: string; from: number; to: number }; value: true };
+  /** Mở cuộc trò chuyện trên màn hình Zalo, y như tự bấm vào nó: Zalo sẽ báo đã xem. Chỉ gọi khi người dùng bấm nút. */
+  open: { args: { accountId: string; key: string }; value: true };
+}
+export type Command = keyof Commands;
+/** Hạn trả lời của từng lệnh. Zalo tự thử lại vài lần khi tải tin cũ, mỗi lần tới 25 giây. */
+export const limitOf = (cmd: string) => (cmd === "older" ? 90_000 : 20_000);
+export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; code: ErrorCode | "retry"; error: string };
+
+/** Nơi Zalo đang mở: số của tab, hoặc khung nhúng trong side panel. */
+export type Target = number | "panel";
+export const PANEL_PORT = "zalo-panel";
+/** Nói chuyện giữa trang Zalo và khung xem tin cũ nằm trong nó. Mỗi khung một mã riêng, trang Zalo không biết mã này. */
+export const OLD_PORT = "zalo-old";
+export type ToFrame =
+  /** Kho có tin nào cũ hơn `before` không? */
+  | { t: "look"; n: number; accountId: string; key: string; before: Mark | null }
+  | { t: "shown"; focus: boolean; dark: boolean }
+  | { t: "hidden" };
+export type FromFrame =
+  | { t: "ready" }
+  /** locked: có, nhưng Chrome chưa cho đọc thư mục. count 0 là không có gì cũ hơn. */
+  | { t: "found"; n: number; count: number; from: string; locked: boolean }
+  /** Người dùng muốn quay về Zalo */
+  | { t: "back" }
+  /** Extension cần mọi trang của mình đóng lại */
+  | { t: "remove" };
+export const ZALO_URL = "https://chat.zalo.me/";

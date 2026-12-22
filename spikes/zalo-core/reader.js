@@ -141,33 +141,57 @@
       return out;
     },
 
-    /** 0.2 và 0.3: cuộn cuộc trò chuyện ĐANG MỞ lên trên, so kho cục bộ trước và sau. */
-    async scroll({ rounds = 15 }, progress) {
+    /** Backup hôm nay có sót không: tin cuối của mỗi cuộc trò chuyện (bảng xem trước) đã nằm trong kho tin nhắn chưa. */
+    async coverage() {
+      const rows = (await limitTime(core().PreviewMsg.getAll(), 20000, "đọc tin cuối")) ?? []; const out = {};
+      await pool(rows, 4, async (p) => {
+        const t = Number(p.messageTime); const age = (startOfDay(1) - t) / DAY;
+        const b = (out[!t ? "không rõ giờ" : age <= 1 ? "hôm nay" : age <= 7 ? "2–7 ngày" : age <= 30 ? "8–30 ngày" : "cũ hơn"] ??= { conversations: 0, lastMessageInStore: 0, newerInStore: 0, missing: 0, storeEmpty: 0, missingByType: {} });
+        b.conversations++;
+        const [last] = await messages(String(p.convId), { dir: "prev", limit: 1 });
+        if (last && String(last.msgId) === String(p.msgId)) b.lastMessageInStore++;
+        else if (last && Number(last.sendDttm) >= t) b.newerInStore++;
+        else { b.missing++; if (!last) b.storeEmpty++; const k = typeName(p.messageType); b.missingByType[k] = (b.missingByType[k] ?? 0) + 1; }
+      });
+      return { lastMessages: rows.length, byAge: out };
+    },
+
+    /**
+     * 0.2 và 0.3: cuộn cuộc trò chuyện ĐANG MỞ lên trên. Có hai chặng: hết tin sẵn có trong máy, rồi mới tới tin Zalo phải tải về.
+     * Dừng khi 3 lần liền không có gì mới, đã tải thêm được 6 lượt (đủ để kết luận), hoặc quá 4 phút.
+     */
+    async scroll({ rounds = 150 }, progress) {
       const view = document.getElementById("messageView");
       if (!view) throw new Error("Chưa mở cuộc trò chuyện nào.");
       const id = openConversation(view);
       if (!id) throw new Error("Không xác định được cuộc trò chuyện đang mở.");
       const box = scroller(view);
       if (!box) throw new Error("Không tìm thấy vùng cuộn.");
-      const measure = async () => { const all = await messages(id); return { count: all.length, oldest: all[0] ? Number(all[0].sendDttm) : null, ids: new Set(all.map((m) => String(m.msgId))) }; };
-      const onScreen = () => [...view.querySelectorAll('[id^="bb_msg_id"]')].map((e) => e.id.match(/\d{8,}/)?.[0]).filter(Boolean);
+      // Trên màn hình, Zalo gắn tin theo cliMsgId chứ không phải msgId.
+      const measure = async () => { const all = await messages(id); return { count: all.length, oldest: all[0] ? Number(all[0].sendDttm) : null, first: String(all[0]?.cliMsgId), ids: new Set(all.map((m) => String(m.cliMsgId))) }; };
+      const onScreen = () => [...view.querySelectorAll('[id^="bb_msg_id_"]')].map((e) => e.id.slice(10));
+      const older = (x, y) => (x.oldest ?? Infinity) < (y.oldest ?? Infinity);
 
-      const before = await measure(); const steps = []; const seen = new Set(onScreen()); let still = 0; let last = before;
-      for (let i = 0; i < rounds && still < 3; i++) {
-        const h = box.scrollHeight; const t = performance.now();
+      const start = performance.now(); const before = await measure(); const steps = []; const seen = new Set(onScreen());
+      let still = 0, last = before, localEnd = before.count ? null : 0, loads = 0, i = 0, stopped = "đủ số lần cuộn";
+      for (; i < rounds; i++) {
+        if (still >= 3) { stopped = "3 lần liền không có gì mới"; break; }
+        if (loads >= 6) { stopped = "đã tải thêm 6 lượt, đủ kết luận"; break; }
+        if (performance.now() - start > 24e4) { stopped = "quá 4 phút"; break; }
+        const h = box.scrollHeight; const t = performance.now(); const local = localEnd === null;
         box.scrollTop = 1; box.scrollTop = 0; box.dispatchEvent(new Event("scroll", { bubbles: true }));
-        while (performance.now() - t < 6000) { await sleep(250); if (box.scrollHeight !== h) break; }
-        await sleep(800 + Math.random() * 1700);
+        while (performance.now() - t < 6000) { await sleep(100); if (box.scrollHeight !== h) break; }
+        await sleep(local ? 300 : 800 + Math.random() * 1700); // còn đọc trong máy thì không phải giãn nhịp
         onScreen().forEach((x) => seen.add(x));
-        const now = await measure();
-        const grew = now.count > last.count || (now.oldest ?? Infinity) < (last.oldest ?? Infinity);
-        const moved = box.scrollHeight !== h;
-        still = grew || moved ? 0 : still + 1;
-        steps.push({ ms: Math.round(performance.now() - t), added: now.count - last.count, oldest: day(now.oldest), screenGrew: moved });
-        last = now; progress(`Cuộn ${i + 1}/${rounds}: ${now.count} tin, cũ nhất ${day(now.oldest)}`);
+        const now = await measure(); const moved = box.scrollHeight !== h;
+        if (older(now, last)) { loads++; localEnd ??= i; }
+        else if (local && seen.has(before.first)) localEnd = i + 1;
+        still = older(now, last) || moved ? 0 : still + 1;
+        if (!local || older(now, last) || !moved) steps.push({ round: i + 1, ms: Math.round(performance.now() - t), added: now.count - last.count, oldest: day(now.oldest), screenGrew: moved });
+        last = now; progress(`Cuộn ${i + 1}: ${localEnd === null ? "đang đi qua tin có sẵn" : "đã hết tin có sẵn"}, ${now.count} tin, cũ nhất ${day(now.oldest)}`);
       }
-      const numeric = [...seen];
-      return { kind: isGroup(id) ? "nhóm" : "cá nhân", before: { count: before.count, oldest: day(before.oldest) }, after: { count: last.count, oldest: day(last.oldest) }, stopped: still >= 3 ? "3 lần liền không có gì mới" : "đủ số lần cuộn", seenOnScreen: numeric.length, seenAlsoInStore: numeric.filter((x) => last.ids.has(x)).length, steps };
+      const ids = [...seen];
+      return { kind: isGroup(id) ? "nhóm" : "cá nhân", before: { count: before.count, oldest: day(before.oldest) }, after: { count: last.count, oldest: day(last.oldest) }, rounds: i, roundsToLocalEnd: localEnd, loadsOfOlder: loads, stopped, seenOnScreen: ids.length, seenAlsoInStore: ids.filter((x) => last.ids.has(x)).length, seconds: Math.round((performance.now() - start) / 1000), steps };
     },
   };
 

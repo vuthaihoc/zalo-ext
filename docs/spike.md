@@ -51,11 +51,36 @@ Khi đã rơi vào câu hỏi hai lựa chọn: bấm Cho phép, đóng tab, m�
 - Ổ cứng ngoài bị rút ra rồi cắm lại.
 - Cách bấm: phần lớn các lần bấm dùng chuột giả lập ở mức hệ thống; ở các phép so sánh loại câu hỏi, nút "Cho phép lại" được bấm qua công cụ gỡ lỗi của Chrome. Luồng khuyên dùng đã chạy trọn vẹn bằng chuột.
 
-## Lõi Zalo (0.1, 0.2, 0.3, 0.4, 0.6, 0.8) — ĐÃ THỬ PHẦN KHÔNG CẦN ĐĂNG NHẬP
+## Lõi Zalo (0.1, 0.2, 0.3, 0.4, 0.6, 0.8) — ĐỌC TIN VÀ TẢI ẢNH ĐẠT, CUỘN CÒN THIẾU
 
-Extension thử: [spikes/zalo-core](../spikes/zalo-core/README.md). Thử ngày 22/12/2026, Chrome 157 trên Linux, hồ sơ trình duyệt trống, **chưa dùng tài khoản Zalo thật nào**. Tin nhắn trong các phép thử là tin giả, ghi vào kho của Zalo trên máy bằng chính hàm ghi của Zalo, với một phiên giả.
+Extension thử: [spikes/zalo-core](../spikes/zalo-core/README.md). Thử ngày 22/12/2026, Chrome 157 trên Linux.
 
-### Đã quan sát được gì
+### Với một tài khoản Zalo thật
+
+| Câu | Kết quả |
+|---|---|
+| 0.1 Đọc tin | **Đạt.** Đọc tin 7 ngày của mọi cuộc trò chuyện hết dưới 1 giây, tin hôm nay hết khoảng 0,1 giây. Không tin nào còn ở dạng mã hoá, không trùng id |
+| 0.8 Ảnh | **Đạt.** 26/26 ảnh tải được bản gốc `oriUrl`, kể cả 5 ảnh trên 1 năm. **21/26 (81%) là JXL**, còn lại JPEG |
+| 0.6 Tab nền | **Đạt.** Sau 10 phút tab đang ẩn vẫn đọc được trong khoảng 0,1 giây và vẫn nhận thêm tin mới |
+| Sót tin | **Không sót trong 7 ngày gần nhất.** Mọi cuộc trò chuyện có tin hôm nay hoặc trong 2–7 ngày đều đã có tin cuối trong kho. Ở mức 8–30 ngày thiếu khoảng 40%, cũ hơn nữa thì gần như trống |
+| 0.3 Chat cá nhân | **Mới thử một cuộc.** Hết tin có sẵn sau 2 lần cuộn, 3 lần cuộn tiếp không tải thêm được gì. Khớp với dự đoán: tin cá nhân cũ không có trên cloud |
+| 0.2 Nhóm | **Chưa thử.** Bản 0.4.0 không cuộn nữa, xem mục "Tải tin cũ mà không cuộn" |
+| 0.4 Side panel | **Chưa thử** khi đã đăng nhập |
+
+Điều rút ra cho thiết kế:
+
+- **Khoảng 70% cuộc trò chuyện không có tin nào trong máy.** "Backup tất cả" buộc phải mở và cuộn từng cuộc. "Backup hôm nay" cần kiểm tra sót: so tin cuối trong bảng xem trước với kho tin nhắn (phép thử `coverage`).
+- Khoảng 10% cuộc trò chuyện không có tên trong bảng bạn bè và nhóm. Cần nguồn tên khác, và dùng id khi không tìm ra.
+- `message` của tin chữ có lúc là chuỗi, có lúc là đối tượng với chữ nằm ở `title`. Phải đọc được cả hai.
+- `fromUid` bằng `"0"` là tin của chính mình.
+- Tin đã thu hồi vẫn còn một dòng, `message` không rỗng, đôi khi còn đường dẫn ảnh. Chưa rõ đó là nội dung gốc hay câu thông báo.
+- `msgId` có 13 chữ số, còn id người dùng có 17–19 chữ số nên vẫn phải lưu dạng chuỗi.
+- Trên màn hình, Zalo gắn tin theo `cliMsgId`, không phải `msgId`.
+- Chrome 157 hiện được JXL trực tiếp (thử riêng bằng một ảnh mẫu).
+
+### Trên hồ sơ trống, với tin giả
+
+Tin giả được ghi vào kho của Zalo trên máy bằng chính hàm ghi của Zalo, với một phiên giả.
 
 | Việc | Kết quả |
 |---|---|
@@ -67,16 +92,46 @@ Extension thử: [spikes/zalo-core](../spikes/zalo-core/README.md). Thử ngày 
 | Có `*.zalo.me` trong quyền host | Mã QR hiện. Cookie thử (kể cả `SameSite=Strict`) và `localStorage` dùng chung giữa tab và side panel |
 | Trang đăng nhập | Nhúng ngầm thêm một khung `chat.zalo.me`; phải bỏ qua khung này |
 | Bề rộng 360 px | Trang đăng nhập bị cắt bên phải. Thu còn 60% thì khung có bề rộng 600 px |
-| Cuộn | Thử trên trang giả lập: thêm 4 lượt 50 tin, rồi dừng sau 3 lần không có gì mới |
-| Tải ảnh | Ảnh lỗi 404 thì chuyển sang cỡ kế tiếp. Mới thử với ảnh biểu tượng, chưa phải ảnh chat |
+| Cuộn | Thử trên trang giả lập có 100 tin sẵn và 3 lượt tải thêm: nhận đúng lúc hết tin có sẵn, khớp 250/250 tin, tự dừng khi hết |
+| Tải ảnh | Ảnh lỗi 404 thì chuyển sang cỡ kế tiếp. Thử với ảnh biểu tượng |
 
 ### Còn phải chạy với tài khoản thật
 
-- 0.1: cấu trúc tin nhắn thật của từng loại tin.
-- 0.2, 0.3: Zalo có ghi tin cũ vào kho khi cuộn không, lùi được đến đâu.
+- 0.2: cuộn một nhóm nhiều tin, xem Zalo có tải thêm và ghi tin cũ vào kho không.
+- 0.3: thêm vài chat cá nhân, trước và sau khi đồng bộ từ điện thoại.
 - 0.4: đăng nhập sẵn trong side panel, giao diện chat ở bề rộng hẹp.
-- 0.6: tab nền có tải đủ tin mới không.
-- 0.8: ảnh chat tải được không, sống bao lâu, bao nhiêu ảnh là JXL.
+
+### Rút ra thêm khi viết bản 0.1.0
+
+- Đối tượng tài khoản được xuất dưới tên rút gọn (`a`), không phải `default`, và tên này đổi theo bản. Tìm module phải xét mọi giá trị xuất ra.
+- "Chặn chia sẻ": hàm hỏi của Zalo trả lời "không chặn" cho mọi cuộc khi cờ tính năng chưa nạp. Bộ đọc lấy thẳng danh sách chặn, không tìm thấy thì dừng.
+- `e2eeStatus` của tin thường là `-1`; tin mã hoá đầu cuối là 3000 đến 3008.
+- Thông báo nhóm do Zalo Web tự tạo có `msgId` không phải số.
+- Khung Zalo bị ẩn trong side panel thì mỗi lần chờ ngắn nhất là một giây. Mọi thời hạn phải tính theo giờ thật, không theo số vòng lặp.
+- Kích thước của `oriUrl`, `normalUrl` và `thumbUrl` ở ảnh JXL giống hệt nhau.
+- Đang chạy mà đóng side panel thì lượt chạy 7 giây vẫn ghi xong. Chưa thử với lượt dài.
+
+### Tải tin cũ mà không cuộn (0.4.0)
+
+Tìm được khi đọc mã Zalo Web và thử trong trang thật với phiên giả và máy chủ giả. Tối 22/12/2026 đã chạy với tài khoản thật: máy chủ trả tin cũ, nhiều nhóm lùi được tới tin đầu tiên, không trùng, không sai ngày. **Chưa so với Zalo bằng mắt.**
+
+- Khi người dùng cuộn lên, Zalo gọi `loadOldMessagesFromCloudForConversation`. Gọi thẳng hàm này thì không phải mở cuộc trò chuyện, nên không gửi "Đã xem".
+- Chỉ nhóm và "Cloud của tôi" có tin cũ trên máy chủ. Chat cá nhân không có.
+- Hàm trả lời **trước khi** Zalo ghi tin vào kho trên máy. Với cuộc chưa từng tải, việc ghi đi qua một hàng đợi có thể đứng yên, và tin không bao giờ xuất hiện trong kho. Đọc lại từ kho ngay sau đó sẽ thiếu tin mà không có lỗi nào. Vì vậy extension giữ luôn những tin Zalo vừa đưa (`src/zalo/fresh.ts`) rồi gộp với kho, và chỉ bỏ đi khi đã lưu xong đúng khoảng ngày đó.
+- Zalo giữ một sổ các đoạn đã tải: `cloudSegmentCheck` (từng đoạn), `cloudFirstSmsLocalId` (tin cũ nhất đã tải), `hasMore` (máy chủ còn tin cũ hơn không). Hỏi từ một tin nằm trong đoạn đã tải thì Zalo nhảy thẳng xuống đáy đoạn rồi mới hỏi máy chủ.
+- Hàm trả `undefined` khi không cần hỏi máy chủ, thường là đã hết tin. Lúc đó phải lấy mốc từ sổ, không được lấy tin cũ nhất có trên máy: một dòng thông báo lẻ nằm rất xa sẽ làm tưởng cả quãng giữa đã đủ.
+- Sổ có thể ghi là đã tải trong khi tin không còn trên máy (chưa kịp ghi, hoặc đã bị dọn). Trước khi tin theo sổ, phải tìm thấy tin ở đáy đoạn. Không thấy thì gọi `getMoreTopFromCloud` của bộ tải để hỏi máy chủ từng trang, bỏ qua sổ.
+- Người dùng chuyển sang cuộc khác thì Zalo bỏ bộ tải của cuộc cũ (`cacheMessageLoader`). Gọi lại hàm tải chính một lần là có lại.
+- Tab bị ẩn quá 5 phút thì timer trong trang bị làm chậm. Bộ đọc không dùng vòng chờ trong trang, nhịp nghỉ tính ở offscreen document, nên tốc độ không đổi khi tab ẩn.
+
+### Vùng chat của Zalo (cho phần xem tin cũ)
+
+- `#messageView` bao ngoài, `#messageViewContainer` là khung cuộn tự vẽ, phần tử con đầu của nó mới là nơi cuộn thật, bên trong là `#messageViewScroll`.
+- `#messageViewScroll` được tạo mới mỗi khi đổi cuộc trò chuyện, dùng để biết đã đổi.
+- Lúc đang tải thêm có phần tử `.chat-list-delayed-loading-spinner`.
+- Giao diện tối nhận ra bằng độ sáng của biến màu `--layer-background`.
+- Khung của extension đặt trong trang Zalo không xin quyền thư mục được, Chrome báo lỗi. Phải mở một tab riêng để hỏi.
+- Quyền "lần này" mất ngay khi tab cuối của extension đóng, khung trong trang Zalo không giữ được quyền. Vì vậy tab hỏi quyền không tự đóng.
 
 ## 0.7 Chọn thư mục Google Drive có sẵn — TẠM DỪNG
 

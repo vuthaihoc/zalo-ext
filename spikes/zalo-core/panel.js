@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const bg = (type, extra) => chrome.runtime.sendMessage({ to: "bg", type, ...extra });
+const VERSION = chrome.runtime.getManifest().version;
 const URL_ZALO = "https://chat.zalo.me/";
 const say = (text, bad) => { $("msg").textContent = text; $("msg").className = bad ? "bad" : ""; };
 
@@ -53,11 +54,11 @@ const run = (name, fn) => async () => {
   actions.forEach((a) => ($(a).disabled = true)); say("Đang chạy…");
   let value;
   try { value = await fn(); say("Xong."); } catch (e) { value = { error: e.message }; say(e.message, true); }
-  if (value) { await bg("report", { name, value }); $("out").textContent = JSON.stringify(value, null, 1); }
+  if (value) { await bg("report", { name, value: { v: VERSION, ...value } }); $("out").textContent = JSON.stringify(value, null, 1); }
   actions.forEach((a) => ($(a).disabled = false));
 };
-$("overview").onclick = run("overview", async () => ({ health: await ask("health"), ...(await ask("overview")) }));
-$("scroll").onclick = run("scroll", () => ask("scroll", { rounds: 15 }));
+$("overview").onclick = run("overview", async () => ({ health: await ask("health"), coverage: await ask("coverage"), ...(await ask("overview")) }));
+$("scroll").onclick = run("scroll", () => ask("scroll"));
 $("photos").onclick = run("photos", testPhotos);
 $("background").onclick = run("backgroundStart", async () => {
   if ((await zaloTabs()).length || !$("stage").hidden) throw new Error("Hãy đóng Zalo ở mọi tab và mở lại side panel trước.");
@@ -79,17 +80,18 @@ async function testPhotos() {
   const { rows, where } = await ask("photos", { max: 60 }); const out = {}; const hosts = {}; let i = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (i < rows.length) {
-      const p = rows[i++]; const b = (out[bucket(p.age)] ??= { photos: 0, ok: 0, by: {}, formats: {}, fails: {}, kb: 0 });
+      const p = rows[i++]; const b = (out[bucket(p.age)] ??= { photos: 0, ok: 0, by: {}, formats: {}, fails: {}, kb: 0, formatBySize: {} });
       b.photos++; say(`Tải thử ảnh ${i}/${rows.length}`);
+      let got = false;
       for (const [field, url] of Object.entries(p.urls)) {
         const host = new URL(url).hostname.replace(/\d+/g, "#"); hosts[host] = (hosts[host] ?? 0) + 1;
         try {
           const r = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(20000) });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const bytes = new Uint8Array(await r.arrayBuffer()); if (!bytes.length) throw new Error("rỗng");
-          const f = format(bytes, r.headers.get("content-type"));
-          b.ok++; b.by[field] = (b.by[field] ?? 0) + 1; b.formats[f] = (b.formats[f] ?? 0) + 1; b.kb += Math.round(bytes.length / 1024);
-          break;
+          const f = format(bytes, r.headers.get("content-type")); const shown = await createImageBitmap(new Blob([bytes])).then((x) => (x.close(), true), () => false);
+          const z = ((b.formatBySize[field] ??= {})[f] ??= { n: 0, kb: 0, chromeShows: 0 }); z.n++; z.kb += Math.round(bytes.length / 1024); z.chromeShows += shown;
+          if (!got) { got = true; b.ok++; b.by[field] = (b.by[field] ?? 0) + 1; b.formats[f] = (b.formats[f] ?? 0) + 1; b.kb += Math.round(bytes.length / 1024); }
         } catch (e) { const k = `${field}: ${e.name === "TimeoutError" ? "quá 20 giây" : e.message}`; b.fails[k] = (b.fails[k] ?? 0) + 1; }
       }
     }
@@ -99,7 +101,9 @@ async function testPhotos() {
 
 $("copy").onclick = async () => {
   const { report = {} } = await chrome.storage.local.get("report");
-  await navigator.clipboard.writeText(JSON.stringify({ ua: navigator.userAgent, report }, null, 1));
+  // Bỏ các lần chạy của bản trước; giữ kết quả tab nền vì nó không ghi số bản
+  for (const k of Object.keys(report)) if (k !== "backgroundTab") report[k] = report[k].filter((x) => x.v === VERSION);
+  await navigator.clipboard.writeText(JSON.stringify({ v: VERSION, ua: navigator.userAgent, report }, null, 1));
   say("Đã chép báo cáo.");
 };
 gate();

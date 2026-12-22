@@ -1,0 +1,162 @@
+/** Bộ đọc chạy với một trang Zalo giả. Bộ tải và sổ tin trả lời theo đúng cách mã thật của Zalo làm (docs/spike.md). */
+import { describe, expect, it, vi } from "vitest";
+import type { ZaloMessage } from "../../src/core/types.ts";
+import type { Mark, Older } from "../../src/engine/types.ts";
+import { say, ts, World } from "./kit.ts";
+
+const DAY = 864e5, NOW = ts("2026-12-22", "20:00"), MAX = "9".repeat(20);
+type R = { msgId: string; sendDttm: string; cliMsgId: string; fromUid: string; msgType: number; status: number; e2eeStatus: number; message: string };
+const row = (m: ZaloMessage): R => ({ msgId: m.id, sendDttm: String(m.ts), cliMsgId: m.cliMsgId, fromUid: "111", msgType: m.type === "MSG_INFO" ? 9 : 1, status: 5, e2eeStatus: -1, message: String(m.message) });
+/** n tin mỗi ngày một tin, mới nhất đứng đầu; mã tăng theo thời gian như Zalo */
+const msgs = (n: number) => Array.from({ length: n }, (_, i) => row(say(100_000 - i, NOW - i * DAY - 36e5)));
+
+/** persist = false: hàng đợi ghi của Zalo bị kẹt. seg: đoạn đã tải, theo mã tin. */
+class Page {
+  db: R[] = []; server: R[] = []; page = 50; asked = 0; persist = true; segments = true; enabled = true;
+  seg: { low: string; high: string; more: number } | null = null;
+  private doc = Object.assign(new EventTarget(), { visibilityState: "visible", scripts: [], querySelector: () => null });
+  constructor(x: Partial<Page> = {}) { Object.assign(this, x); }
+
+  loaders = new Map<string, unknown>();
+  private load = async (key: string, { msgId }: { msgId: string }) => {
+    if (!this.loaders.has(key)) this.loaders.set(key, { getMoreTopFromCloud: async (id: string) => { const r = await this.fetch(BigInt(id)); return { groupMsgs: r.messages, hasMore: Number(r.hasMore) }; } });
+    if (!this.enabled) return undefined;
+    const s = this.seg, id = BigInt(msgId);
+    let below = id;
+    if (msgId !== MAX && s) {
+      if (!s.more && id <= BigInt(s.low)) return undefined;
+      if (id > BigInt(s.low) && id <= BigInt(s.high)) { below = BigInt(s.low); if (!s.more) return undefined; }
+    }
+    return this.fetch(below, msgId === MAX);
+  };
+  private fetch = async (below: bigint, first = false) => {
+    this.asked++;
+    const s = this.seg, rest = this.server.filter((m) => BigInt(m.msgId) < below), got = rest.slice(0, this.page), more = rest.length > this.page;
+    // Sổ gộp các đoạn chạm nhau; đáy của sổ chỉ tụt xuống chứ không lên
+    const low = got.at(-1)?.msgId, high = first ? got[0]?.msgId : s?.high;
+    if (low && high) this.seg = s && BigInt(s.low) < BigInt(low) ? { ...s, high } : { low, high, more: Number(more) };
+    if (this.persist) for (const g of got) if (!this.db.some((m) => m.msgId === g.msgId)) this.db.push(g);
+    return { messages: got, hasMore: more };
+  };
+
+  async start() {
+    const cmp = (a: string[], b: string[]) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : a[1]! < b[1]! ? -1 : a[1]! > b[1]! ? 1 : 0), at = (m: R) => [m.sendDttm, m.msgId];
+    const getAll = async (r: { from: string[]; to: string[] }, o: { direction: string; limit?: number }) => {
+      const l = this.db.filter((m) => cmp(at(m), r.from.slice(1)) >= 0 && cmp(at(m), r.to.slice(1)) <= 0).sort((a, b) => cmp(at(a), at(b)));
+      if (o.direction === "prev") l.reverse();
+      return o.limit ? l.slice(0, o.limit) : l;
+    };
+    const mods: Record<string, unknown> = {
+      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll } } }; } } },
+      me: { a: { getUserId: () => "999", setDNameAndAvataMe() {}, getDName: (x: string) => x } },
+      k: { MSG_PHOTO_2: 2, MSG_FILE: 3, MSG_TEXT: 1, MSG_INFO: 9, MSG_E2EE: 3000, MSG_FAIL: 90, MSG_LOCAL: 91, MSG_CANCEL: 92 },
+      max: { a: { MAX_MSG_ID: MAX } },
+      load: { a: { cacheMessageLoader: this.loaders, loadOldMessagesFromCloudForConversation: this.load } },
+      ...(this.segments && { seg: { a: { getSegmentByConvId: async () => ({ cloudSegmentCheck: this.seg ? [[this.seg.low, this.seg.high]] : [], hasMore: this.seg?.more ?? 1, cloudFirstSmsLocalId: this.seg?.low ?? "0", maxCloudMsgId: this.seg?.high ?? "0" }), checkCloudVerifyExistedMsg() {} } } }),
+    };
+    const win: Record<string, unknown> = {};
+    win.webpackJsonp = { push: ([, m]: [unknown, Record<string, (a: unknown, b: unknown, r: unknown) => void>]) => Object.values(m)[0]!(0, 0, { c: Object.fromEntries(Object.entries(mods).map(([k, e]) => [k, { exports: e }])) }) };
+    vi.stubGlobal("document", this.doc); vi.stubGlobal("window", win); vi.stubGlobal("top", win);
+    vi.resetModules();
+    await import("../../src/zalo/reader.ts");
+    return this;
+  }
+  ask = <T>(cmd: string, args: object) => new Promise<T>((ok, no) => {
+    const id = Math.random().toString();
+    const hear = (e: Event) => {
+      const m = JSON.parse((e as CustomEvent<string>).detail);
+      if (m.id !== id) return;
+      this.doc.removeEventListener("khochat-backup:answer", hear);
+      if (m.reply.ok) ok(m.reply.value); else no(new Error(`${m.reply.code} ${m.reply.error}`));
+    };
+    this.doc.addEventListener("khochat-backup:answer", hear);
+    this.doc.dispatchEvent(new CustomEvent("khochat-backup:ask", { detail: JSON.stringify({ id, cmd, args: { accountId: "999", key: "g1", ...args } }) }));
+  });
+  source(w: World) {
+    return { ...w.deps().zalo, messages: (key: string, from: number, to: number) => this.ask<ZaloMessage[]>("messages", { key, from, to }), oldest: (key: string) => this.ask<Mark | null>("oldest", { key }),
+      older: (key: string, before: Mark | null) => this.ask<Older>("older", { key, before }), saved: (key: string, from: number, to: number) => this.ask("saved", { key, from, to }) };
+  }
+}
+const mark = (m: R): Mark => ({ id: m.msgId, ts: Number(m.sendDttm) });
+const world = () => { const w = new World(); w.now = NOW; w.convs = [w.group("1", null)]; return w; };
+const all = { reach: { since: null, scope: "all" as const } };
+
+describe("lùi về tin cũ qua bộ tải của Zalo", () => {
+  it("lấy đủ, kể cả khi Zalo không kịp ghi tin xuống máy; chạy lại từ đầu thì đi thẳng tới cuối", async () => {
+    for (const persist of [true, false]) {
+      const w = world(), p = await new Page({ server: msgs(400), persist }).start();
+      expect(await w.run("all", all, { zalo: p.source(w) })).toMatchObject({ outcome: "done", reached: [{ end: "end", loaded: 400 }] });
+      expect((await w.info()).totals.messages).toBe(400);
+    }
+  });
+
+  it("người dùng đã cuộn sẵn một đoạn: nối tiếp từ đó", async () => {
+    const server = msgs(400), w = world(), p = await new Page({ server, db: server.slice(0, 120), seg: { low: server[119]!.msgId, high: server[0]!.msgId, more: 1 } }).start();
+    await w.run("all", all, { zalo: p.source(w) });
+    expect((await w.info()).totals.messages).toBe(400);
+    expect(p.asked).toBe(7); // trang đầu, rồi nhảy qua đoạn đã có
+  });
+
+  it("sổ của Zalo ghi là đã tải nhưng tin không còn trên máy: hỏi lại máy chủ cho đủ", async () => {
+    for (const more of [0, 1]) for (const left of [0, 60]) {
+      const server = msgs(400), low = more ? 299 : 399, w = world();
+      const p = await new Page({ server, db: server.slice(0, left), persist: false, seg: { low: server[low]!.msgId, high: server[0]!.msgId, more } }).start();
+      expect(await w.run("all", all, { zalo: p.source(w) })).toMatchObject({ reached: [{ end: "end" }] });
+      expect((await w.info()).totals.messages).toBe(400);
+    }
+  });
+
+  it("người dùng mở rồi rời cuộc đang backup, Zalo bỏ bộ tải: tự tạo lại và lấy đủ", async () => {
+    const server = msgs(400), w = world();
+    const p = await new Page({ server, persist: false, seg: { low: server[399]!.msgId, high: server[0]!.msgId, more: 0 } }).start();
+    const zalo = p.source(w), older = zalo.older;
+    zalo.older = async (key: string, before: Mark | null) => { const r = await older(key, before); p.loaders.clear(); return r; };
+    zalo.saved = async () => { throw new Error("mất liên lạc"); };
+    expect(await w.run("all", all, { zalo })).toMatchObject({ outcome: "done", errors: [], reached: [{ end: "end" }] });
+    expect((await w.info()).totals.messages).toBe(400);
+  });
+
+  it("chép sang kho thứ hai trong cùng phiên, Zalo chưa hề ghi xuống máy: vẫn đủ", async () => {
+    const w = world(), p = await new Page({ server: msgs(300), persist: false }).start();
+    await w.run("all", all, { zalo: p.source(w) });
+    const b = world(); await b.run("all", all, { zalo: p.source(b) });
+    expect((await b.info()).totals.messages).toBe(300);
+  });
+
+  it("một dòng lẻ rất cũ trên máy không làm bộ đọc nhảy qua đoạn chưa tải", async () => {
+    const server = msgs(400), lone = row(say(1, ts("2020-01-05"), { type: "MSG_INFO" })), w = world();
+    const p = await new Page({ server, db: [...server.slice(0, 120), lone], seg: { low: server[119]!.msgId, high: server[0]!.msgId, more: 1 } }).start();
+    await w.run("all", all, { zalo: p.source(w) });
+    const i = await w.info();
+    expect(i.totals.messages).toBe(401);
+    expect(i.coverage).toEqual([{ from: w.store.days()[1], to: "2026-12-21" }]); // dòng lẻ không kéo dài phần đã quét đủ
+  });
+
+  it("đã tải tới tin đầu tiên từ trước: báo hết ở đúng tin đầu tiên của máy chủ", async () => {
+    const server = msgs(1300), lone = Array.from({ length: 700 }, (_, i) => row(say(1 + i, ts("2019-01-05") + i * 1000)));
+    const p = await new Page({ server, db: [...server, ...lone], seg: { low: server.at(-1)!.msgId, high: server[0]!.msgId, more: 0 } }).start();
+    expect(await p.ask("older", { before: mark(server[49]!) })).toEqual({ state: "end", mark: mark(server.at(-1)!), got: 0, asked: false });
+    expect(await p.ask("older", { before: mark(server.at(-1)!) })).toMatchObject({ state: "end", mark: mark(server.at(-1)!) });
+  });
+
+  it("có mốc 30 ngày: không lưu quá mốc dù Zalo đã có đủ", async () => {
+    const server = msgs(400), w = world(), p = await new Page({ server, db: [...server], seg: { low: server.at(-1)!.msgId, high: server[0]!.msgId, more: 0 } }).start();
+    await w.run("all", { reach: { since: "2026-11-23", scope: "all" } }, { zalo: p.source(w) });
+    expect(w.store.days()[0]).toBe("2026-11-23");
+    expect((await w.info()).history).toMatchObject({ from: "2026-11-23", end: "limit" });
+  });
+
+  it("không xem được sổ của Zalo thì báo Zalo đã đổi, không đoán là hết tin", async () => {
+    const server = msgs(100), p = await new Page({ server, db: [...server], segments: false, seg: { low: server.at(-1)!.msgId, high: server[0]!.msgId, more: 0 } }).start();
+    await expect(p.ask("older", { before: mark(server[49]!) })).rejects.toThrow(/^changed/);
+  });
+
+  it("ghi hỏng giữa chừng: tin Zalo đã đưa vẫn còn cho lượt sau", async () => {
+    const w = world(), p = await new Page({ server: msgs(120), persist: false }).start();
+    let broken = true;
+    const store = { read: (x: string) => w.store.read(x), list: (x: string) => w.store.list(x), write: async (x: string, d: never) => { if (broken && /\/2026-11-.*json$/.test(x)) throw new Error("ghi lỗi"); await w.store.write(x, d); } };
+    expect((await w.run("all", all, { store, zalo: p.source(w) })).errors.length).toBe(1);
+    broken = false; await w.run("all", all, { zalo: p.source(w) });
+    expect((await w.info()).totals.messages).toBe(120);
+  });
+});

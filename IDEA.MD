@@ -50,8 +50,9 @@ Kết quả đọc mã JavaScript công khai của `chat.zalo.me` (bản 21/12/2
 | Không tìm thấy API lịch sử tương tự cho chat cá nhân | Tin cá nhân cũ chỉ có nếu đã **đồng bộ từ điện thoại** |
 | Có sẵn tính năng "Đồng bộ tin nhắn" từ điện thoại | Nhắc người dùng đồng bộ **trước khi** bấm Backup tất cả |
 | Có cấu hình dọn tin cũ `roll_msg`, hạn 14 ngày, mặc định tắt nhưng server bật được | Backup hàng ngày cần thiết: tin có thể biến mất khỏi trình duyệt |
-| Id tin nhắn là số lớn hơn 2^53 | **Luôn lưu id dạng chuỗi**, nếu không sẽ sai số |
-| Ảnh có `thumbUrl`, `normalUrl`, `hdUrl`, `oriUrl`; có thể là định dạng JXL | Ưu tiên bản gốc → HD → thường; xử lý riêng JXL |
+| Id người dùng có 17–19 chữ số, lớn hơn 2^53 (id tin nhắn thấy có 13 chữ số) | **Luôn lưu mọi id dạng chuỗi**, nếu không sẽ sai số |
+| Ảnh có `thumbUrl`, `normalUrl`, `hdUrl`, `oriUrl`; khoảng 80% bản gốc là JXL | Ưu tiên bản gốc → HD → thường; JXL là trường hợp chính, không phải ngoại lệ |
+| Khoảng 70% cuộc trò chuyện không có tin nào trong máy | Backup tất cả phải nhờ Zalo tải lại tin cũ của từng cuộc; Backup hôm nay phải kiểm tra sót |
 | Có tính năng "Chặn chia sẻ" theo từng cuộc trò chuyện | Tôn trọng: bỏ qua và ghi rõ trong báo cáo |
 | Trang không gửi `X-Frame-Options`, CSP không có `frame-ancestors` | Nhúng được vào side panel. Cần quyền host `https://*.zalo.me/*`, thiếu thì không hiện mã QR và không dùng chung đăng nhập với tab |
 | Khi chưa đăng nhập, lệnh đọc dữ liệu chờ mãi mà không báo lỗi | Mọi lệnh đọc đều có giới hạn thời gian và báo "Chưa đăng nhập Zalo" |
@@ -73,8 +74,9 @@ Kết quả đọc mã JavaScript công khai của `chat.zalo.me` (bản 21/12/2
 
 ### 4.1 Side Panel
 
-Bốn tab: **Zalo · Backup · Thư viện · Cài đặt**.
+Năm tab: **Zalo · Backup · Chọn nhóm · Thư viện · Cài đặt**.
 
+- **Chọn nhóm**: bật/tắt từng cuộc trò chuyện, chọn lưu tin nhắn, ảnh, video, thoại, tệp; có icon mở cuộc đó trên Zalo.
 - **Zalo**: nhúng `chat.zalo.me`, dùng luôn phiên đăng nhập có sẵn. Nếu Zalo đang mở ở một tab khác thì hiện hai nút "Chuyển đến tab đó" và "Dùng ở đây" (đóng tab kia) thay vì mở trùng.
 - **Backup**: ba nút chính, tiến độ, lịch sử chạy.
 - Backup không phụ thuộc bảng điều khiển: đóng panel thì vẫn chạy tiếp, miễn là trang Zalo còn mở ở một tab. Nếu Zalo chỉ mở *trong* panel thì đóng panel sẽ làm backup tạm dừng, nên extension báo điều này ngay khi bắt đầu và chạy tiếp từ mốc khi mở lại.
@@ -108,8 +110,8 @@ Bốn tab: **Zalo · Backup · Thư viện · Cài đặt**.
 
 ### 4.3 Backup hàng ngày
 
-- Mỗi lần chạy lấy **hôm qua và hôm nay**. Hôm qua được chốt sổ (`closed: true`), hôm nay là bản tạm.
-- Nếu máy tắt vài ngày, lần chạy kế tiếp tự nới phạm vi **từ ngày chốt gần nhất đến hôm nay**.
+- Mỗi lần chạy lấy **hôm nay và bảy ngày trước đó**. Những ngày đã qua được chốt sổ (`closed: true`), hôm nay là bản tạm. Đọc lại cả tuần vì tin có thể về máy muộn, khi máy vừa ngủ dậy hoặc vừa có mạng lại.
+- Nếu máy tắt vài ngày, lần chạy kế tiếp tự nới phạm vi **từ ngày chốt gần nhất đến hôm nay**. Quãng đó được đọc ở hai lượt khác ngày rồi mới chốt.
 - Giờ mặc định 09:00, đổi được. Chrome tắt đúng giờ đó thì chạy bù khi mở lại.
 - Zalo chưa mở: tự mở một tab nền (mặc định) hoặc chỉ gửi thông báo nhắc.
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
@@ -120,30 +122,31 @@ Bốn tab: **Zalo · Backup · Thư viện · Cài đặt**.
 **Trước khi chạy**, hiện một màn hình chuẩn bị:
 
 1. Nhắc đồng bộ tin nhắn từ điện thoại trước (quan trọng với chat cá nhân).
-2. Chọn phạm vi: tất cả / chỉ nhóm / chỉ cá nhân / tự tick; lùi đến ngày nào (mặc định: xa nhất có thể).
-3. Chọn loại media và giới hạn dung lượng.
-4. Tách Zalo ra **cửa sổ riêng, để hiển thị**. Chrome làm chậm trang bị ẩn (sau 5 phút, timer chỉ chạy mỗi phút một lần), nên cửa sổ bị ẩn sẽ cuộn rất chậm.
+2. Chọn phạm vi và ngày xa nhất cần lấy (mặc định: xa nhất có thể).
 
-**Khi chạy**, với từng cuộc trò chuyện, từ mới đến cũ:
+Nhóm nào được lấy và lấy loại nội dung nào thì theo mục Chọn nhóm.
+
+**Khi chạy**, với từng cuộc trò chuyện, đi lùi từ tin mới nhất:
 
 ```
-đọc kho cục bộ → mở cuộc trò chuyện → cuộn lên → chờ tin mới tải
-      ↑                                              │
-      └────────── còn tin cũ hơn ────────────────────┘
-                         │ hết
-                         ▼
-            lưu media → lưu file ngày → cập nhật mục lục → cuộc tiếp theo
+đọc tin trên máy → nhờ Zalo tải đợt cũ hơn → đọc lại
+      ↑                                        │
+      └────────── còn tin cũ hơn ──────────────┘
+                       │ hết, hoặc sau mỗi 10 đợt
+                       ▼
+          lưu media → lưu file ngày → ghi mốc
 ```
 
-- **Dừng cuộn khi:** đến ngày giới hạn; 3 lần liên tiếp không có tin cũ hơn; hoặc Zalo báo hết dữ liệu.
-- **Giãn nhịp:** chờ ngẫu nhiên 0,8–2,5 giây giữa các lần cuộn, nghỉ dài hơn sau mỗi 10 cuộc trò chuyện.
-- **Tiếp tục được:** lưu mốc sau mỗi lô tin. Tắt máy giữa chừng thì chạy tiếp từ mốc.
-- **Không gửi "Đã xem":** mở hàng loạt cuộc trò chuyện sẽ báo đã xem cho mọi người. Mặc định chặn `seenv2` trong lúc chạy, giống ZaDark.
-- **Tự dừng** khi bị đăng xuất, gặp captcha hoặc lỗi liên tiếp.
+- **Nhờ Zalo tải:** gọi đúng hàm mà Zalo dùng khi người dùng cuộn lên, không mở cuộc trò chuyện. Nhờ vậy không gửi "Đã xem", không phải để Zalo hiện trên màn hình.
+- **Dừng khi:** đến ngày giới hạn; Zalo báo hết dữ liệu; hoặc 3 lần liên tiếp không lùi thêm được.
+- **Giãn nhịp:** chờ ngẫu nhiên 1,5 đến 3,5 giây giữa các lần tải, nghỉ 15 đến 30 giây sau mỗi 50 lần.
+- **Tiếp tục được:** tắt máy giữa chừng thì chạy tiếp từ mốc đã lưu.
+- **Tự dừng** khi bị đăng xuất, hoặc Zalo từ chối ở 3 cuộc liền nhau.
+- **Chat cá nhân:** Zalo không giữ tin cũ trên máy chủ, nên chỉ lưu được phần đã có trên máy này.
 
 **Kết thúc**, có báo cáo từng cuộc trò chuyện: lưu được từ ngày nào, bao nhiêu tin, vì sao dừng, cái nào bị bỏ qua.
 
-> Ước lượng: nhóm 10.000 tin = 200 trang × khoảng 2 giây ≈ 7 phút, chưa tính tải ảnh. Tài khoản nhiều nhóm lớn có thể mất nhiều giờ, vì vậy phải có tạm dừng/tiếp tục.
+> Đo với máy chủ giả: khoảng 850 đến 1.000 tin mỗi phút, chưa tính tải ảnh. Nhóm 10.000 tin mất khoảng 10 đến 12 phút.
 
 ### 4.5 Backup cuộc trò chuyện này
 
@@ -160,11 +163,22 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
 | **File & link** | Danh sách file, link; lọc theo đuôi file, tên miền |
 | **Tìm kiếm** | Không phân biệt dấu và hoa thường: gõ `hoa don` ra "hoá đơn" |
 
-- Bộ lọc gõ nhanh: `from:"Trần B"`, `in:"Nhóm gia đình"`, `has:image`, `before:2026-12-01`, `after:2026-11-01`.
+- Bộ lọc gõ nhanh: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `trước:12/2026`, `từ:01/11/2026`, `ngày:22/12/2026`. Gõ không dấu, hoặc `from: in: has: before: after: on:` cũng được.
 - Tìm ảnh theo **chữ đi kèm**: chú thích, tin nhắn ngay trước/sau, tên người gửi, tên nhóm.
-- Chạy được trên máy mới: kết nối cùng kho rồi "Nạp lại chỉ mục", không cần Zalo.
+- Chạy được trên máy mới: chọn cùng kho rồi mở Thư viện, không cần Zalo.
 - Nút **làm mờ nội dung** khi chia sẻ màn hình.
-- Xuất kết quả đã chọn ra ZIP (JSON/MD + ảnh).
+- Chưa có: xuất kết quả đã chọn ra ZIP.
+
+### 4.6b Xem tin cũ ngay trong Zalo
+
+Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy mới, mà bản backup vẫn còn.
+
+- Cuộn tới tin cũ nhất Zalo có thì hiện lời mời: "Còn 5.420 tin cũ hơn trong bản backup, từ 02/07/2026. Xem tiếp".
+- Cuộn thêm lên, hoặc bấm, thì tin từ bản backup hiện ngay trong vùng chat, nối đúng từ tin cũ nhất đang có trong Zalo. Cuộn hết xuống, Esc hoặc "Về Zalo" để quay lại.
+- **Chỉ để xem.** Không ghi gì vào dữ liệu của Zalo, vì kho đó được Zalo mã hoá, tự dọn và tự đồng bộ. Do đó không trả lời hay chuyển tiếp được các tin này.
+- Tin hiện trong một khung của extension, mã của trang Zalo không đọc được.
+- Lần đầu với thư mục trên máy, Chrome hỏi quyền ở một tab riêng. Chọn "Cho phép mỗi lần truy cập" thì không hỏi lại.
+- Tắt được trong Cài đặt.
 
 ### 4.7 Ngoài phạm vi
 
@@ -220,12 +234,13 @@ Cấu hình:
 | Bucket | `my-bucket` |
 | **Prefix** | `ca-nhan/zalo/` |
 | Access key / Secret key | khoá riêng cho extension |
-| Path-style | bật với MinIO |
 
-- Nút **Kiểm tra kết nối**: ghi, đọc và liệt kê thử `<prefix>/.write-test`.
+- Nút **Kiểm tra kết nối**: ghi rồi đọc lại `<prefix>/_khochat.json`, cũng là dấu nhận ra kho.
 - Chỉ xin quyền truy cập đúng tên miền của endpoint, tại lúc lưu cấu hình.
 - Extension **không bao giờ xoá** trên kho, nên khoá không cần quyền `DeleteObject`. Nên bật versioning cho bucket.
-- File trên 100 MB dùng multipart.
+- File trên 32 MB dùng multipart, mỗi phần 16 MB.
+- Địa chỉ luôn ở dạng đường dẫn (`máy-chủ/bucket/...`), AWS và các dịch vụ tương thích đều nhận.
+- Hai máy cùng ghi: ghi có điều kiện bằng `If-Match`; máy đến sau đọc lại rồi gộp.
 
 Policy tối thiểu:
 
@@ -277,7 +292,6 @@ Policy tối thiểu:
     │   ├── videos/
     │   ├── voices/
     │   └── files/
-    ├── _index/                                ← chỉ mục tìm kiếm, tạo lại được
     │   ├── messages-2026-12.ndjson.gz
     │   └── media-2026-12.ndjson.gz
     └── _runs/
@@ -399,7 +413,7 @@ Policy tối thiểu:
 | `pending` | Chưa tải xong, lần sau thử lại |
 | `expired` | Zalo không còn file |
 | `skipped` | Bị loại do cài đặt (quá dung lượng, tắt loại này) |
-| `failed` | Lỗi, có kèm lý do |
+| `failed` | Lỗi, có kèm lý do. Các lượt sau thử lại, tối đa 5 lần |
 
 **Quy tắc gộp khi chạy lại:**
 
@@ -440,33 +454,30 @@ Ok để tối chuyển khoản
   "name": "Nhóm gia đình",
   "nameHistory": [{ "name": "Gia đình", "until": "2026-05-02" }],
   "dir": "g_9876543210987654321__nhom-gia-dinh",
-  "members": [{ "uid": "1112223334445556667", "name": "Trần Thị B" }],
-  "coverage": [{ "from": "2025-03-14", "to": "2026-12-22" }],
+  "coverage": [{ "from": "2025-03-14", "to": "2026-12-21" }],
   "oldest": {
     "id": "5900000000000000001",
-    "time": "2025-03-14T08:11:02+07:00",
-    "stopReason": "no-more-from-zalo"
+    "time": "2025-03-14T08:11:02+07:00"
   },
+  "history": { "from": "2025-03-14", "end": "end", "at": "2026-12-22", "kept": { "messages": true, "image": true } },
   "totals": { "messages": 18240, "images": 2210, "days": 402 }
 }
 ```
 
-`coverage` cho biết khoảng thời gian đã quét liên tục. Nhờ vậy Thư viện phân biệt được "ngày này không ai nhắn" với "ngày này chưa backup".
+`coverage` cho biết khoảng thời gian đã quét liên tục. Nhờ vậy Thư viện phân biệt được "ngày này không ai nhắn" với "ngày này chưa backup". Hôm nay chưa hết ngày nên không bao giờ nằm trong `coverage`.
 
-`stopReason`: `no-more-from-zalo`, `reached-date-limit`, `needs-phone-sync`, `user-stopped`, `error`.
+`history` ghi lần lùi về tin cũ gần nhất: tới ngày nào (`from`), vì sao dừng (`end`), nối liền tới ngày nào (`at`) và lúc đó lưu những loại nội dung nào (`kept`). Lần sau chỉ lấy phần mới; nếu người dùng bật thêm loại nội dung hoặc nâng mức dung lượng thì đi lại từ đầu.
+
+`end`: `end` (hết tin trên máy chủ), `limit` (tới mốc ngày đã chọn), `local` (chỉ có tin trên máy này, như chat cá nhân), `stuck` (Zalo không trả thêm hoặc chưa nối liền).
 
 ### 7.4 `conversations.json` và `backup.json`
 
 - `conversations.json`: mảng rút gọn của mọi `info.json` (id, loại, tên, thư mục, tin cuối, khoảng đã lưu, tổng số). Mở Thư viện chỉ cần tải một file.
 - `backup.json`: `schemaVersion`, `timezone`, định dạng (JSON/MD), kiểu chia ảnh, ngày tạo, danh sách máy đã ghi vào kho.
 
-### 7.5 Chỉ mục `_index/`
+### 7.5 Mục lục tìm kiếm
 
-Mỗi tháng một file cho tin nhắn và một file cho media, mỗi dòng một bản ghi ngắn. Có nó, máy mới chỉ tải vài chục file thay vì hàng chục nghìn file ngày. Mất chỉ mục vẫn dựng lại được từ các file ngày; mất cả file ngày thì phần ảnh vẫn dựng lại được từ EXIF (mục 8.3).
-
-```json
-{"id":"6412345678901234567","c":"g_9876543210987654321","t":1797924605456,"k":"image","f":"1112223334445556667","n":"Trần Thị B","cap":"","ctx":"Hoá đơn tiền điện tháng này đây nhé @Tôi","p":"media/images/20261222-143005__nhom-gia-dinh__tran-thi-b__hoa-don-tien-dien__6412345678901234567.jpg","w":1080,"h":1920,"s":284113}
-```
+Không lưu trong kho. Thư viện đọc file ngày, giữ mục lục trong IndexedDB của trình duyệt và chỉ đọc lại những ngày đã đổi. Mất mục lục thì dựng lại được từ các file ngày.
 
 ---
 
@@ -506,9 +517,9 @@ Lấy tối đa 3 tin, 300 ký tự. Ghi rõ nguồn trong `context.source`, vì
 
 ### 8.3 EXIF / XMP
 
-**Có ghi, mặc định bật.** EXIF và chỉ mục làm hai việc khác nhau, nên cần cả hai:
+**Có ghi, mặc định bật.** EXIF và file ngày làm hai việc khác nhau, nên cần cả hai:
 
-| | Chỉ mục (`_index/` + file ngày) | EXIF/XMP trong ảnh |
+| | File ngày | EXIF/XMP trong ảnh |
 |---|---|---|
 | Dùng để | Tìm trong Thư viện: nhanh, lọc được theo người, nhóm, ngày | Ảnh **tự mang thông tin**, tách khỏi kho vẫn biết của ai, lúc nào, về việc gì |
 | Ai đọc được | Extension này | Windows Explorer, digiKam, `exiftool` và phần mềm quản lý ảnh khác |
@@ -552,7 +563,7 @@ Nhóm 2, cho máy đọc khi lập chỉ mục, nằm trong XMP với tiền t�
 |---|---|
 | JPEG, PNG, WebP | Chèn EXIF + XMP |
 | GIF | Giữ nguyên, thông tin nằm ở tên file và chỉ mục |
-| JXL | Ưu tiên tải bản JPEG nếu Zalo có; nếu không thì giữ nguyên `.jxl` |
+| JXL | Giữ bản gốc `.jxl`, vì đây là đa số ảnh. EXIF và XMP được chèn vào vỏ ngoài của file, không nén lại ảnh; đã kiểm tra: `exiftool` đọc được và Chrome giải mã ra đúng từng điểm ảnh. Thư viện kiểm tra trình duyệt có hiện được JXL không, nếu không thì dùng bản `normalUrl` |
 
 **Dựng lại chỉ mục từ ảnh:** Thư viện có lệnh "Quét lại ảnh", đọc phần metadata của từng ảnh (không tải cả ảnh khi có thể) để khôi phục chỉ mục. Ảnh không có metadata thì lấy ngày, tên và id tin nhắn từ tên file.
 
@@ -596,12 +607,12 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 ┌───────────────── Trang chat.zalo.me (tab hoặc iframe trong side panel) ───────────────┐
 │  script MAIN world      đọc kho Zalo, đọc React         (chỉ đọc, không giữ bí mật)   │
 │         ⇅ thông điệp có mã phiên                                                      │
-│  content script         điều khiển cuộn, chuẩn hoá tin nhắn, gửi theo lô              │
+│  content script         chuyển câu hỏi, hiện khung xem tin cũ trong vùng chat         │
 └─────────┬─────────────────────────────────────────────────────────────────────────────┘
           ▼
 ┌─ Service worker ──────────┐      ┌─ Offscreen document ─────────────────────────────┐
 │ hẹn giờ, hàng đợi, mốc    │ ───► │ tải media, chèn EXIF, gộp file ngày, ghi vào kho │
-│ chạy tiếp, token, thông   │      │ SQLite + FTS5 cho tìm kiếm (trong Worker)        │
+│ chạy tiếp, thông          │      │ hàng chờ khi kho chưa ghi được                   │
 │ báo                       │ ◄─── │                                                  │
 └─────────┬─────────────────┘      └──────────────────────────────────────────────────┘
           ▼
@@ -611,7 +622,7 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 - **Service worker bị Chrome tắt sau 30 giây rảnh**, nên không giữ trạng thái trong bộ nhớ: hàng đợi và mốc luôn ghi xuống đĩa.
 - **Việc nặng nằm ở offscreen document**, vì nó không bị giới hạn thời gian như service worker.
 - **Khoá và token không bao giờ đi vào trang Zalo.**
-- **SQLite FTS5** thay vì chỉ mục trong RAM, để tìm trên hàng trăm nghìn tin vẫn nhẹ. Chữ `đ` phải tự đổi thành `d` vì bộ bỏ dấu có sẵn không xử lý ký tự này.
+- **Tìm kiếm quét chữ đã bỏ dấu ngay trong trang Thư viện**, không dùng cơ sở dữ liệu. Đơn giản hơn SQLite và vẫn đủ nhanh với 300.000 tin. Chữ `đ` phải tự đổi thành `d`.
 
 ### Quyền extension
 
@@ -621,10 +632,9 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 | `storage`, `unlimitedStorage` | Cài đặt, hàng đợi, chỉ mục |
 | `alarms`, `notifications` | Backup hàng ngày, báo lỗi |
 | `offscreen` | Xử lý ảnh, tải lên |
-| `identity` | Đăng nhập Google |
-| `declarativeNetRequestWithHostAccess` | Tạm chặn "Đã xem" khi backup tất cả |
+| `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | Host `*.zalo.me`, `*.zaloapp.com`, `*.zdn.vn`, `*.zadn.vn` và các CDN file của Zalo | Đọc trang, tải media |
-| Host `www.googleapis.com` | Drive API |
+| `identity`, host `www.googleapis.com` | Khi làm kho Drive, chưa xin |
 | Host tuỳ chọn, xin khi cấu hình | Endpoint S3 |
 | Thư mục trên máy | Không cần khai báo trong manifest; Chrome hỏi khi chọn thư mục |
 

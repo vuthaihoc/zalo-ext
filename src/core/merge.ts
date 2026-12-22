@@ -1,0 +1,34 @@
+import type { Media, Message } from "./types.ts";
+
+export const messageKey = (m: Pick<Message, "id" | "cliMsgId">) => m.id || `c${m.cliMsgId}`;
+
+/** So hai id dạng chuỗi số mà không đổi sang number (id dài hơn 2^53 sẽ sai). */
+const byId = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+export const byTime = (a: Message, b: Message) => a.ts - b.ts || byId(a.id, b.id);
+
+function mergeMedia(old: Media[] | undefined, next: Media[] | undefined) {
+  if (!old || !next) return old ?? next;
+  // Đã lưu thì giữ, kể cả khi Zalo đổi đường dẫn
+  return next.map((n, i) => (old[i]?.status === "saved" ? old[i] : old[i]?.tries && n.status !== "saved" ? { ...n, tries: old[i].tries } : n));
+}
+
+/** Gộp tin mới đọc vào tin đã lưu. Không bao giờ bớt tin: Zalo không còn thì bản đã lưu vẫn giữ. */
+export function merge(saved: Message[], incoming: Message[], seenAt: string): Message[] {
+  const out = new Map(saved.map((m) => [messageKey(m), m]));
+  for (const n of incoming) {
+    const old = out.get(messageKey(n));
+    if (!old) { out.set(messageKey(n), n.recalled ? { ...n, recalledAt: n.recalledAt ?? seenAt } : n); continue; }
+    if (n.recalled || old.recalled) {
+      // Tin thu hồi: Zalo xoá nội dung, ta giữ bản đã lưu và chỉ đánh dấu
+      const media = mergeMedia(old.media, n.media?.some((x) => x.status === "saved") ? n.media : old.media);
+      out.set(messageKey(n), { ...old, ...(media && { media }), recalled: true, recalledAt: old.recalledAt ?? n.recalledAt ?? seenAt });
+      continue;
+    }
+    // Bản mới có thể thiếu phần trả lời, nhắc tên khi cuộc này vừa tắt lưu tin nhắn; phần đã lưu thì giữ
+    const m: Message = { ...(old.quote && { quote: old.quote }), ...(old.mentions && { mentions: old.mentions }), ...n };
+    const media = mergeMedia(old.media, n.media);
+    if (media) m.media = media;
+    out.set(messageKey(n), m);
+  }
+  return [...out.values()].sort(byTime);
+}

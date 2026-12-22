@@ -1,0 +1,157 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { send, type Held } from "../app/messages.ts";
+import { messageOf } from "../core/errors.ts";
+import { lastFolder, loadS3, originOf, saveFolder, saveS3, type Kind } from "../storage/place.ts";
+import { checkS3, cleanConfig, type S3Config } from "../storage/s3.ts";
+import { useHome, useStored, type Home } from "./hooks.ts";
+
+declare global { interface Window { showDirectoryPicker(o: { id: string; mode: "readwrite" }): Promise<FileSystemDirectoryHandle> } }
+type Note = { text: string; bad?: true } | null;
+const KINDS: Record<Kind, [string, string]> = {
+  local: ["Thư mục trên máy này", "Không cần tài khoản. Hỏng máy là mất, trừ khi thư mục được sao đi nơi khác."],
+  s3: ["Kho S3", "AWS, Cloudflare R2, MinIO, Backblaze… Dùng được từ nhiều máy, tự ghi không cần hỏi lại quyền."],
+};
+
+/** Chọn nơi lưu. Mỗi lúc dùng một nơi; đổi nơi không đụng tới dữ liệu đã lưu ở nơi cũ. */
+export function PlaceSection() {
+  const [home, reload] = useHome();
+  const held = useStored<Held>("local", "held");
+  const [picked, setPicked] = useState<Kind | null>(null);
+  const [note, setNote] = useState<Note>(null);
+  if (home === undefined) return null;
+  const kind = picked ?? home?.place.kind ?? "local";
+  const changed = async (n: Note, always: boolean | null, name: string) => {
+    // Ghi vào chrome.storage để các trang khác biết mà đọc lại
+    await chrome.storage.local.set({ placeName: name, folderAlways: always });
+    setNote(n);
+    await reload();
+  };
+  const props = { home: home?.place.kind === kind ? home : null, held: !!held, note, setNote, changed, reload };
+  return (
+    <section>
+      <h2>Nơi lưu</h2>
+      <p>{home ? <>Đang lưu vào <strong>{home.place.path}</strong>. Mỗi tài khoản Zalo có một thư mục con riêng.</> : "Tin nhắn chỉ được ghi vào nơi bạn chọn ở đây, không gửi đi đâu khác."}</p>
+      <div className="kinds" role="radiogroup" aria-label="Loại nơi lưu">
+        {(Object.keys(KINDS) as Kind[]).map((k) => (
+          <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => { setPicked(k); setNote(null); }} /><span>{KINDS[k][0]}{home?.place.kind === k && <em> đang dùng</em>}<small>{KINDS[k][1]}</small></span></label>
+        ))}
+      </div>
+      {kind === "local" ? <FolderForm {...props} /> : <S3Form {...props} />}
+      {home && home.place.kind !== kind && <p className="hint">Nơi mới bắt đầu từ trống, dữ liệu ở nơi cũ giữ nguyên. Muốn có đủ ở nơi mới, hãy chép cả thư mục cũ sang rồi mới chuyển.</p>}
+      {note && <p role="status" className={note.bad ? "bad" : "good"}>{note.text}</p>}
+    </section>
+  );
+}
+
+interface FormProps { home: Home | null; held: boolean; note: Note; setNote: (n: Note) => void; changed: (n: Note, always: boolean | null, name: string) => Promise<void>; reload: () => Promise<void> }
+
+function FolderForm({ home, held, setNote, changed, reload }: FormProps) {
+  const always = useStored<boolean>("local", "folderAlways");
+  /** Vừa cho phép xong: phải đợi trang này đóng mới biết là "lần này" hay "mỗi lần" */
+  const [allowed, setAllowed] = useState(false);
+  const [before, setBefore] = useState<FileSystemDirectoryHandle | null>(null);
+  const pick = async () => {
+    try {
+      const handle = await window.showDirectoryPicker({ id: "khochat", mode: "readwrite" });
+      await saveFolder(handle);
+      setAllowed(false);
+      await changed({ text: `Backup sẽ được lưu vào "${handle.name}". Bạn có thể đóng trang này và bấm Backup hôm nay ở bảng bên cạnh.` }, null, handle.name);
+    } catch (e) {
+      setNote((e as Error).name === "AbortError"
+        ? { text: "Chưa chọn thư mục nào. Nếu Chrome từ chối thư mục bạn chọn (Documents, Downloads, Desktop), hãy tạo một thư mục con rồi chọn thư mục con đó.", bad: true }
+        : { text: `Không chọn được thư mục: ${(e as Error).message}`, bad: true });
+    }
+  };
+  const allow = async () => {
+    const ok = home && (await home.place.allow()) === "granted";
+    if (ok) { setAllowed(true); if (held) void send({ to: "bg", type: "start", kind: "today" }); }
+    setNote(ok ? { text: `Đã có quyền ghi.${held ? " Đang ghi phần giữ tạm vào thư mục." : ""} Nếu bạn vừa chọn "Cho phép mỗi lần truy cập" thì đã xong, có thể đóng trang này.` } : { text: "Chrome chưa cho phép ghi. Bấm lại nút để thử lần nữa, hoặc chọn thư mục khác.", bad: true });
+    await reload();
+  };
+  useEffect(() => { if (!home) void lastFolder().then(setBefore); }, [home]);
+  if (always === undefined) return null;
+  // Brave và vài trình duyệt khác tắt sẵn tính năng này
+  if (!("showDirectoryPicker" in window)) return <p className="warn">Trình duyệt này không cho extension ghi vào thư mục trên máy. Với Brave, mở <code>brave://flags/#file-system-access-api</code>, chọn Enabled rồi khởi động lại. Hoặc dùng kho S3.</p>;
+  const granted = home?.state === "granted";
+  return (
+    <>
+      {!home && !before && <p>Chọn một thư mục trên máy, ví dụ <strong>Documents/KhoChat</strong>.</p>}
+      <div className="row">
+        {home && !granted && <button className="main" onClick={allow}>Cho phép ghi lại</button>}
+        {!home && before && <button className="main" onClick={() => void saveFolder(before).then(() => changed({ text: `Đã quay về thư mục "${before.name}".` }, null, before.name))}>Dùng lại thư mục {before.name}</button>}
+        <button className={home || before ? "" : "main"} onClick={pick}>{home ? "Đổi thư mục" : before ? "Chọn thư mục khác" : "Chọn thư mục"}</button>
+      </div>
+      {home && !granted && <p><strong>Khi Chrome hỏi, chọn "Cho phép mỗi lần truy cập"</strong> (Allow on every visit) để backup hàng ngày tự ghi được.</p>}
+      {granted && always && <p className="hint">Chrome đã cho extension tự ghi, kể cả khi không mở trang nào.</p>}
+      {granted && !always && !allowed && (
+        <div className="note">
+          <p><strong>Để backup hàng ngày tự ghi được, cần thêm một bước.</strong> Hiện Chrome chỉ cho ghi khi trang này hoặc bảng bên cạnh còn mở. Bấm nút dưới, extension sẽ đóng cả hai rồi mở lại trang này. Khi đó bấm "Cho phép ghi lại" và chọn "Cho phép mỗi lần truy cập".</p>
+          <button onClick={() => void send({ to: "bg", type: "reopen" })}>Bắt đầu</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+const EMPTY: S3Config = { endpoint: "", region: "", bucket: "", prefix: "", accessKeyId: "", secretAccessKey: "" };
+const FIELDS: [keyof S3Config, string, string, string?][] = [
+  ["endpoint", "Địa chỉ máy chủ", "https://<mã tài khoản>.r2.cloudflarestorage.com", "Để trống nếu dùng AWS."],
+  ["region", "Vùng", "ap-southeast-1", "Cần với AWS. R2 và MinIO để trống được."],
+  ["bucket", "Bucket", "my-bucket"],
+  ["prefix", "Thư mục trong bucket", "ca-nhan/zalo", "Để trống thì lưu ngay ở gốc bucket."],
+  ["accessKeyId", "Access key", ""],
+  ["secretAccessKey", "Secret key", "", "Chỉ cất trong extension trên máy này. Nên tạo khoá riêng, chỉ có quyền với thư mục trên."],
+];
+
+/** Quyền vừa đủ cho khoá của extension: đọc, ghi trong đúng thư mục, không có quyền xoá */
+function policyFor(bucket: string, prefix: string) {
+  const b = `arn:aws:s3:::${bucket.trim() || "my-bucket"}`, dir = prefix.trim().replace(/^\/+|\/+$/g, "");
+  return JSON.stringify({
+    Version: "2012-10-17",
+    Statement: [
+      { Effect: "Allow", Action: "s3:ListBucket", Resource: b, ...(dir && { Condition: { StringLike: { "s3:prefix": [`${dir}/*`] } } }) },
+      { Effect: "Allow", Action: ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"], Resource: `${b}/${dir ? `${dir}/` : ""}*` },
+    ],
+  }, null, 2);
+}
+
+function S3Form({ home, held, setNote, changed }: FormProps) {
+  const [form, setForm] = useState<S3Config>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void loadS3().then((c) => setForm(c ?? EMPTY)); }, []);
+  if (!form) return null;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    let clean: S3Config;
+    try { clean = cleanConfig(form); } catch { return setNote({ text: "Địa chỉ máy chủ không hợp lệ. Ví dụ đúng: https://s3.example.com", bad: true }); }
+    // Phải xin quyền ngay trong cú bấm, trước mọi việc khác
+    const ok = await chrome.permissions.request({ origins: [originOf(clean)] }).catch(() => false);
+    if (!ok) return setNote({ text: `Chrome chưa cho extension kết nối tới ${new URL(clean.endpoint).host}. Bấm lại và chọn Cho phép.`, bad: true });
+    setBusy(true);
+    setNote({ text: "Đang thử ghi và đọc…" });
+    try {
+      const { config, accounts } = await checkS3(clean);
+      await saveS3(config);
+      setForm(config);
+      await changed({ text: `Kết nối tốt. ${accounts ? `Kho này đã có backup của ${accounts} tài khoản, extension sẽ lưu tiếp vào đó.` : "Backup sẽ được lưu vào đây."}${held ? " Đang ghi phần giữ tạm lên kho." : ""}` }, true, `${config.bucket}/${config.prefix}`);
+      if (held) void send({ to: "bg", type: "start", kind: "today" });
+    } catch (x) { setNote({ text: messageOf(x), bad: true }); } finally { setBusy(false); }
+  };
+  const plain = /^http:\/\//i.test(form.endpoint.trim()) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(form.endpoint.trim());
+  return (
+    <form className="s3" onSubmit={submit}>
+      {FIELDS.map(([k, label, example, help]) => (
+        <label key={k}>{label}
+          <input type={k === "secretAccessKey" ? "password" : "text"} value={form[k]} placeholder={example} required={k === "bucket" || k === "accessKeyId" || k === "secretAccessKey"} autoComplete="off" spellCheck={false} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+          {help && <small>{help}</small>}
+        </label>
+      ))}
+      <details><summary>Quyền cần cho khoá này</summary>
+        <p className="hint">Dán đoạn này vào phần policy của khoá ở AWS hoặc MinIO. Với R2, chọn quyền "Object Read &amp; Write" cho đúng bucket.</p>
+        <pre>{policyFor(form.bucket, form.prefix)}</pre>
+      </details>
+      {plain && <p className="warn">Địa chỉ http không mã hoá: ai ở giữa đường mạng cũng đọc được tin nhắn. Hãy dùng https nếu máy chủ không nằm trong mạng riêng của bạn.</p>}
+      <div className="row"><button className="main" disabled={busy}>{home ? "Kiểm tra và lưu lại" : "Kiểm tra và dùng kho này"}</button></div>
+    </form>
+  );
+}

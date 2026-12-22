@@ -1,0 +1,28 @@
+{
+  "name": "kho-chat",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Tiện ích Chrome sao lưu trò chuyện Zalo Web vào thư mục trên máy",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2",
+    "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

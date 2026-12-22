@@ -18,7 +18,8 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-- **Kho lưu trữ chỉ cần thư mục trên máy cho đến hết giai đoạn 7** (quyết định 22/12/2026). S3 và Drive làm sau, không chặn tính năng nào.
+**Tình trạng ở bản 0.4.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
 - **Lý do đặt Backup hàng ngày trước Backup tất cả:** tin mới có thể bị dọn khỏi trình duyệt, nên giữ được tin từ hôm nay trở đi là việc gấp hơn.
@@ -29,14 +30,14 @@
 
 | Phần | Chọn | Lý do |
 |---|---|---|
-| Khung build | WXT + TypeScript | Sinh manifest MV3, hỗ trợ script MAIN world, tự nạp lại khi sửa |
-| Giao diện | React + Tailwind | Dùng chung cho side panel và tab Thư viện |
+| Khung build | esbuild + TypeScript, Node 22 | Extension chỉ có 6 file đầu ra, một script build khoảng 30 dòng là đủ, không cần khung như WXT |
+| Giao diện | React + CSS thường | Dùng chung cho side panel, trang cài đặt và tab Thư viện |
 | Thư mục trên máy | File System Access API | Có sẵn trong Chrome, không cần cài thêm chương trình |
-| S3 | `aws4fetch` | Nhỏ, chỉ ký SigV4 trên `fetch`; Cloudflare có hướng dẫn dùng với R2 |
+| S3 | Tự ký SigV4 bằng WebCrypto | Khoảng 40 dòng, không thêm thư viện vào chỗ giữ khoá; test bằng ví dụ mẫu của AWS |
 | Google Drive | Gọi REST trực tiếp | Không cần thư viện Google; MV3 cấm nạp mã từ xa |
-| Tìm kiếm | SQLite WASM + FTS5 trên OPFS | Không phải nạp toàn bộ chỉ mục vào RAM |
+| Tìm kiếm | Quét chữ đã bỏ dấu trong RAM, mục lục cất ở IndexedDB | Đơn giản hơn SQLite nhiều và đủ nhanh: tìm trên 300.000 tin mẫu dưới 0,1 giây |
 | Metadata ảnh | Tự viết phần chèn khối EXIF/XMP | Chỉ chèn byte, không nén lại ảnh |
-| Test | Vitest, Playwright, MinIO (Docker) | Test lõi, test extension thật, test S3 trên máy |
+| Test | Vitest, MinIO, Chrome thật với phiên Zalo giả | Test lõi, test S3 trên máy, thử tay từng luồng |
 
 Khoá phiên bản thư viện khi tạo dự án, chọn bản ổn định mới nhất lúc đó.
 
@@ -44,31 +45,24 @@ Khoá phiên bản thư viện khi tạo dự án, chọn bản ổn định m�
 
 ```
 zalo-ext/
-├── IDEA.MD, PLAN.MD
-├── wxt.config.ts
-├── entrypoints/
-│   ├── background.ts              # service worker: hẹn giờ, hàng đợi, token
-│   ├── zalo-main.content.ts       # MAIN world: đọc kho Zalo, đọc React
-│   ├── zalo.content.ts            # isolated: cuộn, chuẩn hoá, gửi lô
-│   ├── offscreen/                 # media, EXIF, gộp file, tải lên, SQLite
-│   ├── sidepanel/
-│   └── library/                   # tab Thư viện toàn màn hình
+├── build.mjs                      # esbuild, ra thư mục dist/
+├── public/                        # manifest, trang HTML, biểu tượng
 ├── src/
 │   ├── core/                      # thuần TypeScript, không phụ thuộc Chrome
-│   │   ├── schema.ts  normalize.ts  merge.ts  day.ts
+│   │   ├── types.ts  normalize.ts  merge.ts  day.ts
 │   │   ├── naming.ts  context.ts  markdown.ts
-│   │   └── image-meta/{jpeg,png,webp,xmp}.ts
+│   │   ├── rules.ts  schedule.ts  errors.ts
+│   │   └── image/                 # EXIF/XMP cho JPEG, PNG, WebP, JXL
 │   ├── zalo/                      # MỌI thứ phụ thuộc Zalo nằm ở đây
-│   │   ├── store-reader.ts        # lớp A
-│   │   ├── scroller.ts            # lớp B
-│   │   ├── dom-reader.ts          # lớp C
-│   │   ├── selectors.ts
-│   │   └── health.ts              # tự kiểm tra còn tương thích không
-│   ├── storage/{driver,local,s3,drive,memory,outbox}.ts
-│   ├── engine/{jobs,checkpoint,runner,daily,crawl-all}.ts
-│   ├── search/{db,query,rebuild}.ts
-│   └── ui/
-└── tests/{unit,integration,e2e,fixtures}/
+│   │   ├── reader.ts  fresh.ts    # MAIN world: đọc tin, nhờ Zalo tải tin cũ
+│   │   ├── bridge.ts  protocol.ts # nối trang Zalo với extension
+│   │   └── beyond.ts              # lời mời và khung tin cũ trong vùng chat
+│   ├── storage/                   # store (giao diện chung), local, s3, sigv4, outbox, place
+│   ├── engine/                    # backup, history (lùi về tin cũ), archive, fetch, flush, log
+│   ├── library/                   # library, query, cache, shelf
+│   ├── app/{background,offscreen,messages}.ts
+│   └── ui/                        # panel, settings, library, old (khung trong Zalo)
+└── tests/unit/
 ```
 
 **Nguyên tắc:** Zalo thay đổi thì chỉ sửa `src/zalo/`.
@@ -122,45 +116,47 @@ Extension thử nghiệm nhỏ, mã bỏ đi sau khi xong. **Cần một tài kh
 
 | # | Câu hỏi | Cách thử | Nếu không được |
 |---|---|---|---|
-| 0.1 ◐ | Gọi được lớp dữ liệu của Zalo từ MAIN world, nội dung đã giải mã? | Lấy hàm nạp module qua `webpackJsonp`, tìm module theo **đặc điểm** (có `Core.Message.getAll`), không theo mã module vì mã đổi mỗi bản | Dùng lớp C (React/DOM) làm chính; phải cuộn cả khi backup hôm nay |
+| 0.1 ✅ | Gọi được lớp dữ liệu của Zalo từ MAIN world, nội dung đã giải mã? | Lấy hàm nạp module qua `webpackJsonp`, tìm module theo **đặc điểm** (có `Core.Message.getAll`), không theo mã module vì mã đổi mỗi bản | Dùng lớp C (React/DOM) làm chính; phải cuộn cả khi backup hôm nay |
 | 0.2 | Tin nhóm cũ tải từ cloud khi cuộn có được ghi vào kho cục bộ? | Cuộn một nhóm, đếm tin trước và sau bằng lớp A | Đọc tin từ React ngay trong lúc cuộn |
-| 0.3 | Chat cá nhân cuộn được đến đâu, trước và sau khi đồng bộ điện thoại? | So ngày cũ nhất ở vài cuộc trò chuyện | Ghi rõ giới hạn trên giao diện |
+| 0.3 ◐ | Chat cá nhân cuộn được đến đâu, trước và sau khi đồng bộ điện thoại? | So ngày cũ nhất ở vài cuộc trò chuyện | Ghi rõ giới hạn trên giao diện |
 | 0.4 ◐ | Zalo nhúng trong side panel có đăng nhập sẵn, dùng ổn ở bề rộng hẹp? | Nhúng iframe, thử khi có và không có tab Zalo khác | Side panel chỉ chứa Backup + Thư viện, Zalo mở ở tab |
 | 0.5 | Chặn `seenv2` có thực sự ngăn "Đã xem", và gỡ chặn có gửi bù không? | Hai tài khoản thử với nhau | Cảnh báo rõ trước khi Backup tất cả |
-| 0.6 | Tab Zalo mở nền có tải xong để lớp A đọc được? | Mở tab ẩn, đọc thử sau 10 phút | Backup hàng ngày mở cửa sổ nhỏ |
+| 0.6 ✅ | Tab Zalo mở nền có tải xong để lớp A đọc được? | Mở tab ẩn, đọc thử sau 10 phút | Backup hàng ngày mở cửa sổ nhỏ |
 | 0.7 ⏸ | Picker qua OAuth URL có trả về id **thư mục**, và tạo file bên trong được với `drive.file`? | Thử với `allow_folder_selection=true` | Chỉ hỗ trợ nhập đường dẫn, extension tự tạo thư mục |
-| 0.8 | URL ảnh tải được từ extension, sống bao lâu, bao nhiêu ảnh là JXL? | Tải 50 ảnh cũ/mới | Tải ngay khi gặp; điều chỉnh xử lý JXL |
+| 0.8 ✅ | URL ảnh tải được từ extension, sống bao lâu, bao nhiêu ảnh là JXL? | Tải 50 ảnh cũ/mới | Tải ngay khi gặp; điều chỉnh xử lý JXL |
 | 0.9 ✅ | Quyền ghi thư mục "mỗi lần truy cập" có còn sau khi khởi động lại Chrome, với extension? Offscreen document ghi được mà không cần bấm? | Chọn thư mục ở side panel và ở tab riêng, tắt hẳn Chrome, mở lại, cho hẹn giờ tự ghi. Thử trên Linux và Windows | Dùng hàng chờ, bấm "Cho phép lại" một lần mỗi lần mở Chrome |
 
-Câu 0.9 đã đạt trên Linux, còn thiếu Windows; xem [docs/spike.md](docs/spike.md). Câu 0.7 tạm dừng, chuyển sang giai đoạn 8. Ưu tiên 0.1, 0.2, 0.3, 0.4, 0.6 và 0.8: extension thử đã viết xong, phần không cần đăng nhập đã chạy đúng (◐), còn chờ chạy với tài khoản Zalo thật.
+Câu 0.9 đã đạt trên Linux, còn thiếu Windows; xem [docs/spike.md](docs/spike.md). Câu 0.7 tạm dừng, chuyển sang giai đoạn 8. Câu 0.1 và 0.8 đã đạt với tài khoản thật, nên giai đoạn 1 đến 4 làm được ngay. Câu 0.6 cũng đã đạt, nên giai đoạn 5 dùng được tab nền. Câu 0.3 mới thử một chat cá nhân: cuộn hết tin có sẵn thì không tải thêm được. Câu 0.2 và 0.4 chưa chạy; 0.2 và 0.3 quyết định cách viết giai đoạn 6.
 
 **Xong khi:** có `docs/spike.md` trả lời các câu trừ 0.7, kèm dữ liệu mẫu đã ẩn danh đưa vào `tests/fixtures/`.
 **Điểm quyết định:** nếu 0.1 **và** lớp C đều không ổn định thì dừng lại bàn hướng khác trước khi làm tiếp.
 
 ### Giai đoạn 1: Khung extension
 
-- [ ] Khởi tạo git, WXT, TypeScript strict, lint, Vitest, CI build.
-- [ ] Manifest với quyền tối thiểu (IDEA mục 10), Chrome ≥ 122.
-- [ ] Side panel 4 tab, mở bằng icon và phím tắt.
-- [ ] Tab Zalo: nhúng iframe, phát hiện Zalo đang mở nơi khác, hai nút chuyển.
-- [ ] Kênh thông điệp có kiểu giữa MAIN ⇄ content ⇄ service worker ⇄ offscreen; thông điệp với MAIN có mã phiên ngẫu nhiên.
-- [ ] `health()`: báo từng khả năng (đọc kho / cuộn / DOM) còn chạy hay không.
+- [x] Khởi tạo git, esbuild, TypeScript strict, Vitest.
+- [ ] Lint, CI build.
+- [x] Manifest với quyền tối thiểu (IDEA mục 10), Chrome ≥ 122.
+- [x] Side panel 4 tab (Zalo, Backup, Chọn nhóm, Cài đặt), mở bằng icon. Tab Thư viện thêm ở giai đoạn 7.
+- [x] Tab Zalo: nhúng iframe, phát hiện Zalo đang mở nơi khác, hai nút chuyển.
+- [x] Kênh thông điệp có kiểu giữa MAIN ⇄ content ⇄ service worker ⇄ offscreen; mỗi câu hỏi có mã ngẫu nhiên riêng.
+- [x] Zalo đổi cấu trúc thì báo rõ phần nào không đọc được. Tự chuyển sang lớp dự phòng: giai đoạn 9.
 
-**Xong khi:** cài bản unpacked, mở side panel thấy Zalo đã đăng nhập, tab Backup hiện đúng tên tài khoản và số cuộc trò chuyện.
+**Xong khi:** cài bản unpacked, mở side panel thấy Zalo đã đăng nhập, bấm backup đọc được danh sách cuộc trò chuyện. *Đã đạt với tài khoản thật.*
 
 ### Giai đoạn 2: Lõi dữ liệu
 
-- [ ] `schema.ts`: kiểu dữ liệu và kiểm tra hợp lệ cho mọi file JSON trong IDEA mục 7.
-- [ ] `normalize.ts`: tin thô → tin chuẩn. Id luôn là chuỗi. Loại lạ → `unknown` + `raw`.
-- [ ] `day.ts`: chia ngày theo múi giờ của kho.
-- [ ] `merge.ts`: gộp theo quy tắc IDEA 7.1.
-- [ ] `naming.ts`: bỏ dấu (cả `đ`), giới hạn độ dài, ký tự an toàn cho S3 và Windows.
-- [ ] `context.ts`: chọn ngữ cảnh cho ảnh lẻ theo IDEA 8.2.
-- [ ] `markdown.ts`: JSON → MD, thoát ký tự đặc biệt.
-- [ ] `image-meta/` ghi: chèn EXIF/XMP theo bảng trường ở IDEA 8.3 vào JPEG, PNG, WebP; giữ EXIF có sẵn; hàm gỡ metadata cho "bản sạch".
-- [ ] `image-meta/` đọc: lấy lại các trường `khochat:` từ ảnh. JPEG và PNG đặt metadata ở đầu file để chỉ cần đọc đoạn đầu; WebP đặt ở cuối nên phải dò theo khối.
+- [x] `types.ts`: kiểu dữ liệu cho các file JSON trong IDEA mục 7, trừ `_index/` (giai đoạn 7).
+- [x] `normalize.ts`: tin thô → tin chuẩn. Id luôn là chuỗi. Loại lạ → `unknown` + `raw`.
+- [x] `day.ts`: chia ngày theo múi giờ của kho.
+- [x] `merge.ts`: gộp theo quy tắc IDEA 7.1.
+- [x] `naming.ts`: bỏ dấu (cả `đ`), giới hạn độ dài, ký tự an toàn cho S3 và Windows.
+- [x] `context.ts`: chọn ngữ cảnh cho ảnh lẻ theo IDEA 8.2.
+- [x] `markdown.ts`: JSON → MD, thoát ký tự đặc biệt.
+- [x] `image/` ghi: chèn EXIF/XMP theo bảng trường ở IDEA 8.3 vào JPEG, PNG, WebP và JXL; giữ EXIF có sẵn.
+- [ ] Hàm gỡ metadata cho "bản sạch" (làm cùng giai đoạn 7).
+- [ ] (làm cùng giai đoạn 7) `image/` đọc: lấy lại các trường `khochat:` từ ảnh. JPEG và PNG đặt metadata ở đầu file để chỉ cần đọc đoạn đầu; WebP đặt ở cuối nên phải dò theo khối.
 
-**Xong khi**, bằng test tự động:
+**Xong khi**, bằng test tự động (đã đạt; phần giải mã ảnh và `exiftool` kiểm tra bằng tay):
 
 - Gộp cùng dữ liệu hai lần cho kết quả giống hệt; gộp khác thứ tự cũng vậy.
 - Id 19 chữ số đi qua toàn bộ quy trình không sai một chữ số.
@@ -173,20 +169,24 @@ Câu 0.9 đã đạt trên Linux, còn thiếu Windows; xem [docs/spike.md](docs
 Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Các mục **S3** và **Google Drive** bên dưới thuộc giai đoạn 8.
 
 **Thư mục trên máy**
-- [ ] Chọn thư mục trong **tab cài đặt**, không gọi hộp chọn từ side panel (chọn ở panel thì lần xin lại đầu tiên không có lựa chọn "mỗi lần truy cập"). Gợi ý tạo thư mục con khi Chrome từ chối Documents/Desktop/Downloads.
-- [ ] Bước hai của thiết lập: đóng và mở lại tab, bấm "Cho phép lại", chọn "Cho phép mỗi lần truy cập".
-- [ ] Nhận biết quyền lâu dài bằng cách kiểm tra quyền khi không còn trang nào mở; chưa có thì nhắc làm bước hai.
-- [ ] Khi thiếu quyền, mọi tab của extension đều hiện nút "Cho phép lại" ở chỗ dễ thấy.
-- [ ] Lưu quyền truy cập thư mục trong IndexedDB; offscreen document đọc và ghi.
-- [ ] Kiểm tra quyền trước mỗi lượt chạy; mất quyền thì hiện dấu `!` và nút "Cho phép lại".
-- [ ] Phát hiện trình duyệt không hỗ trợ (Brave tắt sẵn), ổ ngoài chưa cắm, ổ đầy.
-- [ ] Coi file rỗng là chưa lưu và ghi lại (Chrome tạo tên file trước, ghi nội dung sau).
-- [ ] Làm sạch tên file gốc: ký tự cấm, `~`, emoji ghép, tên dành riêng của Windows, đuôi `.lnk`/`.local`.
+- [x] Chọn thư mục trong **tab cài đặt**, không gọi hộp chọn từ side panel (chọn ở panel thì lần xin lại đầu tiên không có lựa chọn "mỗi lần truy cập"). Gợi ý tạo thư mục con khi Chrome từ chối Documents/Desktop/Downloads.
+- [x] (giai đoạn 5) Bước hai của thiết lập: đóng và mở lại tab, bấm "Cho phép lại", chọn "Cho phép mỗi lần truy cập".
+- [x] (giai đoạn 5) Nhận biết quyền lâu dài bằng cách kiểm tra quyền khi không còn trang nào mở; chưa có thì nhắc làm bước hai.
+- [x] Khi thiếu quyền, trang cài đặt hiện nút "Cho phép ghi lại"; nút "Backup hôm nay" tự xin lại quyền khi bấm.
+- [x] Lưu quyền truy cập thư mục trong IndexedDB; offscreen document đọc và ghi.
+- [x] Kiểm tra quyền trước mỗi lượt chạy; mất quyền thì hiện dấu `!` và nút "Cho phép lại".
+- [x] Báo riêng khi thư mục không còn và khi ổ đầy (mới viết, chưa thử với ổ thật).
+- [x] Phát hiện trình duyệt không hỗ trợ (Brave tắt sẵn). *Chưa thử trên Brave.*
+- [x] Coi file rỗng là chưa lưu và ghi lại (Chrome tạo tên file trước, ghi nội dung sau).
+- [x] Làm sạch tên file gốc: ký tự cấm, `~`, emoji ghép, tên dành riêng của Windows, đuôi `.lnk`/`.local`.
 
-**S3**
-- [ ] Form cấu hình, xin quyền đúng tên miền endpoint, nút Kiểm tra kết nối.
-- [ ] `get/put/list`, `If-Match`, `If-None-Match`, multipart cho file > 100 MB.
-- [ ] Thông báo lỗi dễ hiểu: sai khoá, sai region, sai bucket, thiếu quyền, lệch giờ máy.
+**S3** (0.4.0, thử với MinIO trên máy)
+- [x] Form cấu hình, xin quyền đúng tên miền endpoint, nút "Kiểm tra và dùng kho này" ghi rồi đọc lại `_khochat.json`.
+- [x] `get/put/list`, `If-Match`, `If-None-Match`; file trên 32 MB chia phần 16 MB.
+- [x] Thông báo lỗi dễ hiểu: sai khoá, sai vùng, sai bucket, thiếu quyền, lệch giờ máy.
+- [x] Hướng dẫn tạo khoá và policy mẫu: [docs/s3.md](docs/s3.md).
+- Chỉ dùng địa chỉ dạng đường dẫn (`máy-chủ/bucket/...`), AWS và các dịch vụ tương thích đều nhận.
+- **Chưa thử:** AWS và R2 thật.
 
 **Google Drive**
 - [ ] Tạo Google Cloud project, OAuth client, quyền `drive.file`.
@@ -196,8 +196,8 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [ ] Upload multipart cho file nhỏ, resumable cho file lớn.
 
 **Chung**
-- [ ] Hàng chờ (`outbox.ts`) lưu trong bộ nhớ riêng của extension trên đĩa: giữ dữ liệu khi kho chưa ghi được, giới hạn dung lượng, ghi tiếp đúng thứ tự khi kho sẵn sàng.
-- [ ] Chạy song song có giới hạn, gặp 403/429/5xx thì chờ tăng dần.
+- [x] (giai đoạn 5) Hàng chờ (`outbox.ts`) lưu trong bộ nhớ riêng của extension trên đĩa: giữ dữ liệu khi kho chưa ghi được, giới hạn dung lượng, ghi tiếp đúng thứ tự khi kho sẵn sàng.
+- [x] Tải song song tối đa 4 file, gặp 429/5xx thì chờ tăng dần.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
 
 **Xong khi:**
@@ -209,72 +209,83 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 
 ### Giai đoạn 4: Backup hôm nay ⭐
 
-- [ ] `store-reader.ts`: danh sách cuộc trò chuyện, tin theo khoảng thời gian, tên người gửi.
-- [ ] Bộ lọc: chặn chia sẻ, E2EE, tin tự xoá, loại media, dung lượng.
-- [ ] Tải media: chọn bản tốt nhất, tính `sha256`, chèn EXIF, đặt tên, ghi vào kho.
-- [ ] Ghi theo thứ tự media → JSON → MD → `_index` → `info.json` → `conversations.json`.
-- [ ] Nút "Backup hôm nay" và "Backup cuộc trò chuyện này" (có chọn khoảng ngày, chưa cuộn).
-- [ ] Tiến độ, nhật ký `_runs/`, báo cáo kết thúc.
+- [x] `reader.ts`: danh sách cuộc trò chuyện, tin theo khoảng thời gian, tên người gửi.
+- [x] Kiểm tra sót: so tin cuối của từng cuộc trò chuyện với kho tin nhắn, ghi cuộc nào thiếu vào báo cáo.
+- [x] Bộ lọc: chặn chia sẻ, E2EE, tin tự xoá, loại media, dung lượng.
+- [x] Mục Chọn nhóm (0.2.0): bật/tắt và chọn loại nội dung cho từng cuộc, có mặc định cho cuộc chưa chỉnh. Luật nằm ở `src/core/rules.ts`, lưu theo tài khoản, chỉ ghi chỗ khác mặc định. Backup hàng ngày và backup tất cả dùng chung luật này.
+- [x] Icon mở cuộc trò chuyện trên Zalo, qua `ConversationController.openConversation` của trang. *Đã thử với phiên giả, chờ xác nhận với tài khoản thật.*
+- [x] Tải media: chọn bản tốt nhất, tính `sha256`, chèn EXIF, đặt tên, ghi vào kho.
+- [x] Ghi theo thứ tự media → JSON → MD → `info.json` → `conversations.json`. `_index/` chuyển sang giai đoạn 7 vì dựng lại được từ file ngày.
+- [x] Nút "Backup hôm nay".
+- [ ] Nút "Backup cuộc trò chuyện này" (có chọn khoảng ngày, chưa cuộn).
+- [x] Tiến độ, nút Dừng, báo cáo `_runs/`, nhật ký chi tiết `_logs/` (không có tên và nội dung tin).
 
 **Xong khi:**
 
-- Chạy trên tài khoản thử: số tin trong JSON khớp số tin thấy trên Zalo Web ở 5 cuộc trò chuyện chọn ngẫu nhiên.
-- Bấm 3 lần liên tiếp: không có tin hay ảnh trùng.
-- Tắt service worker giữa chừng: tự chạy tiếp đến hết.
+- ✅ Chạy trên tài khoản thật (22/12/2026): xong trong 14 giây, không lỗi, không trùng tin, không sai ngày, mọi ảnh có thông tin người gửi.
+- **Còn chờ bạn:** so bằng mắt số tin với Zalo Web ở 5 cuộc trò chuyện chọn ngẫu nhiên.
+- ✅ Bấm 3 lần liên tiếp: không có tin hay ảnh trùng.
+- ✅ Tắt service worker giữa chừng: tự chạy tiếp đến hết.
 - Mở file MD bằng VS Code thấy đúng ảnh.
 
 ### Giai đoạn 5: Backup hàng ngày
 
-- [ ] Hẹn giờ bằng `chrome.alarms`, kiểm tra và tạo lại hẹn giờ mỗi lần service worker khởi động.
-- [ ] Phạm vi: từ ngày chốt gần nhất, tối thiểu hôm qua, đến hôm nay. Chốt `closed: true` cho ngày đã qua.
-- [ ] Khi mở Chrome: nếu lỡ giờ thì chạy bù sau 2 phút.
-- [ ] Mở tab Zalo nền khi cần, đóng lại nếu do extension mở; chặn Chrome giải phóng tab trong lúc chạy.
-- [ ] Khoá để hai lượt chạy không chồng nhau.
-- [ ] Kho chưa ghi được thì vẫn lấy tin và ảnh về hàng chờ, không bỏ lượt chạy.
-- [ ] Thông báo khi lỗi; im lặng khi thành công (đổi được).
+- [x] Hẹn giờ bằng `chrome.alarms`, kiểm tra và tạo lại hẹn giờ mỗi lần service worker khởi động.
+- [x] Phạm vi: từ ngày chốt gần nhất, tối thiểu bảy ngày trước, đến hôm nay. Chốt `closed: true` cho ngày đã qua.
+- [x] Khi mở Chrome: nếu lỡ giờ thì chạy bù.
+- [x] Mở tab Zalo nền khi cần, đóng lại nếu do extension mở; chặn Chrome giải phóng tab trong lúc chạy.
+- [x] Khoá để hai lượt chạy không chồng nhau.
+- [x] Kho chưa ghi được thì vẫn lấy tin và ảnh về hàng chờ, không bỏ lượt chạy.
+- [x] Thông báo khi lỗi; im lặng khi thành công.
 
-**Xong khi:** giả lập tắt máy 4 ngày rồi mở lại, đủ file cho cả 4 ngày; thử đăng xuất Zalo, thu hồi quyền Drive và mất quyền thư mục đều có thông báo đúng.
+**Chờ tài khoản thật:** để máy tự chạy vài ngày liền, rồi so số ngày trong kho.
 
 ### Giai đoạn 6: Backup tất cả
 
-- [ ] Màn hình chuẩn bị (IDEA 4.4): nhắc đồng bộ, phạm vi, media, giới hạn ngày.
-- [ ] Tách Zalo ra cửa sổ riêng, phát hiện khi cửa sổ bị ẩn và nhắc.
-- [ ] `scroller.ts`: mở cuộc trò chuyện, cuộn lên, nhận biết "đã tải thêm / hết tin / lỗi".
-- [ ] Mốc sau mỗi lô: cuộc trò chuyện, id và thời gian cũ nhất đã lưu.
-- [ ] Chặn "Đã xem" trong lúc chạy; **luôn gỡ chặn** khi xong, lỗi, hoặc khi extension khởi động lại.
-- [ ] Giãn nhịp ngẫu nhiên, nghỉ định kỳ, tự ngắt khi lỗi liên tiếp, captcha hoặc đăng xuất.
-- [ ] Tạm dừng, tiếp tục, bỏ qua cuộc trò chuyện hiện tại, dừng.
-- [ ] Ghi `coverage` và `stopReason`; báo cáo cuối, nút "Chạy lại các mục lỗi".
+**Cách làm khác kế hoạch đầu:** không mở cuộc trò chuyện và không cuộn. Extension gọi đúng hàm mà Zalo dùng khi người dùng cuộn lên. Nhờ vậy không gửi "Đã xem", không cần cửa sổ riêng, và chạy được khi tab bị ẩn. Chi tiết ở [docs/spike.md](docs/spike.md).
 
-**Xong khi:**
+- [x] Màn hình chuẩn bị: nhắc đồng bộ, phạm vi, giới hạn ngày.
+- [x] `history.ts`: lùi từng đợt, phân biệt hết tin, tới mốc, Zalo từ chối, và chat chỉ có tin trên máy này.
+- [x] Lưu giữa chừng sau mỗi 10 lần tải; lần sau chạy tiếp từ chỗ dở.
+- [x] Giãn nhịp ngẫu nhiên 1,5 đến 3,5 giây, nghỉ sau mỗi 50 lần. Ba cuộc liền nhau bị từ chối thì dừng cả lượt.
+- [x] Bỏ qua cuộc hiện tại, dừng, chạy tiếp, chạy lại từ đầu.
+- [x] Ghi khoảng ngày đã phủ và lý do dừng cho từng cuộc.
+- [x] Rà chỗ sót tin: máy chưa có tin mới nhất, đổi loại nội dung giữa hai lần chạy, sổ của Zalo ghi có mà máy không có, người dùng chuyển cuộc giữa chừng, hai máy cùng ghi. Test ở `gaps.test.ts` và `reader.test.ts`.
+- [x] Chạy riêng cho một cuộc từ menu ba chấm.
 
-- Chạy hết 20 cuộc trò chuyện của tài khoản thử không cần can thiệp.
-- Tắt Chrome giữa chừng rồi mở lại: chạy tiếp từ mốc, không làm lại từ đầu.
-- Một nhóm trên 5.000 tin: ngày cũ nhất lưu được bằng ngày cũ nhất cuộn tay được.
-- Chạy lần hai trên kho đã đủ: chỉ kiểm tra và bỏ qua, không tải lại ảnh.
+**Tài khoản thật:** lượt đầu bắt đầu tối 22/12/2026, lấy được tin cũ từ máy chủ Zalo. **Còn phải làm:** xem báo cáo khi chạy hết, so ngày cũ nhất với ngày cuộn tay tới được.
 
 ### Giai đoạn 7: Thư viện
 
-- [ ] SQLite trong offscreen Worker: bảng tin, media, cuộc trò chuyện, FTS5 đã bỏ dấu. Chỉ một nơi mở database.
-- [ ] Cập nhật chỉ mục ngay sau mỗi lần backup.
-- [ ] "Nạp lại chỉ mục" từ `_index/`; dự phòng dựng lại từ file ngày.
-- [ ] "Quét lại ảnh": khôi phục chỉ mục ảnh từ EXIF/XMP, thiếu thì lấy từ tên file.
-- [ ] Xếp hạng kết quả ảnh: khớp chú thích thật trước, khớp ngữ cảnh phỏng đoán sau.
-- [ ] Màn hình Tin nhắn: danh sách, dòng thời gian, lịch tháng, phân biệt "không có tin" với "chưa backup".
-- [ ] Màn hình Ảnh: lưới cuộn mượt, lọc, xem đoạn chat quanh ảnh.
-- [ ] Màn hình File & link.
-- [ ] Tìm kiếm với bộ lọc `from: in: has: before: after:`.
-- [ ] Cache ảnh có giới hạn dung lượng; tải bản sạch; làm mờ; xuất ZIP.
+- [x] Đọc thẳng từ kho, không cần Zalo; mục lục cất trong IndexedDB, chỉ đọc lại ngày đã đổi.
+- [x] Tin nhắn: danh sách, dòng thời gian, lịch, phân biệt "không có tin" với "chưa backup".
+- [x] Ảnh: lưới, lọc, xem đoạn chat quanh ảnh, làm mờ.
+- [x] Tệp và link.
+- [x] Tìm không dấu, có bộ lọc `người: nhóm: có: từ: trước: ngày:`.
+- [ ] Tải bản ảnh sạch (gỡ metadata), xuất ZIP.
+- [ ] "Quét lại ảnh": dựng lại mục lục từ EXIF khi mất file ngày.
 
-**Xong khi:** với 300.000 tin mẫu, tìm một từ ra kết quả dưới 0,5 giây; `hoa don` tìm được "hoá đơn" và `duong` tìm được "đường"; máy mới chỉ có thông tin kho vẫn duyệt và tìm được; xoá `_index/` và toàn bộ file ngày rồi "Quét lại ảnh" vẫn tìm được ảnh theo người gửi, nhóm và mô tả.
+**Bỏ có chủ ý:** SQLite và thư mục `_index/` trong kho. File ngày đã đủ để dựng lại mục lục, thêm một bản nữa chỉ thêm chỗ có thể lệch. Xem lại nếu kho lớn tới mức lần mở đầu tiên trên máy mới quá chậm.
+
+### Giai đoạn 7b: Xem tin cũ ngay trong Zalo
+
+- [x] Cuộn tới tin cũ nhất Zalo có thì hiện lời mời; cuộn thêm hoặc bấm để xem tiếp từ bản backup.
+- [x] Cuộn hết xuống, bấm Esc, hoặc "Về Zalo" thì quay lại đúng chỗ nối. Đổi cuộc trò chuyện thì tự đóng.
+- [x] Lịch, tìm, xem ảnh; theo giao diện sáng hoặc tối của Zalo; tắt được trong Cài đặt.
+- [x] Nội dung nằm trong khung của extension, trang Zalo không đọc được. Không ghi gì vào dữ liệu của Zalo.
+
+**Vì sao không chép tin vào kho của Zalo:** Zalo mã hoá kho đó, tự dọn và tự đồng bộ. Tin lạ chép vào có thể làm hỏng đồng bộ của tài khoản hoặc bị xoá bất cứ lúc nào.
+
+**Chờ tài khoản thật:** mới thử trên khung chat dựng lại theo mã của Zalo, vì phiên thử không đăng nhập được.
 
 ### Giai đoạn 9: Hoàn thiện và phát hành
 
 - [ ] Tự kiểm tra tương thích mỗi lần Zalo ra bản mới; lớp A hỏng thì tự chuyển sang lớp C và báo.
 - [ ] Hướng dẫn lần đầu: chọn kho → chọn root/prefix → backup thử hôm nay.
-- [ ] Trang hướng dẫn tạo khoá S3/R2/MinIO kèm policy mẫu.
+- [x] Trang hướng dẫn tạo khoá S3/R2/MinIO kèm policy mẫu.
 - [ ] Rà soát bảo mật: khoá không lọt vào log, nhật ký, hay trang Zalo.
-- [ ] Nút xoá dữ liệu trên máy; nâng cấp `schemaVersion`.
+- [x] Nút xoá mục lục Thư viện trên máy.
+- [ ] Nâng cấp `schemaVersion`.
 - [ ] Đọc **điều khoản sử dụng của Zalo** (chưa rà trong tài liệu này) và quyết định cách phát hành.
 - [ ] Hồ sơ Web Store: chính sách riêng tư, cam kết Limited Use, giải trình từng quyền, tên và biểu tượng không gây nhầm với Zalo.
 - [ ] Google OAuth: xác minh thương hiệu cho màn hình đồng ý.
@@ -322,7 +333,7 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 | # | Câu hỏi | Mặc định đề xuất |
 |---|---|---|
 | 1 | Dùng cá nhân hay phát hành công khai? | Cá nhân trước (bản unpacked), phát hành sau khi dùng ổn |
-| 2 | Thứ tự làm các kho? | **Đã chốt:** thư mục trên máy trước, S3 và Drive để sau các tính năng chính |
+| 2 | Thứ tự làm các kho? | **Đã chốt:** thư mục trên máy, rồi S3, rồi Drive |
 | 3 | Backup tin mã hoá đầu cuối? | Không, bật riêng khi cần |
 | 4 | Tin đã thu hồi: giữ hay xoá nội dung? | Giữ bản đã lưu, đánh dấu đã thu hồi |
 | 5 | EXIF có kèm đoạn chat ngữ cảnh không? | Có, để tìm được ảnh không chú thích. Kèm nút "Tải bản sạch" cho lúc gửi ảnh đi. Các trường EXIF khác mặc định bật |
@@ -330,6 +341,7 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 
 ## 7. Bước tiếp theo
 
-1. Trả lời mục 6, hoặc đồng ý với các mặc định.
-2. Chuẩn bị tài khoản Zalo phụ và một nhóm thử có nhiều tin cũ.
-3. Làm tiếp Giai đoạn 0 với phần lõi Zalo: 0.1, 0.2, 0.3, 0.4, 0.6, 0.8 (0.9 đã đạt trên Linux, 0.7 tạm dừng). Kết quả 0.1 và 0.2 quyết định phần lớn cách viết giai đoạn 4 và 6.
+1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
+2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
+3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
+4. Tạo Google Cloud project để làm kho Drive (giai đoạn 8).

@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { addDays, dayOf } from "../../core/day.ts";
+import { messageOf } from "../../core/errors.ts";
+import type { DayFile, Media, Message } from "../../core/types.ts";
+import type { Mark } from "../../engine/types.ts";
+import { dayPath, dayState, type Archive } from "../../library/library.ts";
+import { isBefore, type Shelf } from "../../library/shelf.ts";
+import { readJson, type Store } from "../../storage/store.ts";
+import { number } from "../hooks.ts";
+import { Calendar } from "./Calendar.tsx";
+import { download, Linked, longDay, MISSING, Picture, sizeOf, useFile, useNear, vn, when } from "./parts.tsx";
+import type { Photo } from "./Viewer.tsx";
+
+export interface Place { conv: string; day?: string; id?: string }
+const LABEL: Partial<Record<Message["type"], string>> = { sticker: "Nhãn dán", call: "Cuộc gọi", contact: "Danh thiếp", location: "Vị trí", poll: "Bình chọn", unknown: "Tin chưa nhận diện" };
+
+/** Dùng trong Zalo: chỉ hiện tin trước `until`, và cuối dòng thời gian là lối về Zalo */
+export interface Before { until: Mark | null; title: string; note: string; tools: React.ReactNode; tail: React.ReactNode }
+
+/** Dòng thời gian của một cuộc trò chuyện. Mở ở một ngày, cuộn lên xuống thì đọc thêm ngày bên cạnh. */
+export function Timeline({ archive, conv, place, words, back, view, before }: { archive: Pick<Archive, "store" | "root" | "timezone">; conv: Shelf; place: Place; words: string[]; back?: () => void; view: (p: Photo) => void; before?: Before }) {
+  const days = useMemo(() => [...conv.days.keys()].filter((d) => conv.days.get(d)!.length), [conv]);
+  const start = (place.day && days.includes(place.day) ? place.day : days.at(-1)) ?? "";
+  const [target, setTarget] = useState<{ day: string; id?: string }>({ day: start, id: place.id });
+  const [range, setRange] = useState<[number, number]>(() => around(days.indexOf(start)));
+  const [files, setFiles] = useState<Record<string, DayFile | string>>({});
+  const [cal, setCal] = useState(false);
+  const box = useRef<HTMLDivElement>(null), keep = useRef<{ day: string; top: number } | null>(null), landed = useRef(""), pinned = useRef(true);
+  function around(i: number): [number, number] { return [Math.max(0, i - 1), Math.max(0, i)]; }
+  const shown = days.slice(range[0], range[1] + 1), missing = shown.filter((d) => !(d in files));
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(missing.map(async (d) => [d, await readJson<DayFile>(archive.store, dayPath(archive, conv, d)).then((f) => (f ? (before ? { ...f, messages: f.messages.filter((m) => isBefore(m, before.until)) } : f) : "Không thấy file của ngày này trong kho."), messageOf)] as const))
+      .then((list) => { if (alive && list.length) setFiles((f) => ({ ...f, ...Object.fromEntries(list) })); });
+    return () => { alive = false; };
+  }, [archive.store, conv.dir, missing.join()]);
+
+  // Người dùng chưa cuộn thì bám đúng tin cần xem; cuộn rồi mà thêm ngày ở trên thì giữ nguyên chỗ đang đọc
+  const ready = missing.length === 0;
+  useLayoutEffect(() => {
+    if (!ready || !box.current) return;
+    const goal = `${target.day}#${target.id ?? ""}`;
+    if (landed.current !== goal || pinned.current) {
+      landed.current = goal;
+      pinned.current = true;
+      const el = target.id ? document.getElementById(`m${target.id}`) : box.current.querySelector(`[data-day="${target.day}"]`);
+      el?.scrollIntoView({ block: target.id ? "center" : "start" });
+      if (!target.id && target.day === days.at(-1) && !place.day) box.current.scrollTop = box.current.scrollHeight;
+    } else if (keep.current) {
+      const el = box.current.querySelector(`[data-day="${keep.current.day}"]`);
+      if (el) box.current.scrollTop += el.getBoundingClientRect().top - keep.current.top;
+    }
+    keep.current = null;
+  }, [ready, range, target]);
+
+  const more = useCallback((dir: -1 | 1) => {
+    if (!ready) return;
+    const first = days[range[0]]!, el = box.current?.querySelector(`[data-day="${first}"]`);
+    if (dir < 0 && el) keep.current = { day: first, top: el.getBoundingClientRect().top };
+    setRange(([a, b]) => (dir < 0 ? [Math.max(0, a - 1), b] : [a, Math.min(days.length - 1, b + 1)]));
+  }, [ready, range, days]);
+  const free = () => { pinned.current = false; };
+  const jump = (day: string) => { setCal(false); setRange(around(days.indexOf(day))); setTarget({ day }); };
+
+  const title = before ? { title: before.title, note: before.note } : { title: conv.name, note: `${number(conv.info.totals.messages)} tin, ${number(conv.days.size)} ngày` };
+  const edge = before?.until ? dayOf(before.until.ts, archive.timezone) : null;
+  if (!days.length) return <div className="reader"><Head {...title} back={back} /><p className="hint">Cuộc này chưa có tin nào trong kho.</p></div>;
+  return (
+    <div className="reader">
+      <Head {...title} back={back}><button aria-expanded={cal} onClick={() => setCal(!cal)}>Lịch</button>{before?.tools}</Head>
+      {cal && <Calendar conv={conv} at={target.day} pick={jump} />}
+      <div className="flow" ref={box} tabIndex={0} onWheel={free} onTouchMove={free} onKeyDown={free} onPointerDown={free} aria-label={`Tin nhắn của ${conv.name}`}>
+        {range[0] > 0 ? <Edge key={`a${range[0]}`} on={ready} act={() => more(-1)} /> : <p className="hint end">Đây là tin cũ nhất đã lưu.</p>}
+        {shown.map((d, i) => {
+          const f = files[d], prev = i ? shown[i - 1]! : null;
+          return (
+            <section key={d} data-day={d}>
+              {prev && gap(conv, prev, d) && <p className="gap">{gap(conv, prev, d)}</p>}
+              <h3>{longDay(d)}</h3>
+              {!f ? <p className="hint">Đang đọc…</p> : typeof f === "string" ? <p className="bad">{f}</p>
+                : f.messages.map((m, n) => <Bubble key={m.id} m={m} file={f} prev={f.messages[n - 1]} root={archive.root} store={archive.store} tz={archive.timezone} words={words} on={m.id === target.id} view={(x) => view({ conv, day: d, id: m.id, item: x, sender: nameOf(f, m.from), ts: m.ts, text: m.text || m.context?.text || "" })} />)}
+            </section>
+          );
+        })}
+        {range[1] < days.length - 1 ? <Edge key={`b${range[1]}`} on={ready} act={() => more(1)} />
+          : before && ready && <>{edge && gap(conv, days.at(-1)!, edge) && <p className="gap">{gap(conv, days.at(-1)!, edge)}</p>}{before.tail}</>}
+      </div>
+    </div>
+  );
+}
+
+function Head({ title, note, back, children }: { title: string; note: string; back?: () => void; children?: React.ReactNode }) {
+  return <header className="line">{back && <button className="icon" aria-label="Quay lại" onClick={back}>‹</button>}<span className="who"><strong>{title}</strong><small>{note}</small></span>{children}</header>;
+}
+
+/** Mép trên hoặc dưới: cuộn tới gần thì đọc thêm một ngày. */
+function Edge({ on, act }: { on: boolean; act: () => void }) {
+  const [ref, near] = useNear<HTMLDivElement>("300px");
+  useEffect(() => { if (on && near) act(); }, [on, near]);
+  return <div ref={ref} className="edge">Đang đọc thêm…</div>;
+}
+
+function gap(conv: Shelf, a: string, b: string) {
+  const from = addDays(a, 1), to = addDays(b, -1);
+  if (from > to) return null;
+  const bad: string[] = [];
+  for (let d = from, n = 0; d <= to && n < 800; d = addDays(d, 1), n++) if (dayState(conv, d) === "missing") bad.push(d);
+  return bad.length ? `${bad[0] === bad.at(-1) ? `Ngày ${vn(bad[0]!)}` : `Từ ${vn(bad[0]!)} đến ${vn(bad.at(-1)!)}`} chưa backup đủ, có thể thiếu tin.` : null;
+}
+
+const nameOf = (f: DayFile, uid: string) => f.participants[uid]?.name || uid;
+
+function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Message; file: DayFile; prev: Message | undefined; root: string; store: Store; tz: string; words: string[]; on: boolean; view: (x: Media) => void }) {
+  if (m.type === "system") return <p id={`m${m.id}`} className={`system ${on ? "on" : ""}`}>{m.text || "Thông báo"}</p>;
+  const mine = !!file.participants[m.from]?.self, together = prev?.from === m.from && prev.type !== "system" && m.ts - prev.ts < 300_000;
+  const label = LABEL[m.type];
+  return (
+    <article id={`m${m.id}`} className={`bubble ${mine ? "mine" : ""} ${on ? "on" : ""} ${together ? "together" : ""}`}>
+      {!together && <small className="by">{mine ? "" : <b>{nameOf(file, m.from)}</b>} {when(m.ts, tz, false)}</small>}
+      {m.quote && <blockquote><b>{file.participants[m.quote.from]?.name ?? m.quote.fromName}</b> {m.quote.text}</blockquote>}
+      {(m.text || label) && <p title={when(m.ts, tz)}>{label && <em>{label} </em>}<Linked text={m.text} words={words} /></p>}
+      {m.link && <p className="card">{m.link.title && <b>{m.link.title}</b>} {m.link.description}{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</p>}
+      {m.media?.map((x, i) => <Attached key={i} x={x} root={root} store={store} view={() => view(x)} />)}
+      {m.recalled && <small className="warn">Đã thu hồi trên Zalo</small>}
+    </article>
+  );
+}
+
+export function Attached({ x, root, store, view }: { x: Media; root: string; store: Store; view: () => void }) {
+  const [open, setOpen] = useState(false), path = x.path ? root + x.path : undefined;
+  const url = useFile(store, path, open);
+  const what = { image: "Ảnh", video: "Video", voice: "Tin nhắn thoại", file: "Tệp" }[x.kind];
+  if (x.status !== "saved" || !path) return <p className="hint">{what}{x.name && ` ${x.name}`}: {MISSING[x.status].toLowerCase()}</p>;
+  if (x.kind === "image") return <button className="photo" onClick={view} aria-label="Xem ảnh lớn"><Picture store={store} path={path} alt="Ảnh trong tin nhắn" width={x.width} height={x.height} /></button>;
+  if (x.kind === "file") return <button className="doc" onClick={() => void download(store, path, x.name)}><b>{x.name ?? "Tệp"}</b><small>{sizeOf(x.size)} Bấm để tải về</small></button>;
+  if (!open) return <button className="doc" onClick={() => setOpen(true)}><b>{what}</b><small>{x.duration ? `${Math.round(x.duration / (x.duration > 1000 ? 1000 : 1))} giây ` : ""}Bấm để phát</small></button>;
+  return url ? x.kind === "video" ? <video src={url} controls autoPlay /> : <audio src={url} controls autoPlay /> : <p className="hint">{url === null ? MISSING.saved : "Đang mở…"}</p>;
+}
