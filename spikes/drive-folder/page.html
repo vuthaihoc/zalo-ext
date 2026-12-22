@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Thử 0.7 · thư mục Drive</title>
+<link rel="stylesheet" href="page.css">
+<main>
+  <h1>Thử 0.7: chọn thư mục Google Drive có sẵn</h1>
+
+  <label for="redirect">Redirect URI, dán vào Google Cloud</label>
+  <div class="row"><code id="redirect"></code><button id="copyRedirect">Chép</button></div>
+  <label for="client">Client ID</label>
+  <input id="client" type="text" spellcheck="false" autocomplete="off" placeholder="….apps.googleusercontent.com">
+  <label class="inline"><input id="foldersOnly" type="checkbox" checked> Chỉ hiện thư mục trong hộp chọn</label>
+
+  <div class="row">
+    <button id="pick" class="main">Chọn thư mục Drive</button>
+    <button id="silent">Gia hạn không cần bấm</button>
+    <button id="code">Thử cách dùng mã (code)</button>
+    <button id="copyLog">Chép nhật ký</button>
+  </div>
+  <p id="msg" role="status"></p>
+
+  <h2>Kết quả</h2>
+  <table><tbody id="verdict"></tbody></table>
+
+  <h2>Các bước</h2>
+  <ol>
+    <li>Trong Google Drive, tạo một thư mục thử và bỏ sẵn vào đó một file bất kỳ.</li>
+    <li>Dán Client ID, bấm <b>Chọn thư mục Drive</b>, đăng nhập, chọn thư mục vừa tạo.</li>
+    <li>Bấm <b>Gia hạn không cần bấm</b>. Không cửa sổ nào được hiện ra.</li>
+    <li>Tắt hẳn Chrome, mở lại, chờ 1 phút, bấm icon để mở lại trang này.</li>
+    <li>Bấm <b>Thử cách dùng mã</b>, chọn lại thư mục đó. Báo lỗi ở bước này cũng là một kết quả.</li>
+    <li>Bấm <b>Chép nhật ký</b> và gửi lại. Nhật ký không chứa token, email hay id đầy đủ.</li>
+  </ol>
+
+  <h2>Nhật ký</h2>
+  <pre id="log"></pre>
+</main>
+<script type="module" src="page.js"></script>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Thử 0.9 · ghi thư mục</title>
+<link rel="stylesheet" href="page.css">
+<main>
+  <h1>Thử 0.9: Chrome có giữ quyền ghi thư mục không?</h1>
+  <p id="status">Đang đọc…</p>
+  <div class="row">
+    <button id="pick" class="main">Chọn thư mục</button>
+    <button id="regrant">Cho phép lại</button>
+    <button id="auto">Ghi thử qua offscreen</button>
+    <button id="panel">Mở side panel</button>
+  </div>
+  <p id="msg" role="status"></p>
+
+  <h2>Kết quả</h2>
+  <table><tbody id="verdict"></tbody></table>
+
+  <h2>Các bước</h2>
+  <ol>
+    <li>Ở <b>tab này</b>, bấm <b>Chọn thư mục</b>, chọn một thư mục trống, rồi bấm Cho phép (Allow).</li>
+    <li>Đóng tab, bấm icon extension để mở lại, bấm <b>Cho phép lại</b>. Chrome đưa ra ba lựa chọn: chọn <b>Cho phép mỗi lần truy cập</b> (Allow on every visit).</li>
+    <li>Đóng tab, chờ 2 phút. Extension tự ghi mỗi phút một file.</li>
+    <li><b>Tắt hẳn Chrome</b>, mở lại, chờ 1 phút rồi bấm icon để xem kết quả. Dòng cuối của bảng phải là “✓ được”.</li>
+  </ol>
+
+  <h2>Nhật ký ghi tự động</h2>
+  <div class="scroll"><table><thead><tr><th>Giờ</th><th>Phiên</th><th>Lý do</th><th>Trang mở</th><th>Quyền</th><th>Kết quả</th></tr></thead><tbody id="log"></tbody></table></div>
+</main>
+<script type="module" src="page.js"></script>
+</html>

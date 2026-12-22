@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Kho Chat · bản thử</title>
+<link rel="stylesheet" href="panel.css">
+<nav>
+  <button data-view="zalo" aria-pressed="true">Zalo</button>
+  <button data-view="test" aria-pressed="false">Thử</button>
+  <label id="zoomBox">Cỡ <select id="zoom"><option value="1">100%</option><option value="0.8">80%</option><option value="0.6">60%</option></select></label>
+</nav>
+<section id="zalo">
+  <div id="gate">
+    <p id="gateText"></p>
+    <button id="goTab" hidden>Chuyển đến tab đó</button>
+    <button id="here" class="main">Mở Zalo ở đây</button>
+  </div>
+  <div id="stage" hidden></div>
+</section>
+<section id="test" hidden>
+  <p id="where"></p>
+  <ol>
+    <li><button id="overview" class="main">Đọc tin nhắn</button> <span>Không cần mở cuộc trò chuyện nào.</span></li>
+    <li><button id="photos">Tải thử ảnh</button> <span>Khoảng 60 ảnh, không lưu lại.</span></li>
+    <li><button id="scroll">Cuộn cuộc trò chuyện đang mở</button> <span>Làm một lần với nhóm nhiều tin, một lần với chat cá nhân. Người kia sẽ thấy “Đã xem” như khi bạn tự mở.</span></li>
+    <li><button id="background">Thử tab nền 10 phút</button> <span>Đóng Zalo ở mọi nơi trước. Tab tự đóng khi xong.</span></li>
+    <li><button id="copy">Chép báo cáo</button> <span>Chỉ có số đếm, tên trường và ngày.</span></li>
+  </ol>
+  <p id="msg" role="status"></p>
+  <pre id="out"></pre>
+</section>
+<script type="module" src="panel.js"></script>
+</html>

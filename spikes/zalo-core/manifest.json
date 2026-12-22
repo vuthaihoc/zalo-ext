@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Kho Chat · thử phần lõi Zalo",
+  "version": "0.1.0",
+  "description": "Kiểm tra đọc tin nhắn, cuộn tin cũ, tải ảnh và side panel với Zalo Web. Mã thử, bỏ đi sau khi xong.",
+  "minimum_chrome_version": "122",
+  "permissions": ["sidePanel", "storage", "alarms", "tabs"],
+  "host_permissions": [
+    "https://*.zalo.me/*", "https://*.zdn.vn/*", "https://*.zadn.vn/*", "https://*.dlfl.vn/*",
+    "https://*.dlfl.me/*", "https://*.dlmd.me/*", "https://*.zaloapp.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://chat.zalo.me/*"], "js": ["reader.js"], "world": "MAIN", "all_frames": true, "run_at": "document_idle" },
+    { "matches": ["https://chat.zalo.me/*"], "js": ["bridge.js"], "all_frames": true, "run_at": "document_idle" }
+  ],
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Mở Kho Chat (bản thử)" }
+}

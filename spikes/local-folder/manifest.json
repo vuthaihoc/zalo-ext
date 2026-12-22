@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Kho Chat · thử 0.9 (ghi thư mục)",
+  "description": "Kiểm tra Chrome có giữ quyền ghi thư mục cho extension sau khi khởi động lại không. Mã thử, bỏ đi sau khi xong.",
+  "version": "0.9.0",
+  "minimum_chrome_version": "122",
+  "permissions": ["sidePanel", "storage", "alarms", "offscreen"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Mở trang thử 0.9" },
+  "side_panel": { "default_path": "page.html?surface=panel" }
+}

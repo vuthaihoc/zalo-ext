@@ -1,0 +1,57 @@
+# Thư viện và bản build
+node_modules/
+.pnpm-store/
+.output/
+.wxt/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.zip
+*.crx
+
+# Khoá, token, cấu hình riêng — không bao giờ đưa lên
+*.pem
+*.key
+*.p12
+.env
+.env.*
+!.env.example
+client_secret*.json
+credentials*.json
+*token*.json
+secrets/
+
+# Dữ liệu chat thật: tin nhắn, ảnh, kho backup, báo cáo thử
+/data/
+/backup*/
+/ZaloBackup*/
+/KhoChat*/
+# Kho backup nằm trong thư mục mang id tài khoản; tránh chặn theo tên chung như "conversations" vì sẽ mất cả mã nguồn
+[0-9][0-9][0-9][0-9][0-9][0-9]*/
+[ug]_[0-9]*__*/
+nhat-ky-*.json
+bao-cao-*.json
+*.har
+*.sqlite
+*.sqlite3
+*.db
+/private/
+/tests/fixtures/raw/
+
+# Mã Zalo tải về để đọc, không phải của mình
+/zweb/
+/vendor-zalo/
+
+# Trình duyệt, trình soạn thảo, hệ điều hành
+.chrome-profile/
+playwright-report/
+test-results/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/settings.local.json
+*.log
+*.swp
+.DS_Store
+Thumbs.db

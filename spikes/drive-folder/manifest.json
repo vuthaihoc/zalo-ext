@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Kho Chat · thử 0.7 (thư mục Drive)",
+  "version": "0.7.0",
+  "description": "Kiểm tra chọn thư mục Google Drive có sẵn với quyền drive.file. Mã thử, bỏ đi sau khi xong.",
+  "minimum_chrome_version": "122",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzKqdBOJ5mq7wSvq2VZRQdxDPeXdMTT5j4cu+I1kKgHBJtZiuDQ9pA2aLUAHLofS98MHUYn2hFrl7apgmmYhgyngK1ju+dqTVpSpAVHihumZTsYBPshkTa76JHB/U6lw64BrQJHh5zQ2uN/jpmzWawCqmz58Aq3BQRAtZ+S5/PghX8C4LgsZCEGNnUbkXPefP1KYs4djtzJwUdO8/tNPs32g9WOpy/E7am0eBOb93dcMN2QF6bnnwEypf/jh6gArD3VpN8qHZgPF0/Qq0jz6NZUvLMtgBsuD5ezDgIn0PeWVf2xPb9Yqq0llo66gV+T48CcSFuhRnxSuhbyJ3tfFBAQIDAQAB",
+  "permissions": [
+    "identity",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.googleapis.com/*",
+    "https://oauth2.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Mở trang thử 0.7"
+  }
+}
