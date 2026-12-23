@@ -32,6 +32,8 @@ jobs:
         run: npm run check
       - name: Chạy test
         run: npm test
+      - name: Dựng thử trang giới thiệu
+        run: npm run site
       - name: Đóng gói cho Web Store
         run: npm run pack
       # File zip này tải về là đưa thẳng lên Web Store được

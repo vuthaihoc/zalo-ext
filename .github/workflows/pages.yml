@@ -1,0 +1,49 @@
+name: Trang giới thiệu
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, site.mjs, PRIVACY.md, docs/store/**, public/icons/**, package-lock.json, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Đang đăng dở thì để chạy xong, không ngắt giữa chừng
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  dung:
+    name: Dựng trang
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  dang:
+    name: Đăng lên GitHub Pages
+    needs: dung
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.dang.outputs.page_url }}
+    steps:
+      - id: dang
+        uses: actions/deploy-pages@v5

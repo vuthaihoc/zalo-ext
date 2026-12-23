@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZaloKeep Pro: sao lưu trò chuyện Zalo về nơi của riêng bạn</title>
+<meta name="description" content="Extension Chrome sao lưu tin nhắn, ảnh và tệp từ Zalo Web vào thư mục trên máy hoặc kho S3 của bạn, rồi tìm và xem lại từ đó.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ZaloKeep Pro">
+<meta property="og:description" content="Sao lưu tin nhắn, ảnh và tệp Zalo về nơi của riêng bạn.">
+<meta property="og:url" content="{{URL}}">
+<meta property="og:image" content="{{URL}}chia-se.png">
+<link rel="canonical" href="{{URL}}">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="trang.css">
+</head>
+<body>
+<a class="nhay" href="#noi-dung">Tới nội dung</a>
+<header class="dau">
+  <a class="ten" href="./"><img src="icon.png" alt="" width="32" height="32">ZaloKeep Pro</a>
+  <nav aria-label="Chính"><a href="#lam-duoc-gi">Làm được gì</a><a href="#can-biet">Cần biết</a><a href="privacy/">Riêng tư</a><a href="{{REPO}}">GitHub</a></nav>
+</header>
+
+<main id="noi-dung">
+<section class="mo">
+  <h1>Giữ lại trò chuyện Zalo ở nơi của riêng bạn</h1>
+  <p>ZaloKeep Pro là extension Chrome sao lưu tin nhắn, ảnh và tệp từ Zalo Web vào một thư mục trên máy bạn hoặc kho S3 của bạn. Sau đó bạn tìm và đọc lại từ chính kho đó, không cần mở Zalo.</p>
+  {{CAI}}
+  <figure class="anh lon"><img src="anh/doc-lai.webp" width="1200" height="688" alt="Thư viện của ZaloKeep Pro: danh sách cuộc trò chuyện bên trái, đoạn chat có ảnh và lượt thích bên phải" fetchpriority="high"></figure>
+  <p class="chu">Tên người, tin nhắn và ảnh trong các hình ở trang này đều là dữ liệu minh hoạ.</p>
+</section>
+
+<section id="lam-duoc-gi">
+  <h2 class="an">Làm được gì</h2>
+  <article class="muc">
+    <div><h3>Tìm lại một câu nói cũ, không cần gõ dấu</h3><p>Gõ “da lat” là ra mọi tin có “Đà Lạt”. Kết quả chia theo tin nhắn, ảnh, tệp và link. Lọc thêm được theo cuộc trò chuyện, người gửi và thời gian.</p></div>
+    <figure class="anh"><img src="anh/tim-kiem.webp" width="1200" height="688" loading="lazy" alt="Kết quả tìm “da lat” trong Thư viện, các chữ khớp được tô nền"></figure>
+  </article>
+  <article class="muc">
+    <div><h3>Mọi tấm ảnh ở cùng một chỗ</h3><p>Ảnh lưu với cỡ lớn nhất tải được. Người gửi, giờ gửi và tên nhóm được ghi vào ảnh để tìm lại dễ hơn, và bạn tắt được phần này.</p></div>
+    <figure class="anh"><img src="anh/kho-anh.webp" width="1200" height="688" loading="lazy" alt="Lưới ảnh của mọi cuộc trò chuyện, kèm số lượt thích"></figure>
+  </article>
+  <article class="muc">
+    <div><h3>Tự chạy theo lịch bạn đặt</h3><p>Mỗi ngày một lần, hoặc cách nhau từ 30 phút đến 12 giờ. Lỡ giờ thì chạy bù khi bạn mở lại Chrome. Thiếu gì để tự chạy, extension nói rõ và chỉ cách làm.</p></div>
+    <figure class="anh"><img src="anh/tu-dong.webp" width="1200" height="688" loading="lazy" alt="Trang Backup báo tự động backup đã sẵn sàng, lần tới lúc 09:00"></figure>
+  </article>
+  <article class="muc">
+    <div><h3>Chọn đúng những gì cần giữ</h3><p>Bật tắt từng cuộc trò chuyện, và chọn riêng cho mỗi cuộc: tin nhắn, ảnh, video, thoại, tệp.</p></div>
+    <figure class="anh"><img src="anh/chon-nhom.webp" width="1200" height="688" loading="lazy" alt="Danh sách cuộc trò chuyện với công tắc bật tắt và các loại nội dung"></figure>
+  </article>
+</section>
+
+<section class="rieng">
+  <h2>Dữ liệu chỉ đi tới nơi bạn chọn</h2>
+  <p>ZaloKeep Pro không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. Extension chỉ kết nối tới Zalo để tải nội dung của bạn, và tới kho S3 nếu bạn dùng.</p>
+  <p>Extension luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá. Mã nguồn để công khai, ai cũng kiểm tra được.</p>
+  <p><a href="privacy/">Đọc chính sách riêng tư</a></p>
+</section>
+
+<section id="can-biet" class="biet">
+  <h2>Cần biết trước khi dùng</h2>
+  <dl>
+    <div><dt>Chỉ lấy được những gì Zalo còn giữ</dt><dd>Tin cũ của nhóm và Cloud của tôi lấy lại được từ Zalo. Chat cá nhân thì chỉ lưu được phần đang có trên máy, nên hãy đồng bộ tin nhắn từ điện thoại sang Zalo Web trước.</dd></div>
+    <div><dt>Chrome phải đang mở</dt><dd>Extension chạy trong trình duyệt. Tắt Chrome thì lịch tự động đợi tới lần mở sau. Cần Chrome 122 trở lên trên máy tính.</dd></div>
+    <div><dt>Bản sao lưu không được mã hoá thêm</dt><dd>Ai mở được thư mục hoặc kho S3 của bạn thì đọc được. Trong đó có cả tin của người khác, nên hãy giữ nơi lưu riêng tư.</dd></div>
+    <div><dt>Không phải sản phẩm của Zalo</dt><dd>Zalo đổi trang web của họ thì extension có thể phải cập nhật. Khi không đọc được nữa, extension dừng lại và báo cho bạn.</dd></div>
+  </dl>
+</section>
+
+<section class="cuoi">
+  <h2>Bắt đầu</h2>
+  <ol>
+    <li>Cài extension, rồi bấm biểu tượng ZaloKeep Pro trên thanh công cụ.</li>
+    <li>Bấm <b>Chọn nơi lưu</b> và chọn một thư mục trên máy, hoặc điền kho S3.</li>
+    <li>Mở Zalo Web và đăng nhập như bình thường.</li>
+    <li>Bấm <b>Backup hôm nay</b>, hoặc bật tự động backup.</li>
+  </ol>
+  {{CAI}}
+</section>
+</main>
+
+<footer class="chan">
+  <p>ZaloKeep Pro là dự án độc lập, không liên kết với Zalo hay VNG.</p>
+  <p><a href="privacy/">Chính sách riêng tư</a><a href="{{REPO}}">Mã nguồn</a><a href="{{REPO}}/issues">Báo lỗi</a></p>
+</footer>
+</body>
+</html>

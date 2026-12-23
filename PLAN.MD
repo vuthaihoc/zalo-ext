@@ -323,6 +323,7 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 - [x] Đóng gói: `npm run pack` ra file zip cho Web Store, có kiểm tra manifest (0.12.0). `pack.mjs`.
 - [x] CI trên GitHub: kiểm tra kiểu, test, đóng gói. `.github/workflows/ci.yml`. Năm test S3 thật không chạy ở đây vì cần máy chủ MinIO.
 - [x] Chính sách riêng tư, cam kết Limited Use, giải trình từng quyền: [PRIVACY.md](PRIVACY.md). Ảnh cho trang giới thiệu: [docs/store](docs/store).
+- [x] Trang giới thiệu và trang chính sách trên GitHub Pages: `site/`, `site.mjs`, `.github/workflows/pages.yml`. Đăng Web Store xong thì điền link vào `STORE` trong `site.mjs`.
 - [ ] Hồ sơ Web Store: mô tả chi tiết, tên và biểu tượng không gây nhầm với Zalo.
 - [ ] Google OAuth: xác minh thương hiệu cho màn hình đồng ý.
 

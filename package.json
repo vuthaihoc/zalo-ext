@@ -11,6 +11,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --watch",
     "pack": "node build.mjs && node pack.mjs",
+    "site": "node site.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -19,6 +20,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
+    "marked": "18.4.4",
     "typescript": "7.1.2",
     "vitest": "4.1.12"
   },

@@ -5,6 +5,7 @@ node_modules/
 .wxt/
 dist/
 release/
+_site/
 build/
 coverage/
 *.tsbuildinfo

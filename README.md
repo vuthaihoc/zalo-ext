@@ -6,7 +6,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 ![Đọc lại trò chuyện cũ trong Thư viện, dữ liệu minh hoạ](docs/store/1-doc-lai.png)
 
-Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
+Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
 **Đang có (0.12.0):**
 
@@ -50,6 +50,14 @@ npm run pack
 Lệnh này build lại `dist/` rồi nén thành `release/zalokeep-pro-<phiên bản>.zip` để đưa lên Chrome Web Store. Mỗi lần đưa lên phải tăng số phiên bản trong `package.json` và `public/manifest.json`.
 
 GitHub Actions chạy kiểm tra kiểu, test và đóng gói cho mỗi lần push lên `main` và mỗi pull request; file zip tải được ở trang của lượt chạy. Ảnh cho trang giới thiệu nằm ở [docs/store](docs/store), chụp bằng dữ liệu tự nghĩ ra.
+
+## Trang giới thiệu
+
+```bash
+npm run site
+```
+
+Lệnh này dựng trang trong `site/` vào `_site/`; trang chính sách lấy thẳng từ `PRIVACY.md`. Khi các file đó thay đổi trên `main`, GitHub Actions tự đăng lại lên GitHub Pages (Settings → Pages → Source phải là **GitHub Actions**). Có link Chrome Web Store thì điền vào `STORE` ở đầu `site.mjs`, nút Cài đặt tự đổi theo.
 
 ## Chọn nhóm cần lưu
 
