@@ -5,9 +5,9 @@ import { readSettings, type Settings } from "../engine/types.ts";
 import { loadPlace, type Place } from "../storage/place.ts";
 import type { DailyState, LastRun, Roster, Rules } from "./messages.ts";
 
-interface Stored { settings?: unknown; placeName?: string; folderAlways?: boolean | "maybe" | null; zaloOk?: boolean; roster?: Roster; rules?: Rules; daily?: DailyState; lastRun?: LastRun }
+interface Stored { settings?: unknown; placeName?: string; folderAlways?: boolean | "maybe" | null; zaloOk?: boolean; roster?: Roster; rules?: Rules; daily?: DailyState; lastRun?: LastRun; /** Vừa đăng nhập lại Google */ placeAt?: number }
 /** Đổi một trong các khoá này thì phải xét lại */
-export const READY_KEYS: (keyof Stored)[] = ["settings", "placeName", "folderAlways", "zaloOk", "roster", "rules", "daily", "lastRun"];
+export const READY_KEYS: (keyof Stored)[] = ["settings", "placeName", "folderAlways", "zaloOk", "roster", "rules", "daily", "lastRun", "placeAt"];
 export type Ready = ReturnType<typeof readiness> & { place: Place | null; settings: Settings; daily: DailyState | null };
 
 export async function readReady(): Promise<Ready> {

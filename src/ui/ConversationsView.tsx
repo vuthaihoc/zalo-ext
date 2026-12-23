@@ -4,6 +4,7 @@ import { send, type Connected, type Held, type LastRun, type Opened, type Roster
 import { convKey, fold } from "../core/naming.ts";
 import { CONTENT, resolveRule, savesNothing, type Content, type Rule } from "../core/rules.ts";
 import type { Reply } from "../zalo/protocol.ts";
+import { askPlace } from "./Allow.tsx";
 import { number, startRun, useHome, useJob, useRules, useSettings, useStored } from "./hooks.ts";
 import { DotsIcon, RowMenu, type MenuItem } from "./RowMenu.tsx";
 import { doing, Outcome } from "./Outcome.tsx";
@@ -95,7 +96,7 @@ export function ConversationsView({ showZalo, read }: { showZalo: () => void; /*
     if (o?.ok && o.value === "panel") showZalo();
   };
   const run = (r: Row, days: number) => { setAsked(Date.now()); void startRun(home, reloadHome, "one", { key: r.key, days }); };
-  const allow = async () => { await home?.place.allow(); await reloadHome(); };
+  const allow = async () => { if (home) await askPlace(home.place); await reloadHome(); };
   const showSaved = (r: Row) => {
     if (!home) return void openPlace();
     if (home.state !== "granted") void allow();

@@ -4,7 +4,7 @@ export type StepKey = "place" | "write" | "zalo" | "choose" | "on" | "last";
 export interface Step { key: StepKey; ok: boolean; why?: "later" | "connect" | "lost" | "check" | "open-only" }
 
 export interface Facts {
-  place: { kind: "local" | "s3"; allowed: boolean } | null;
+  place: { kind: "local" | "s3" | "drive"; allowed: boolean } | null;
   /** Chrome cho ghi khi không mở trang nào. "maybe": vừa cho phép, phải đóng hết trang mới biết được */
   always: boolean | "maybe" | null;
   /** Đã đọc được tài khoản Zalo, và lần thử gần nhất không bị đăng xuất */
@@ -20,7 +20,7 @@ export interface Facts {
 
 function write({ place, always }: Facts): Step["why"] {
   if (!place) return "later";
-  if (place.kind === "s3") return place.allowed ? undefined : "connect";
+  if (place.kind !== "local") return place.allowed ? undefined : "connect";
   if (!place.allowed) return "lost";
   return always === true ? undefined : always === "maybe" ? "check" : "open-only";
 }

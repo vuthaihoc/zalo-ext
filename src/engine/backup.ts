@@ -331,7 +331,7 @@ async function saveSpan(job: Job, since: string, until: string, verified = false
   }
 
   const dir = job.dir ?? convDir(conv.type, conv.id, name);
-  // Lúc liệt kê chưa có, nhưng máy khác có thể vừa tạo. Đọc trước thì kho S3 mới biết để không ghi đè
+  // Lúc liệt kê chưa có, nhưng máy khác có thể vừa tạo. Đọc trước thì kho S3 và Drive mới biết để không ghi đè
   if (!job.dir && byDay.size) old = await infoOf(dir);
   job.info = old;
   // Ngày cũ đã lưu mà Zalo không còn tin vẫn phải ghé qua, để chốt sổ và thử lại ảnh còn thiếu

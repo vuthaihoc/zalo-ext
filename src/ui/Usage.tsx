@@ -7,6 +7,7 @@ import { measure } from "../engine/usage.ts";
 import { openCache } from "../library/cache.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { loadUsed, saveUsed, type SavedUsed } from "../storage/place.ts";
+import { askPlace } from "./Allow.tsx";
 import { number, useHome, useStored, when, type Home } from "./hooks.ts";
 import { sizeOf } from "./library/parts.tsx";
 
@@ -91,7 +92,7 @@ export function UsageView() {
             )}
             {problem && <p className="bad" role="alert">{problem}</p>}
             {home.state !== "granted"
-              ? <div className="row"><button onClick={() => void home.place.allow().then(reload, () => {})}>Cho phép đọc nơi lưu để đếm</button></div>
+              ? <div className="row"><button onClick={() => void askPlace(home.place).then(reload, () => {})}>{__DRIVE__ && home.place.kind === "drive" ? "Đăng nhập Google để đếm" : "Cho phép đọc nơi lưu để đếm"}</button></div>
               : <div className="row"><button disabled={counting} onClick={recount}>{counting ? "Đang đếm…" : "Đếm lại"}</button>{used && !counting && <span className="hint">Đếm lúc {when(used.at)}</span>}</div>}
           </>
         )}

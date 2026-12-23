@@ -3,6 +3,7 @@ import type { ConversationInfo } from "../core/types.ts";
 import { messageOf } from "../core/errors.ts";
 import type { Place } from "../storage/place.ts";
 import { readJson } from "../storage/store.ts";
+import { askText, Need } from "./Allow.tsx";
 import { number, type Home } from "./hooks.ts";
 
 const vn = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
@@ -35,7 +36,7 @@ export function SavedInfo({ home, allow, accountId, id, held, stamp }: {
     return () => { alive = false; };
   }, [home.place.id, granted, accountId, id, stamp]);
 
-  if (!granted) return <div className="saved"><p>Chrome cần bạn cho phép đọc {home.place.label}.</p><button onClick={allow}>Cho phép</button></div>;
+  if (!granted) return <div className="saved"><Need place={home.place} to="đọc" /><button onClick={allow}>{askText(home.place)}</button></div>;
   if (found === undefined) return <div className="saved"><p className="hint">Đang đọc kho…</p></div>;
   const pending = held && <p className="hint">Có phần đang giữ tạm, chưa ghi vào kho nên chưa tính ở đây.</p>;
   if (!found) return <div className="saved"><p>Chưa lưu gì của cuộc này.</p>{pending}</div>;

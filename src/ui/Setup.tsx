@@ -50,15 +50,15 @@ export function Setup({ showZalo, choose }: { showZalo: () => void; choose: () =
   );
 
   const write: Record<string, Text> = {
-    done: { title: place?.kind === "s3" ? "Kết nối được tới kho S3" : "Tự ghi được, kể cả khi không mở trang nào" },
+    done: { title: place?.kind === "s3" ? "Kết nối được tới kho S3" : __DRIVE__ && place?.kind === "drive" ? "Đã đăng nhập Google Drive" : "Tự ghi được, kể cả khi không mở trang nào" },
     later: { title: "Cho phép tự ghi", how: "Làm sau khi chọn nơi lưu." },
-    connect: { title: "Cho phép kết nối tới kho S3", how: "Chrome đang chặn kết nối tới máy chủ của kho. Bấm nút rồi chọn Cho phép.", act: ["Cho phép", () => void place!.allow().then(reload, () => {})] },
+    connect: __DRIVE__ && place?.kind === "drive" ? { title: "Đăng nhập lại Google", how: "Google không còn nhận lần đăng nhập trước, nên chưa ghi lên Drive được. Tin mới vẫn được giữ tạm.", act: ["Mở trang Nơi lưu", () => void openPlace()] } : { title: "Cho phép kết nối tới kho S3", how: "Chrome đang chặn kết nối tới máy chủ của kho. Bấm nút rồi chọn Cho phép.", act: ["Cho phép", () => void place!.allow().then(reload, () => {})] },
     lost: { title: "Cho phép ghi vào thư mục", how: <>Mở trang Nơi lưu, bấm <b>Cho phép ghi lại</b>, rồi chọn <b>Cho phép mỗi lần truy cập</b> (Allow on every visit).</>, act: ["Mở trang Nơi lưu", () => void openPlace()] },
     "open-only": { title: "Cho phép ghi khi không mở trang nào", how: <>Hiện Chrome chỉ cho ghi khi còn mở trang của extension. Bấm nút, các trang này sẽ đóng rồi trang Nơi lưu mở lại. Ở đó bấm <b>Cho phép ghi lại</b> và chọn <b>Cho phép mỗi lần truy cập</b> (Allow on every visit).</>, act: ["Bắt đầu", () => void send({ to: "bg", type: "reopen" })] },
     check: { title: "Kiểm tra quyền ghi vừa cho phép", how: "Chrome chỉ cho biết kết quả khi mọi trang của extension đã đóng. Bấm nút để đóng, kiểm tra rồi tự mở lại, mất khoảng 10 giây.", act: ["Kiểm tra", () => void send({ to: "bg", type: "reopen" })] },
   };
   const texts: Record<StepKey, (ok: boolean, why?: string) => Text> = {
-    place: (ok) => (ok ? { title: `Lưu vào ${place!.label}` } : { title: "Chọn nơi lưu", how: "Một thư mục trên máy bạn, hoặc kho S3 của bạn. Chỉ cần chọn một lần.", act: ["Chọn nơi lưu", () => void openPlace()] }),
+    place: (ok) => (ok ? { title: `Lưu vào ${place!.label}` } : { title: "Chọn nơi lưu", how: `Một thư mục trên máy bạn, ${__DRIVE__ ? "Google Drive, " : ""}hoặc kho S3 của bạn. Chỉ cần chọn một lần.`, act: ["Chọn nơi lưu", () => void openPlace()] }),
     write: (_, why) => write[why ?? "done"]!,
     zalo: (ok) => (ok ? { title: "Đã kết nối với Zalo" } : { title: "Đăng nhập Zalo Web", how: "Mở Zalo Web và đăng nhập. Đăng nhập xong thì mục này tự có tick xanh.", act: ["Mở Zalo", showZalo] }),
     choose: () => ({ title: "Chọn ít nhất một cuộc trò chuyện", how: "Mọi cuộc đang tắt nên không có gì để lưu.", act: ["Chọn nhóm", choose] }),

@@ -137,7 +137,7 @@ input[type="search"] { font: inherit; width: 100%; padding: 7px 10px; color: inh
 .when { display: flex; flex-wrap: wrap; gap: 8px; } .daily label.line { cursor: pointer; }
 .daily p, .note p { margin: 0; } .daily .warn { color: var(--warn); font-size: 13px; }
 .daily .note { background: none; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 0; font-size: 13px; }
-.note button { align-self: flex-start; background: var(--bg); }
+.note button { align-self: flex-start; } .note button:not(.main) { background: var(--bg); }
 input[type="time"] { font: inherit; padding: 3px 8px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 input[type="time"]:disabled { opacity: .5; }
 
@@ -243,3 +243,4 @@ a { color: var(--accent); }
 .drop.like { background: none; padding: 4px 10px; font-size: 13px; } .drop.like[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .likes { max-width: 100%; font-size: 13px; } .likes button { padding: 1px 9px; border-radius: 12px; font-size: 13px; background: var(--bg); } .likes ul { list-style: none; margin: 4px 0 0; padding: 7px 11px; border-radius: 10px; border: 1px solid var(--line); } .bubble.mine .likes { text-align: right; } .bubble.mine .likes ul { text-align: left; }
 .liked { color: var(--dim); } .photos > button { position: relative; } .photos .liked { position: absolute; left: 5px; bottom: 5px; padding: 1px 7px; border-radius: 10px; background: rgb(0 0 0 / .6); color: #fff; }
+.guide { margin: 0; padding-left: 20px; display: grid; gap: 8px; } .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; } .copy code { padding: 4px 8px; border-radius: 6px; background: var(--soft); overflow-wrap: anywhere; user-select: all; } .copy button { padding: 3px 10px; font-size: 13px; } .s3 details .guide { margin-top: 8px; }

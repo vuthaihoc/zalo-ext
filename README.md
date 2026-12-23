@@ -1,17 +1,25 @@
 # ZaloKeep Pro
 
+[![CI](https://github.com/vuthaihoc/zalo-ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vuthaihoc/zalo-ext/actions/workflows/ci.yml)
+
 Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
 
-**Đang có (0.11.0):**
+![Đọc lại trò chuyện cũ trong Thư viện, dữ liệu minh hoạ](docs/store/1-doc-lai.png)
+
+Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
+
+**Đang có (0.12.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
-- Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…).
+- Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…). Đổi nơi lưu thì chép được bản đang có sang.
 - **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
 - **Thư viện**: tìm tin nhắn, ảnh và video, tệp, link; lọc theo cuộc trò chuyện, người gửi, thời gian, lượt thích; xếp cuộc trò chuyện theo Ưu tiên, Khác và nhãn như trong Zalo; đọc theo dòng thời gian và lịch.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
-**Chưa có:** Google Drive. Xem [PLAN.MD](PLAN.MD).
+**Đang tạm tắt:** kho Google Drive. Mã đã viết xong nhưng không có trong bản build, đợi OAuth client của extension sau khi lên Chrome Web Store. Muốn thử thì build bằng `node build.mjs --drive` rồi làm theo [docs/drive.md](docs/drive.md).
+
+Việc còn lại: xem [PLAN.MD](PLAN.MD).
 
 ## Cài
 
@@ -32,6 +40,16 @@ npm run build
 5. Bấm **Backup hôm nay**.
 
 Sau khi build lại, bấm nút tải lại của extension trong `chrome://extensions`, rồi tải lại tab Zalo đang mở.
+
+## Đóng gói
+
+```bash
+npm run pack
+```
+
+Lệnh này build lại `dist/` rồi nén thành `release/zalokeep-pro-<phiên bản>.zip` để đưa lên Chrome Web Store. Mỗi lần đưa lên phải tăng số phiên bản trong `package.json` và `public/manifest.json`.
+
+GitHub Actions chạy kiểm tra kiểu, test và đóng gói cho mỗi lần push lên `main` và mỗi pull request; file zip tải được ở trang của lượt chạy. Ảnh cho trang giới thiệu nằm ở [docs/store](docs/store), chụp bằng dữ liệu tự nghĩ ra.
 
 ## Chọn nhóm cần lưu
 

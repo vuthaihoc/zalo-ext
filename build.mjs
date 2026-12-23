@@ -1,16 +1,24 @@
-import { cp, readFile, rm } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import { context } from "esbuild";
 
 const watching = process.argv.includes("--watch");
+/** Kho Google Drive đang tắt, đợi có OAuth client của extension trên Web Store. Thêm --drive để build có Drive mà thử. */
+const drive = process.argv.includes("--drive");
 await rm("dist", { recursive: true, force: true });
-const copy = () => cp("public", "dist", { recursive: true });
+const copy = async () => {
+  await cp("public", "dist", { recursive: true });
+  if (!drive) return;
+  const m = JSON.parse(await readFile("public/manifest.json", "utf8"));
+  m.permissions.push("identity"); // cửa sổ đăng nhập Google
+  await writeFile("dist/manifest.json", JSON.stringify(m, null, 2));
+};
 await copy();
 
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const common = {
   bundle: true, outdir: "dist", target: "chrome122", charset: "utf8", logLevel: "info", entryNames: "[name]",
-  minify: !watching, sourcemap: watching ? "inline" : false, define: { __VERSION__: JSON.stringify(version), "process.env.NODE_ENV": watching ? '"development"' : '"production"' },
+  minify: !watching, sourcemap: watching ? "inline" : false, define: { __VERSION__: JSON.stringify(version), __DRIVE__: String(drive), "process.env.NODE_ENV": watching ? '"development"' : '"production"' },
 };
 const builds = [
   { ...common, format: "esm", jsx: "automatic", entryPoints: ["src/app/background.ts", "src/app/offscreen.ts", "src/ui/panel.tsx", "src/ui/settings.tsx", "src/ui/library.tsx", "src/ui/old.tsx", "src/ui/ui.css"] },

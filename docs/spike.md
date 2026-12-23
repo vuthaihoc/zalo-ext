@@ -139,17 +139,23 @@ Tìm được khi đọc mã Zalo Web và thử trong trang thật với phiên 
 
 ### Lượt thích, mục Khác, ghim, nhãn (cho bản 0.11.0)
 
-Tìm được khi đọc mã Zalo Web và thử trong trang thật với dữ liệu giả. **Chưa chạy với tài khoản thật.**
+Tìm được khi đọc mã Zalo Web và thử trong trang thật với dữ liệu giả. Ngày 23/12/2026 người dùng đã chạy với tài khoản thật: lượt thích, lượt thích tới sau, mục Khác, ghim và nhãn đều khớp với Zalo.
 
 - Lượt thích nằm ở bảng `Reaction.Reaction`, khoá là `rMsgId`, không nằm trong tin. Mỗi dòng có `reactions: { <uid>: { <loại>: <số lần> } }`; uid `0` là chính mình, loại `-1` là đã bỏ thích, số lần có thể là chữ như `"9k+"`.
 - `rClientMsgId` là mã phía người gửi, cũng là giờ gửi, nên biết được tin nằm ở file ngày nào. Đồng hồ máy gửi lệch thì có thể sang ngày bên cạnh.
 - `lastUpdate` đổi mỗi khi có người thả hay bỏ. Bản backup dựa vào đó để tìm lượt thích tới sau cho tin cũ.
 - Tên biểu tượng lấy từ `reactionMsgInfo` trong cấu hình và bảng `Reaction.LiveEmoji`.
-- Lượt thích chỉ tới qua luồng tin trực tiếp. Hàm tải tin cũ từ máy chủ không nhắc gì tới lượt thích, nên tin rất cũ có thể không có.
+- Lượt thích chỉ tới qua luồng tin trực tiếp. Hàm tải tin cũ từ máy chủ không nhắc gì tới lượt thích, nên tin rất cũ có thể không có. Điều này chưa kiểm tra riêng.
 - Mục Khác: đối tượng có `isArchivedChat` và `getCurrentListArchivedChat`. Hàm đầu báo lỗi khi Zalo chưa mở xong, nên mỗi phần phải đọc riêng.
 - Ghim: `getListPinnedConversation`. Nhãn: bảng `Core.Label`, thành viên có thể là chữ hoặc đối tượng có `userId`, đôi khi thêm chữ `u` trước mã người.
 
-## 0.7 Chọn thư mục Google Drive có sẵn — TẠM DỪNG
+## 0.7 Chọn thư mục Google Drive có sẵn — BỎ
+
+**Quyết định 23/12/2026 (0.12.0):** không dùng Picker. Extension tự tạo thư mục rồi người dùng kéo nó đi đâu trong Drive cũng được, nên việc chọn thư mục có sẵn không còn cần nữa. Mã thử vẫn để ở [spikes/drive-folder](../spikes/drive-folder), không dùng trong bản chính.
+
+Đã xem với máy chủ thật của Google bằng mã giả (23/12/2026): `www.googleapis.com` (đọc, ghi, tải lên) và `oauth2.googleapis.com/token` đều nhận lời gọi thẳng từ trang của extension, nên không cần quyền host. **Chưa biết:** khi bắt đầu tải file lớn, phần đầu `Location` có đọc được không; mã đã có đường dự phòng ghép từ `X-GUploader-UploadID`.
+
+Ghi chép cũ:
 
 Dừng ngày 22/12/2026 để ưu tiên tính năng khác; làm tiếp khi thêm kho Drive. Mã thử đã viết ở [spikes/drive-folder](../spikes/drive-folder) và chạy đúng với máy chủ Google giả. **Chưa chạy với Google thật**, nên câu hỏi chính (chọn thư mục rồi có tạo được file bên trong không) vẫn chưa có câu trả lời.
 

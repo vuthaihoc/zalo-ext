@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { openPlace } from "../../app/go.ts";
+import { askPlace, askText, Need } from "../Allow.tsx";
 import { useHome } from "../hooks.ts";
 import { LibraryView } from "./LibraryView.tsx";
 import type { Place } from "./Timeline.tsx";
@@ -19,6 +20,6 @@ export function LibraryPane({ first, go, expand }: { first?: Place | null; go?: 
   const store = useMemo(() => (home && granted ? home.place.open() : null), [id, granted]);
   if (home === undefined) return null;
   if (!home) return <div className="gate"><p>Chưa chọn nơi lưu backup.</p><button className="main" onClick={() => void openPlace()}>Chọn nơi lưu</button></div>;
-  if (!store) return <div className="gate"><p>Chrome cần bạn cho phép đọc <strong>{home.place.label}</strong>.</p><button className="main" onClick={() => void home.place.allow().then(reload)}>Cho phép</button></div>;
+  if (!store) return <div className="gate"><Need place={home.place} to="đọc" /><button className="main" onClick={() => void askPlace(home.place).then(reload)}>{askText(home.place)}</button></div>;
   return <LibraryView key={id} store={store} first={first} go={go} expand={expand} />;
 }

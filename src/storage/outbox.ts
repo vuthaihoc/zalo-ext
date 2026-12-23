@@ -39,7 +39,7 @@ export class Outbox implements HeldStore {
     const blob = data instanceof Blob ? data : new Blob([data]);
     const added = blob.size - ((await this.read(path))?.size ?? 0);
     // Đầy thì chỉ thôi nhận ảnh và video; tin nhắn nhẹ và quan trọng hơn nên luôn nhận
-    if (path.includes("/media/") && (await this.size()) + added > LIMIT) throw new StoreError("blocked", "Phần giữ tạm đã đầy 2 GB. Hãy cho phép ghi vào thư mục backup.");
+    if (path.includes("/media/") && (await this.size()) + added > LIMIT) throw new StoreError("blocked", "Phần giữ tạm đã đầy 2 GB. Hãy mở Nơi lưu để extension ghi được trở lại.");
     await this.tx("readwrite", (s) => s.put(blob, path));
     this.used = this.size().then((n) => n + added);
   }

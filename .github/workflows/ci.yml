@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Đẩy liên tiếp thì chỉ cần kết quả của lần cuối
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiem-tra:
+    name: Kiểm tra và đóng gói
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Kiểm tra kiểu
+        run: npm run check
+      - name: Chạy test
+        run: npm test
+      - name: Đóng gói cho Web Store
+        run: npm run pack
+      # File zip này tải về là đưa thẳng lên Web Store được
+      - uses: actions/upload-artifact@v7
+        with:
+          path: release/*.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

@@ -70,7 +70,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
     const place = await loadPlace();
     if (!place) throw new AppError("no-folder", "Chưa chọn nơi lưu backup.");
     const main = place.open(abort.signal), calm = place.open(); // calm: vẫn ghi được sau khi bấm Dừng
-    const trouble = (await place.allowed()) !== "granted" ? new AppError("permission", "Chrome cần bạn cho phép ghi vào thư mục backup.") : await main.list("").then(() => null, (e: AppError) => e);
+    const trouble = (await place.allowed()) !== "granted" ? new AppError("permission", place.need) : await main.list("").then(() => null, (e: AppError) => e);
     // Lượt tự chạy thì không có ai để hỏi: cứ lấy tin và ảnh về giữ tạm, trước khi chúng hết hạn
     if (trouble && kind !== "daily") throw trouble;
     let store: Store = trouble ? outbox : main, why = trouble?.message;
@@ -132,7 +132,7 @@ async function runMove({ log: logged, version }: Extract<ToOffscreen, { type: "m
     const old = await loadPlace(), next = await loadNext(), ledger = openLedger();
     if (!old || !next) throw new AppError("no-folder", "Chưa chọn nơi lưu mới.");
     const target = placeOf(next);
-    for (const p of [old, target]) if ((await p.allowed()) !== "granted") throw new AppError("permission", `Chrome cần bạn cho phép dùng ${p.label}.`);
+    for (const p of [old, target]) if ((await p.allowed()) !== "granted") throw new AppError("permission", p.need);
     const path = `_logs/${fileStamp(job.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-move.jsonl`;
     if (logged) logger = createLog(old.open(), path, Date.now);
     const log = logger?.log ?? (() => {});
@@ -144,7 +144,7 @@ async function runMove({ log: logged, version }: Extract<ToOffscreen, { type: "m
     if (report.outcome === "done" && !report.failed.length) {
       await useSpot(next);
       await ledger.clear();
-      place = { name: target.path, always: target.kind === "s3" ? true : null };
+      place = { name: target.path, always: target.kind === "local" ? null : true };
     }
   } catch (e) {
     report = { outcome: "failed", files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, ...job.move, failed: [], error: { code: e instanceof AppError ? e.code : "other", message: messageOf(e) } };

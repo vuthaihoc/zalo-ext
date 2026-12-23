@@ -242,12 +242,12 @@ Mỗi lần dùng một kho. Ba loại chung một cấu trúc file, nên đổi
 
 ### 5.2 Google Drive
 
-- Quyền `drive.file`: chỉ thấy file do extension tạo hoặc người dùng tự chọn. Google xếp loại **không nhạy cảm**, nên xác minh nhẹ hơn các quyền Drive rộng.
-- **Chọn thư mục gốc**, hai cách:
-  1. *Nhập đường dẫn* (mặc định), ví dụ `Backup/Zalo`: extension tự tạo. Nó không thấy thư mục cùng tên đã có, nên sẽ tạo thư mục mới trùng tên.
-  2. *Chọn thư mục có sẵn* bằng Google Picker dạng URL OAuth (`trigger_onepick`, `allow_folder_selection`), không cần nạp JavaScript từ xa. Tài liệu chưa nói rõ kết quả trả về cho thư mục, cần thử ở Giai đoạn 0.
-- Drive cho phép hai file cùng tên. Để không tạo trùng, mỗi file gắn `appProperties.k` = SHA-1 của đường dẫn logic; trước khi tạo thì tra theo khoá này.
-- Ảnh ghi thêm trường `description` (người gửi, nhóm, chú thích) để tìm được ngay trong giao diện Drive.
+- Quyền `drive.file`: chỉ thấy file do extension tạo. Google xếp loại **không nhạy cảm**, nên không phải xin Google xác minh.
+- **Đăng nhập** bằng Client ID và Client secret do người dùng tự tạo trên Google Cloud, cất trong extension trên máy đó. Đổi lại, quyền dùng được lâu dài và không đi qua máy chủ nào của tác giả. Hướng dẫn: [docs/drive.md](docs/drive.md).
+- **Thư mục gốc**: nhập đường dẫn, ví dụ `Backup/Zalo`, extension tự tạo. Nó không thấy thư mục cùng tên đã có, nên sẽ tạo thư mục mới. Tạo xong, người dùng kéo đi chỗ khác hay đổi tên đều được: extension nhận ra bằng dấu gắn trên thư mục (`appProperties.zalokeep`), không bằng tên.
+- Drive cho phép hai file cùng tên. Để không tạo trùng: mã file xin trước nên gửi lại không thành hai file, và tạo xong thì xem lại; có hai file cùng tên thì file tạo trước là file thật.
+- Tìm ảnh ngay trong Drive dựa vào tên file, vì tên đã có người gửi, nhóm và chú thích.
+- Thư mục gốc nằm trong thùng rác thì dừng và báo, không ghi vào đó.
 - Giới hạn liên quan: 500.000 mục mỗi thư mục, tải lên 750 GB/ngày, vượt hạn mức trả 403/429 thì chờ tăng dần rồi thử lại.
 
 ### 5.3 S3 và tương thích (AWS, Cloudflare R2, MinIO…)
@@ -568,7 +568,7 @@ Lấy tối đa 3 tin, 300 ký tự. Ghi rõ nguồn trong `context.source`, vì
 | Cập nhật sau khi lưu | Được (thêm reaction, ngữ cảnh đến muộn) | Không, chốt lúc lưu |
 | Khi hỏng/mất | Dựng lại từ file ngày, hoặc **từ EXIF** | – |
 
-Lưu trên máy thì EXIF có lợi nhất, vì phần mềm ảnh có thể tìm trực tiếp trong thư mục. Trên Drive, việc tìm dựa vào tên file và `description`. S3 không có tìm kiếm, nên chỉ dựa vào chỉ mục.
+Lưu trên máy thì EXIF có lợi nhất, vì phần mềm ảnh có thể tìm trực tiếp trong thư mục. Trên Drive, việc tìm dựa vào tên file. S3 không có tìm kiếm, nên chỉ dựa vào chỉ mục.
 
 **Các trường ghi vào ảnh**
 
@@ -677,7 +677,7 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 | `offscreen` | Xử lý ảnh, tải lên |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | Host `*.zalo.me`, `*.zaloapp.com`, `*.zdn.vn`, `*.zadn.vn` và các CDN file của Zalo | Đọc trang, tải media |
-| `identity`, host `www.googleapis.com` | Khi làm kho Drive, chưa xin |
+| `identity` | Chỉ có khi bật kho Drive (đang tắt). Cửa sổ đăng nhập Google, chỉ mở khi người dùng bấm. Không cần quyền host: Google cho extension gọi thẳng |
 | Host tuỳ chọn, xin khi cấu hình | Endpoint S3 |
 | Thư mục trên máy | Không cần khai báo trong manifest; Chrome hỏi khi chọn thư mục |
 

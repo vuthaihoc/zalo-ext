@@ -1,0 +1,167 @@
+# Chính sách riêng tư của ZaloKeep Pro
+
+[English version below](#privacy-policy-english)
+
+Cập nhật: 23/12/2026. Áp dụng từ bản 0.12.0.
+
+ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
+
+## Extension đọc những gì
+
+Chỉ đọc trên trang `chat.zalo.me` mà bạn đã đăng nhập, và chỉ để sao lưu, tìm và xem lại:
+
+- Mã tài khoản và tên hiển thị của bạn.
+- Danh sách cuộc trò chuyện: mã, tên, giờ của tin cuối, và cách bạn xếp chúng (ghim, nhãn, mục Khác). Để lấy tên, extension đọc danh bạ và danh sách nhóm trong Zalo.
+- Tin nhắn trong các cuộc trò chuyện bạn để bật: nội dung, người gửi, giờ gửi, tin được trả lời, link, vị trí, danh thiếp, bình chọn, lượt thích.
+- Ảnh, video, tin thoại và tệp trong các cuộc trò chuyện đó.
+
+Cuộc trò chuyện bạn ẩn bằng mã PIN trong Zalo **cũng được sao lưu** như các cuộc khác. Không muốn thì tắt cuộc đó trong mục **Chọn nhóm**.
+
+Extension **không** đọc mật khẩu Zalo, không đọc trang web nào khác, và luôn bỏ qua:
+
+- cuộc trò chuyện đã bật **Chặn chia sẻ**;
+- tin mã hoá đầu cuối;
+- tin tự xoá.
+
+Tin bị thu hồi sau khi đã sao lưu thì bản đã lưu vẫn còn, có đánh dấu là đã thu hồi.
+
+## Dữ liệu được lưu ở đâu
+
+**1. Nơi lưu do bạn chọn**: một thư mục trên máy, hoặc kho S3 của bạn. Ở đây có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
+
+Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên cuộc trò chuyện và đoạn chat liên quan, để tìm lại dễ hơn. Ai nhận được file ảnh đó cũng đọc được các thông tin này. Bạn tắt được trong mục **Thông tin trong ảnh**.
+
+**2. Bộ nhớ của extension trong trình duyệt**, không đồng bộ sang máy khác:
+
+- cài đặt, danh sách cuộc trò chuyện và kết quả lượt chạy gần nhất;
+- mục lục của Thư viện, có cả chữ trong tin nhắn;
+- tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
+- khoá S3, nếu bạn dùng S3.
+
+Extension **không mã hoá thêm** những dữ liệu này. Ai dùng được máy, hồ sơ Chrome hoặc kho S3 của bạn thì đọc được.
+
+## Dữ liệu được gửi đi đâu
+
+Extension chỉ kết nối tới:
+
+- **Máy chủ của Zalo**, để tải ảnh, video, tệp và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
+- **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
+
+Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
+
+## Vì sao cần từng quyền
+
+| Quyền | Dùng để |
+|---|---|
+| `chat.zalo.me` và các máy chủ của Zalo | Đọc trò chuyện, tải ảnh và tệp |
+| Kết nối tới một địa chỉ khác (tuỳ chọn) | Chỉ hỏi khi bạn dùng S3, và chỉ cho đúng địa chỉ bạn điền |
+| `storage`, `unlimitedStorage` | Cài đặt, mục lục, phần giữ tạm |
+| `sidePanel` | Hiện extension ở bảng bên cạnh |
+| `offscreen` | Chạy sao lưu ở nền |
+| `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
+| `alarms` | Tự động backup theo lịch bạn đặt |
+| `notifications` | Báo kết quả và lỗi; không hiện nội dung tin nhắn |
+| `contextMenus` | Hiện số phiên bản khi bấm chuột phải vào biểu tượng |
+
+## Xem, tắt và xoá dữ liệu
+
+- **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
+- **Xoá mục lục** trong mục **Dung lượng**.
+- **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3.
+- **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục hoặc kho S3.
+
+Bản sao lưu có cả tin nhắn của người khác. Hãy giữ nơi lưu ở chế độ riêng tư và tôn trọng họ khi dùng.
+
+## Cam kết về dữ liệu người dùng
+
+Việc dùng thông tin nhận từ các API của Google tuân theo [Chính sách dữ liệu người dùng của Chrome Web Store](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), gồm cả yêu cầu về Sử dụng giới hạn (Limited Use).
+
+## Thay đổi và liên hệ
+
+Bản hiện tại chưa lưu lên Google Drive. Trước khi thêm nơi lưu này, hoặc đổi cách dùng dữ liệu, chính sách sẽ được cập nhật tại đây. Mọi thay đổi xem được trong [lịch sử của file này](https://github.com/vuthaihoc/zalo-ext/commits/main/PRIVACY.md).
+
+Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-ext/issues). Trang đó công khai, nên đừng gửi tin nhắn, ảnh chụp trò chuyện hay khoá S3 vào đó.
+
+---
+
+# Privacy policy (English)
+
+Last updated: 23 December 2026. Applies from version 0.12.0.
+
+ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
+
+## What the extension reads
+
+It reads only the `chat.zalo.me` page you are signed in to, and only to back up, search and show your chats:
+
+- Your account ID and display name.
+- Your conversation list: IDs, names, time of the last message, and how you organise them (pins, labels, the "Other" tab). To get names, it reads your Zalo contacts and group list.
+- Messages in the conversations you leave switched on: content, sender, time, quoted message, links, locations, contact cards, polls and reactions.
+- Photos, videos, voice messages and files in those conversations.
+
+Conversations you hide with a PIN in Zalo **are backed up too**, like any other. To exclude one, switch it off under **Chọn nhóm** (Choose conversations).
+
+The extension does **not** read your Zalo password or any other website, and it always skips:
+
+- conversations with Zalo's sharing protection (**Chặn chia sẻ**) turned on;
+- end-to-end encrypted messages;
+- self-destructing messages.
+
+If a message is recalled after it was backed up, the saved copy stays and is marked as recalled.
+
+## Where data is stored
+
+**1. The place you choose**: a folder on your computer, or your own S3 storage. It holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
+
+By default, photos are tagged with the sender, time, conversation name and related chat text, so they are easier to find later. Anyone who receives such a photo file can read those details. You can turn this off under **Thông tin trong ảnh** (Photo details).
+
+**2. The extension's own storage in your browser**, which is not synced to other devices:
+
+- settings, the conversation list and the result of the latest run;
+- the Library index, which includes message text;
+- messages and photos held temporarily while your chosen place cannot be written to;
+- your S3 keys, if you use S3.
+
+The extension adds **no extra encryption** to this data. Anyone who can use your computer, your Chrome profile or your S3 storage can read it.
+
+## Where data is sent
+
+The extension connects only to:
+
+- **Zalo's servers**, to download your own photos, videos, files and older messages, as Zalo Web does.
+- **The S3 server you enter**, if you choose to store backups there. Your storage provider handles that data under its own policy.
+
+Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.
+
+## Why each permission is needed
+
+| Permission | Used for |
+|---|---|
+| `chat.zalo.me` and Zalo's servers | Reading chats, downloading photos and files |
+| Access to another address (optional) | Requested only if you use S3, and only for the address you enter |
+| `storage`, `unlimitedStorage` | Settings, index, temporarily held data |
+| `sidePanel` | Showing the extension in the side panel |
+| `offscreen` | Running backups in the background |
+| `scripting` | Reloading the reader into an open Zalo tab after an install or update |
+| `alarms` | Automatic backups on the schedule you set |
+| `notifications` | Reporting results and errors; never shows message content |
+| `contextMenus` | Showing the version number when you right-click the icon |
+
+## Viewing, stopping and deleting
+
+- **Switch off** single conversations or content types under **Chọn nhóm**.
+- **Delete the index** under **Dung lượng** (Storage).
+- **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys.
+- **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder or S3 storage.
+
+Backups contain other people's messages. Keep them private and treat those people with respect.
+
+## User data commitment
+
+The use of information received from Google APIs will adhere to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements.
+
+## Changes and contact
+
+The current version does not store data on Google Drive. This policy will be updated here before that option is added or the use of data changes. All changes are visible in [this file's history](https://github.com/vuthaihoc/zalo-ext/commits/main/PRIVACY.md).
+
+Questions or problems: [GitHub Issues](https://github.com/vuthaihoc/zalo-ext/issues). That page is public, so please do not post messages, chat screenshots or S3 keys there.

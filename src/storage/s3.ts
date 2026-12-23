@@ -6,6 +6,7 @@ import type { ErrorCode } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
 import { encodePath, queryString, sha256, sign } from "./sigv4.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
+import { typeOf } from "./types.ts";
 
 export interface S3Config { endpoint: string; region: string; bucket: string; /** "" hoặc kết thúc bằng "/" */ prefix: string; accessKeyId: string; secretAccessKey: string }
 
@@ -14,12 +15,6 @@ const MB = 1024 * 1024;
 const SPLIT = { over: 32 * MB, part: 16 * MB };
 const RETRY = [1000, 4000];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-const TYPES: Record<string, string> = {
-  json: "application/json; charset=utf-8", jsonl: "application/x-ndjson; charset=utf-8", md: "text/markdown; charset=utf-8", jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
-  jxl: "image/jxl", avif: "image/avif", heic: "image/heic", mp4: "video/mp4", m4a: "audio/mp4", aac: "audio/aac", mp3: "audio/mpeg", amr: "audio/amr", ogg: "audio/ogg", pdf: "application/pdf",
-};
-const typeOf = (path: string) => TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
 
 /** Sửa những gì hay gõ sai: thiếu https://, thừa dấu gạch chéo, dán cả tên bucket vào endpoint. */
 export function cleanConfig(c: S3Config): S3Config {

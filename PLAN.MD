@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.11.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.12.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -94,7 +94,6 @@ interface PutOptions {
   mime: string;
   ifMatch?: string | "none";
   meta?: Record<string, string>;   // chỉ ASCII: msgid, convid, ts
-  description?: string;            // chỉ Drive dùng
 }
 
 interface ZaloReader {
@@ -195,17 +194,31 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - Chỉ dùng địa chỉ dạng đường dẫn (`máy-chủ/bucket/...`), AWS và các dịch vụ tương thích đều nhận.
 - **Chưa thử:** AWS và R2 thật.
 
-**Google Drive**
-- [ ] Tạo Google Cloud project, OAuth client, quyền `drive.file`.
-- [ ] Đăng nhập bằng `getAuthToken`; dự phòng `launchWebAuthFlow` cho trình duyệt nhân Chromium khác (cần thử trên Edge, Brave, Cốc Cốc).
-- [ ] Chọn root: nhập đường dẫn, và Picker nếu 0.7 thành công.
-- [ ] Bảng đường dẫn → `fileId` lưu trên máy, dựng lại được từ `appProperties.k`.
-- [ ] Upload multipart cho file nhỏ, resumable cho file lớn.
+**Google Drive** — đang tắt (23/12/2026)
+
+Bản đưa lên Web Store không có mã Drive và không xin quyền `identity`. Công tắc là `__DRIVE__` trong `build.mjs`, bật bằng `node build.mjs --drive`. Thứ tự bật lại:
+
+- [ ] Đưa extension lên Web Store để có mã extension cố định.
+- [ ] Trong Google Cloud: bật Drive API, tạo OAuth client loại **Chrome Extension** với mã đó, bấm Publish app.
+- [ ] Thêm `oauth2` (`client_id`, `scopes: drive.file`) và quyền `identity` vào manifest; đăng nhập bằng `getAuthToken`. Hàm này không gọi được trong offscreen document, nên service worker phải lấy quyền rồi đưa sang.
+- [ ] Bỏ hai ô Client ID, Client secret khỏi mẫu; chỉ giữ cách tự điền cho trình duyệt không có `getAuthToken`.
+- [ ] Thử với Google thật.
+
+Đã làm ở 0.12.0:
+
+- [x] (0.12.0) Đăng nhập bằng `launchWebAuthFlow` với OAuth client **của chính người dùng**, quyền `drive.file`, đổi mã lấy refresh token (PKCE). `src/storage/google.ts`. Không dùng `getAuthToken` vì nó cần client gắn với mã extension cố định, và chỉ chạy trên Chrome.
+- [x] Chọn root: nhập đường dẫn, extension tự tạo thư mục. Nhận lại thư mục cũ bằng `appProperties.zalokeep`, kể cả khi đã bị kéo đi chỗ khác hay đổi tên. Bỏ Picker, xem [docs/spike.md](docs/spike.md).
+- [x] Bảng đường dẫn → `fileId` giữ trong bộ nhớ của mỗi lượt chạy, dựng lại bằng cách liệt kê thư mục. `src/storage/drive.ts`.
+- [x] Upload một lần cho file tới 4,5 MB, chia phần và gửi tiếp chỗ dở cho file lớn hơn. Tạo file với mã xin trước nên gửi lại không thành hai file.
+- [x] Quyền bị thu hay hết hạn: tin mới vào hàng chờ, icon có chấm đỏ, có nút đăng nhập lại.
+- [x] Hướng dẫn tạo Client ID: [docs/drive.md](docs/drive.md).
+- Drive không có kiểu ghi có điều kiện. Extension xem lại ngay trước và sau khi ghi, còn hở một khoảng dưới một giây giữa hai lần gọi nếu hai máy ghi đúng cùng một file.
+- **Chưa thử:** Google thật (đăng nhập, tốc độ ghi, đọc phần đầu trả lời khi tải file lớn); Edge, Brave, Cốc Cốc.
 
 **Chung**
 - [x] (giai đoạn 5) Hàng chờ (`outbox.ts`) lưu trong bộ nhớ riêng của extension trên đĩa: giữ dữ liệu khi kho chưa ghi được, giới hạn dung lượng, ghi tiếp đúng thứ tự khi kho sẵn sàng.
 - [x] Tải song song tối đa 4 file, gặp 429/5xx thì chờ tăng dần.
-- [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO) với 2.700 file; **chưa thử** với kho thật và S3 thật.
+- [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
 
 **Xong khi:**
@@ -275,8 +288,8 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Tệp và link.
 - [x] Tìm không dấu, có bộ lọc `người: nhóm: có: từ: trước: ngày:`.
 - [x] Thiết kế lại cho dễ dùng (0.10.0): hai đến ba cột, ba nút lọc, bốn thẻ có số đếm, đi giữa các kết quả, xem video, mở tệp tại chỗ. `src/library/browse.ts`, `src/ui/library/`.
-- [x] Lượt thích (0.11.0): đọc cùng tin, ghi bù cho tin cũ theo mốc `reactedAt`, hiện dưới tin, lọc và xếp theo số lượt. `src/core/reactions.ts`, `lateReactions` trong `src/engine/backup.ts`. **Chờ tài khoản thật.**
-- [x] Ưu tiên, Khác, ghim, nhãn (0.11.0): ghi `folders.json` mỗi lượt, Thư viện lọc theo. **Chờ tài khoản thật.**
+- [x] Lượt thích (0.11.0): đọc cùng tin, ghi bù cho tin cũ theo mốc `reactedAt`, hiện dưới tin, lọc và xếp theo số lượt. `src/core/reactions.ts`, `lateReactions` trong `src/engine/backup.ts`. Người dùng đã đối chiếu với Zalo trên tài khoản thật ngày 23/12/2026: khớp.
+- [x] Ưu tiên, Khác, ghim, nhãn (0.11.0): ghi `folders.json` mỗi lượt, Thư viện lọc theo. Đã đối chiếu trên tài khoản thật cùng ngày: khớp.
 - [ ] Tải bản ảnh sạch (gỡ metadata), xuất ZIP.
 - [ ] "Quét lại ảnh": dựng lại mục lục từ EXIF khi mất file ngày.
 
@@ -307,7 +320,10 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Mục Dung lượng: bản backup theo từng loại, và phần extension chiếm trên máy (0.9.0). `src/ui/Usage.tsx`, `src/core/usage.ts`.
 - [ ] Nâng cấp `schemaVersion`.
 - [ ] Đọc **điều khoản sử dụng của Zalo** (chưa rà trong tài liệu này) và quyết định cách phát hành.
-- [ ] Hồ sơ Web Store: chính sách riêng tư, cam kết Limited Use, giải trình từng quyền, tên và biểu tượng không gây nhầm với Zalo.
+- [x] Đóng gói: `npm run pack` ra file zip cho Web Store, có kiểm tra manifest (0.12.0). `pack.mjs`.
+- [x] CI trên GitHub: kiểm tra kiểu, test, đóng gói. `.github/workflows/ci.yml`. Năm test S3 thật không chạy ở đây vì cần máy chủ MinIO.
+- [x] Chính sách riêng tư, cam kết Limited Use, giải trình từng quyền: [PRIVACY.md](PRIVACY.md). Ảnh cho trang giới thiệu: [docs/store](docs/store).
+- [ ] Hồ sơ Web Store: mô tả chi tiết, tên và biểu tượng không gây nhầm với Zalo.
 - [ ] Google OAuth: xác minh thương hiệu cho màn hình đồng ý.
 
 **Xong khi:** dùng thử thật 2 tuần liên tục không mất ngày nào, rồi mới gửi duyệt.
@@ -364,4 +380,4 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
-4. Tạo Google Cloud project để làm kho Drive (giai đoạn 8).
+4. Đưa bản đóng gói lên Web Store, rồi tạo OAuth client loại Chrome Extension để bật kho Drive (giai đoạn 8).

@@ -9,6 +9,7 @@ import { countCached, keysOf, openOlder, type Older } from "../library/shelf.ts"
 import { loadPlace, type Place } from "../storage/place.ts";
 import type { Store } from "../storage/store.ts";
 import { OLD_PORT, type FromFrame, type ToFrame } from "../zalo/protocol.ts";
+import { askText, Need } from "./Allow.tsx";
 import { allowElsewhere, Card } from "./Card.tsx";
 import { number, useStored } from "./hooks.ts";
 import { vn } from "./library/parts.tsx";
@@ -102,7 +103,7 @@ function Gate({ look, place, retry }: { look: Look; place: Place; retry: () => v
   const allow = async () => {
     if (await allowElsewhere(place, keysOf(look.key)[0]!)) retry();
   };
-  return <div className="gate"><p>Chrome cần bạn cho phép đọc <strong>{place.label}</strong>.</p>{place.kind === "local" && <p className="hint">Chrome sẽ hỏi ở một tab mới. Chọn "Cho phép mỗi lần truy cập" thì lần sau không phải hỏi lại.</p>}<div className="row"><button className="main" onClick={() => void allow()}>Cho phép</button><button onClick={() => tell({ t: "back" })}>Về Zalo</button></div></div>;
+  return <div className="gate"><Need place={place} to="đọc" />{place.kind === "local" && <p className="hint">Chrome sẽ hỏi ở một tab mới. Chọn "Cho phép mỗi lần truy cập" thì lần sau không phải hỏi lại.</p>}<div className="row"><button className="main" onClick={() => void allow()}>{askText(place)}</button><button onClick={() => tell({ t: "back" })}>Về Zalo</button></div></div>;
 }
 
 addEventListener("pagehide", () => void send({ to: "bg", type: "closing" }).catch(() => {}));

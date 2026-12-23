@@ -19,6 +19,8 @@ describe("Tự động backup đã sẵn sàng chưa", () => {
     expect(look({ place: { kind: "local", allowed: false } }).left).toEqual(["write:lost"]); // từng được mỗi lần, giờ Chrome thu lại
     expect(look({ place: { kind: "local", allowed: false }, always: "maybe" }).left).toEqual(["write:lost"]);
     expect(look({ place: { kind: "s3", allowed: false } }).left).toEqual(["write:connect"]);
+    expect(look({ place: { kind: "drive", allowed: true }, always: null })).toMatchObject({ ok: true, dot: false });
+    expect(look({ place: { kind: "drive", allowed: false } }).left).toEqual(["write:connect"]); // Google thu quyền, phải đăng nhập lại
   });
   it("tắt hết cuộc trò chuyện hay bị đăng xuất thì cũng chưa sẵn sàng", () => {
     expect(look({ nothing: true }).left).toEqual(["choose"]);

@@ -2,15 +2,17 @@ import { useEffect, useState, type FormEvent } from "react";
 import { send, type Held, type MoveState } from "../app/messages.ts";
 import { messageOf } from "../core/errors.ts";
 import { openLedger } from "../storage/ledger.ts";
-import { lastFolder, loadS3, loadSpot, originOf, placeOf, sameSpot, useSpot, type Kind, type Spot } from "../storage/place.ts";
+import { redirectUrl } from "../storage/google.ts";
+import { connectDrive, lastFolder, loadDrive, loadS3, loadSpot, originOf, placeOf, sameSpot, signInAgain, useSpot, type DriveConfig, type Kind, type Spot } from "../storage/place.ts";
 import { checkS3, cleanConfig, type S3Config } from "../storage/s3.ts";
 import { useHome, useJob, useStored, type Home } from "./hooks.ts";
 import { AskMove, MoveResult, Moving, survey, type Change } from "./Move.tsx";
 
 declare global { interface Window { showDirectoryPicker(o: { id: string; mode: "readwrite" }): Promise<FileSystemDirectoryHandle> } }
 type Note = { text: string; bad?: true } | null;
-const KINDS: Record<Kind, [string, string]> = {
+const KINDS: Partial<Record<Kind, [string, string]>> = {
   local: ["Thư mục trên máy này", "Không cần tài khoản. Hỏng máy là mất, trừ khi thư mục được sao đi nơi khác."],
+  ...(__DRIVE__ && { drive: ["Google Drive", "Xem được trên điện thoại, dùng từ nhiều máy. Lần đầu cần tạo mã kết nối riêng của bạn, có hướng dẫn từng bước."] as [string, string] }),
   s3: ["Kho S3", "AWS, Cloudflare R2, MinIO, Backblaze… Dùng được từ nhiều máy, tự ghi không cần hỏi lại quyền."],
 };
 
@@ -31,12 +33,12 @@ export function PlaceSection() {
     await openLedger().clear();
     await chrome.storage.local.remove("move");
     // Ghi vào chrome.storage để các trang khác biết mà đọc lại
-    await chrome.storage.local.set({ placeName: placeOf(spot).path, folderAlways: spot.kind === "s3" ? true : null });
+    await chrome.storage.local.set({ placeName: placeOf(spot).path, folderAlways: spot.kind === "local" ? null : true });
     setChange(null);
     setPicked(null);
     setNote(said);
     await reload();
-    if (held && spot.kind === "s3") void send({ to: "bg", type: "start", kind: "today" });
+    if (held && spot.kind !== "local") void send({ to: "bg", type: "start", kind: "today" });
   };
   /** Vừa chọn xong một nơi. Khác nơi đang dùng thì hỏi có chép bản backup sang không. */
   const choose = async (spot: Spot, said: Note) => {
@@ -58,11 +60,11 @@ export function PlaceSection() {
         : (!move || move.report?.outcome === "done" && !move.report.failed.length) && (
           <>
             <div className="kinds" role="radiogroup" aria-label="Loại nơi lưu">
-              {(Object.keys(KINDS) as Kind[]).map((k) => (
-                <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => { setPicked(k); setNote(null); }} /><span>{KINDS[k][0]}{home?.place.kind === k && <em> đang dùng</em>}<small>{KINDS[k][1]}</small></span></label>
+              {(Object.entries(KINDS) as [Kind, [string, string]][]).map(([k, [name, about]]) => (
+                <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => { setPicked(k); setNote(null); }} /><span>{name}{home?.place.kind === k && <em> đang dùng</em>}<small>{about}</small></span></label>
               ))}
             </div>
-            {kind === "local" ? <FolderForm {...props} /> : <S3Form {...props} />}
+            {kind === "local" ? <FolderForm {...props} /> : __DRIVE__ && kind === "drive" ? <DriveForm {...props} /> : <S3Form {...props} />}
             {home && <p className="hint">Đổi sang nơi khác thì được hỏi có chép bản backup đang có sang không. Dữ liệu ở nơi cũ luôn giữ nguyên.</p>}
           </>
         )}
@@ -96,7 +98,7 @@ function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
   useEffect(() => { if (!home) void lastFolder().then(setBefore); }, [home]);
   if (always === undefined) return null;
   // Brave và vài trình duyệt khác tắt sẵn tính năng này
-  if (!("showDirectoryPicker" in window)) return <p className="warn">Trình duyệt này không cho extension ghi vào thư mục trên máy. Với Brave, mở <code>brave://flags/#file-system-access-api</code>, chọn Enabled rồi khởi động lại. Hoặc dùng kho S3.</p>;
+  if (!("showDirectoryPicker" in window)) return <p className="warn">Trình duyệt này không cho extension ghi vào thư mục trên máy. Với Brave, mở <code>brave://flags/#file-system-access-api</code>, chọn Enabled rồi khởi động lại. Hoặc dùng {__DRIVE__ && "Google Drive, "}kho S3.</p>;
   const granted = home?.state === "granted";
   return (
     <>
@@ -121,6 +123,64 @@ function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
         </div>
       )}
     </>
+  );
+}
+
+const CONSOLE = "https://console.cloud.google.com";
+const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
+
+function DriveForm({ home, held, setNote, choose, reload }: FormProps) {
+  const [form, setForm] = useState<{ clientId: string; clientSecret: string; path: string }>();
+  const [saved, setSaved] = useState<DriveConfig>();
+  const [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
+  useEffect(() => { void loadDrive().then((d) => { setSaved(d?.config); setForm({ clientId: d?.config.clientId ?? "", clientSecret: d?.clientSecret ?? "", path: d?.config.path ?? "ZaloKeep" }); }); }, [home?.place.id]);
+  if (!form) return null;
+  const attempt = async (say: string, fn: () => Promise<void>) => {
+    setBusy(true);
+    setNote({ text: say });
+    try { await fn(); } catch (x) { setNote({ text: messageOf(x), bad: true }); } finally { setBusy(false); }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void attempt("Đang đợi bạn đăng nhập trong cửa sổ Google…", async () => {
+      const { config, accounts } = await connectDrive(form);
+      await choose({ kind: "drive", config }, { text: `Kết nối tốt. ${accounts ? `Thư mục này đã có backup của ${accounts} tài khoản, extension sẽ lưu tiếp vào đó.` : "Backup sẽ được lưu vào đây."}${held ? " Đang ghi phần giữ tạm lên Drive." : ""}` });
+    });
+  };
+  const again = () => void attempt("Đang đợi bạn đăng nhập trong cửa sổ Google…", async () => {
+    await signInAgain(saved!);
+    setNote({ text: `Đã đăng nhập lại.${held ? " Đang ghi phần giữ tạm lên Drive." : ""}` });
+    if (held) void send({ to: "bg", type: "start", kind: "today" });
+    await reload();
+  });
+  const copy = () => void navigator.clipboard.writeText(redirectUrl()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+  const field = (k: keyof typeof form, label: string, example: string, help: string) => (
+    <label>{label}
+      <input type={k === "clientSecret" ? "password" : "text"} value={form[k]} placeholder={example} required={k !== "path"} autoComplete="off" spellCheck={false} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+      <small>{help}</small>
+    </label>
+  );
+  const guide = (
+    <ol className="guide">
+      <li>Mở <Out to={`${CONSOLE}/projectcreate`}>Google Cloud</Out>, tạo một dự án, đặt tên gì cũng được. Miễn phí, không cần thẻ.</li>
+      <li>Mở trang <Out to={`${CONSOLE}/apis/library/drive.googleapis.com`}>Google Drive API</Out>, bấm <b>Enable</b>.</li>
+      <li>Mở <Out to={`${CONSOLE}/auth/overview`}>Google Auth Platform</Out>, bấm <b>Get started</b>. Điền tên và email của bạn, phần Audience chọn <b>External</b>.</li>
+      <li>Vào mục <Out to={`${CONSOLE}/auth/audience`}>Audience</Out>, bấm <b>Publish app</b>. Bỏ qua bước này thì cứ 7 ngày lại phải đăng nhập lại.</li>
+      <li>Vào mục <Out to={`${CONSOLE}/auth/clients`}>Clients</Out>, bấm <b>Create client</b>, chọn loại <b>Web application</b>. Ở phần <b>Authorized redirect URIs</b>, thêm địa chỉ này:
+        <span className="copy"><code>{redirectUrl()}</code><button type="button" onClick={copy}>{copied ? "Đã chép" : "Chép"}</button></span></li>
+      <li>Bấm <b>Create</b>, rồi chép <b>Client ID</b> và <b>Client secret</b> vào hai ô dưới đây. Chép ngay, vì Google chỉ hiện Client secret một lần.</li>
+    </ol>
+  );
+  return (
+    <form className="s3" onSubmit={submit}>
+      {home && home.state !== "granted" && <div className="note"><p><strong>Google không còn nhận lần đăng nhập trước.</strong> Đăng nhập lại để backup tiếp. Nếu cứ khoảng 7 ngày lại bị một lần, ứng dụng của bạn còn ở chế độ Testing: mở <Out to={`${CONSOLE}/auth/audience`}>Audience</Out> và bấm <b>Publish app</b>.</p><button type="button" className="main" disabled={busy} onClick={again}>Đăng nhập lại</button></div>}
+      {home && saved && <p className="hint">Đang dùng tài khoản <strong>{saved.email}</strong>. <Out to={`https://drive.google.com/drive/folders/${saved.rootId}`}>Mở thư mục trên Drive</Out></p>}
+      {home ? <details><summary>Cách tạo mã kết nối</summary>{guide}</details> : guide}
+      {field("clientId", "Client ID", "….apps.googleusercontent.com", "Dùng nhiều máy thì điền cùng một Client ID, để các máy thấy chung một kho.")}
+      {field("clientSecret", "Client secret", "", "Chỉ cất trong extension trên máy này.")}
+      {field("path", "Tên thư mục trên Drive", "ZaloKeep", "Extension tự tạo thư mục mới và chỉ thấy được thư mục đó, không thấy các file khác trong Drive. Tạo xong, bạn kéo nó đi chỗ khác hay đổi tên đều được.")}
+      <div className="row"><button className={home && home.state !== "granted" ? "" : "main"} disabled={busy}>{home ? "Đăng nhập và lưu lại" : "Đăng nhập Google và dùng Drive"}</button></div>
+    </form>
   );
 }
 

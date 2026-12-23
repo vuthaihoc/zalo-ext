@@ -6,6 +6,7 @@ import { messageOf } from "../core/errors.ts";
 import { convKey } from "../core/naming.ts";
 import type { Place } from "../storage/place.ts";
 import type { FromFrame, ToFrame } from "../zalo/protocol.ts";
+import { askPlace, askText, Need } from "./Allow.tsx";
 import { choices } from "./choices.ts";
 import { number, startRun, useHome, useJob, useStored } from "./hooks.ts";
 import { doing, Outcome } from "./Outcome.tsx";
@@ -18,7 +19,7 @@ const vn = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
 
 /** Chrome không cho hỏi quyền thư mục trong khung nhúng. Khi đó mở một tab để hỏi; cho phép xong thì tab đó đưa về lại Zalo. */
 export async function allowElsewhere(place: Place, key: string): Promise<boolean> {
-  const ok = await place.allow().catch(() => null);
+  const ok = await askPlace(place).catch(() => null);
   if (ok === null) await chrome.tabs.create({ url: chrome.runtime.getURL(`library.html?back=${(await chrome.tabs.getCurrent())?.id}#${key}`) });
   return ok === "granted";
 }
@@ -61,9 +62,9 @@ export function Card({ port, tell }: { port: chrome.runtime.Port; tell: (m: From
     if (!conv || !key) return <p className="bad" role="alert">{shown.problem}</p>;
     if (!granted) return (
       <>
-        <p>Chrome cần bạn cho phép đọc và ghi <strong>{home.place.label}</strong>.</p>
-        <p className="hint">Chrome sẽ hỏi ở một tab mới. Chọn "Cho phép mỗi lần truy cập" thì lần sau không phải hỏi lại.</p>
-        <button className="main" onClick={async () => { if (await allowElsewhere(home.place, key)) void reload(); }}>Cho phép</button>
+        <Need place={home.place} to="đọc và ghi" />
+        {!(__DRIVE__ && home.place.kind === "drive") && <p className="hint">Chrome sẽ hỏi ở một tab mới. Chọn "Cho phép mỗi lần truy cập" thì lần sau không phải hỏi lại.</p>}
+        <button className="main" onClick={async () => { if (await allowElsewhere(home.place, key)) void reload(); }}>{askText(home.place)}</button>
       </>
     );
     if (found === undefined) return <p className="hint">Đang đọc kho…</p>;

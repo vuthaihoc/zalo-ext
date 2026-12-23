@@ -43,7 +43,7 @@ export async function survey(now: Spot, next: Spot): Promise<Change> {
 
 /** Bắt đầu chép, hoặc chép tiếp. Phải gọi ngay trong cú bấm vì có thể phải xin quyền. Trả về lý do nếu chưa chạy được. */
 async function copy(now: Spot, next: Spot): Promise<Change | string | null> {
-  for (const p of [placeOf(now), placeOf(next)]) if ((await p.allowed()) !== "granted" && (await p.allow().catch(() => "denied")) !== "granted") return `Chrome chưa cho dùng ${p.label}. Bấm lại để thử lần nữa.`;
+  for (const p of [placeOf(now), placeOf(next)]) if ((await p.allowed()) !== "granted" && (await p.allow().catch(() => "denied")) !== "granted") return `Chưa dùng được ${p.label}. ${p.need} Bấm lại để thử lần nữa.`;
   const c = await survey(now, next), before = await loadNext();
   if (c.problem) return c.problem;
   if (c.clash) return c;
