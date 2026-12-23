@@ -20,14 +20,16 @@ export interface Settings {
 }
 export interface Daily {
   on: boolean;
-  /** Giờ của máy, "09:00" */
+  /** Giờ của máy, "09:00". Chỉ dùng khi every là 0 */
   time: string;
+  /** Số phút giữa hai lượt. 0: mỗi ngày một lần */
+  every: number;
   /** Giới hạn riêng cho lượt tự chạy, vì video chiếm gần hết dung lượng */
   videoMB: number;
-  /** Báo cả khi chạy xong; lỗi thì luôn báo */
+  /** Báo cả khi lưu được gì mới; lỗi thì luôn báo */
   notifyDone: boolean;
 }
-export const DEFAULTS: Settings = { base: EVERYTHING, maxMB: { video: 100, file: 50 }, markdown: true, exif: true, exifContext: true, log: true, daily: { on: false, time: "09:00", videoMB: 20, notifyDone: false }, inZalo: true };
+export const DEFAULTS: Settings = { base: EVERYTHING, maxMB: { video: 100, file: 50 }, markdown: true, exif: true, exifContext: true, log: true, daily: { on: false, time: "09:00", every: 0, videoMB: 20, notifyDone: false }, inZalo: true };
 
 /** Ghép với mặc định; hiểu cả cách lưu của bản 0.1, khi video và file còn là { on, maxMB }. */
 export function readSettings(stored: unknown): Settings {
@@ -64,7 +66,7 @@ export type FetchMedia = (url: string, maxBytes: number) => Promise<{ bytes: Byt
 
 export interface Progress { done: number; total: number; current: string; messages: number; images: number; files: number; /** Đang lùi tới ngày này, và số tin vừa nhận */ back?: { day: string; messages: number } }
 
-/** today: bấm nút. daily: tự chạy hàng ngày. one: riêng một cuộc trò chuyện. all: lùi về tin cũ nhất có thể */
+/** today: bấm nút. daily: tự chạy theo lịch. one: riêng một cuộc trò chuyện. all: lùi về tin cũ nhất có thể */
 export type RunKind = "today" | "daily" | "one" | "all";
 /** Phạm vi của backup tất cả. since: không lùi quá ngày này; null là xa nhất có thể */
 export interface Reach { since: string | null; scope: "all" | "group" | "user" }

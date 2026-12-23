@@ -127,6 +127,8 @@ Tìm được khi đọc mã Zalo Web và thử trong trang thật với phiên 
 ### Vùng chat của Zalo (cho phần xem tin cũ)
 
 - `#messageView` bao ngoài, `#messageViewContainer` là khung cuộn tự vẽ, phần tử con đầu của nó mới là nơi cuộn thật, bên trong là `#messageViewScroll`.
+- `header#header` gồm `.threadChat` (ảnh, tên) và `#headerBtns` (hàng nút, mỗi nút bọc trong `.rel.margin-right-4`). Cửa sổ rất hẹp thì không có `#headerBtns`, chỉ còn nút thông tin nằm cuối `#header`. Màu nút lấy từ biến `--button-tertiary-neutral-*`.
+- Khung nhúng cao 0 pixel hoặc bị ẩn thì Chrome ngưng vẽ bên trong, `ResizeObserver` không chạy. Muốn đo trước khi hiện thì để trong suốt.
 - `#messageViewScroll` được tạo mới mỗi khi đổi cuộc trò chuyện, dùng để biết đã đổi.
 - Lúc đang tải thêm có phần tử `.chat-list-delayed-loading-spinner`.
 - Giao diện tối nhận ra bằng độ sáng của biến màu `--layer-background`.

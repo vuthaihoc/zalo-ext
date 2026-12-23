@@ -31,13 +31,19 @@ export const PANEL_PORT = "zalo-panel";
 export const OLD_PORT = "zalo-old";
 export type ToFrame =
   /** Kho có tin nào cũ hơn `before` không? */
-  | { t: "look"; n: number; accountId: string; key: string; before: Mark | null }
+  | { t: "look"; n: number; accountId: string; key: string; before: Mark | null; /** Xem cả bản backup, không chỉ phần Zalo không còn */ whole?: true }
+  /** Bảng nhỏ dưới nút ở đầu cuộc trò chuyện. conv null thì problem nói lý do */
+  | { t: "card"; accountId: string; conv: ZaloConversation | null; problem?: string; dark: boolean }
   | { t: "shown"; focus: boolean; dark: boolean }
   | { t: "hidden" };
 export type FromFrame =
   | { t: "ready" }
   /** locked: có, nhưng Chrome chưa cho đọc thư mục. count 0 là không có gì cũ hơn. */
   | { t: "found"; n: number; count: number; from: string; locked: boolean }
+  /** Bảng nhỏ cao bao nhiêu */
+  | { t: "size"; height: number }
+  /** Mở cả bản backup của cuộc này trong vùng tin nhắn */
+  | { t: "read" }
   /** Người dùng muốn quay về Zalo */
   | { t: "back" }
   /** Extension cần mọi trang của mình đóng lại */

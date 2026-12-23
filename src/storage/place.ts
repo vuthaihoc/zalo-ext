@@ -1,7 +1,7 @@
 /** Nơi lưu đang dùng: thư mục trên máy, hoặc S3. Đổi nơi lưu không đụng tới dữ liệu ở nơi cũ. */
 import { LocalStore } from "./local.ts";
 import { S3Store, type S3Config } from "./s3.ts";
-import type { Store } from "./store.ts";
+import type { ListedStore } from "./store.ts";
 
 export type Kind = "local" | "s3";
 export interface Place {
@@ -15,7 +15,7 @@ export interface Place {
   allowed(): Promise<PermissionState>;
   /** Phải gọi ngay trong thao tác bấm của người dùng */
   allow(): Promise<PermissionState>;
-  open(stop?: AbortSignal): Store;
+  open(stop?: AbortSignal): ListedStore;
 }
 
 /** Quyền thư mục chỉ cất được trong IndexedDB. Khoá S3 cũng để ở đây, vì mã chạy trong trang Zalo đọc được chrome.storage. */
@@ -60,13 +60,27 @@ const s3 = (c: S3Config): Place => {
   };
 };
 
-export async function loadPlace(): Promise<Place | null> {
-  if ((await get<Kind>("kind")) === "s3") { const c = await loadS3(); return c ? s3(c) : null; }
-  const handle = await get<FileSystemDirectoryHandle>("root");
-  return handle ? folder(handle) : null;
+/** Một nơi lưu chưa chắc đang dùng: vừa chọn xong, hoặc đang được chép sang */
+export type Spot = { kind: "local"; folder: FileSystemDirectoryHandle } | { kind: "s3"; config: S3Config };
+export const placeOf = (s: Spot) => (s.kind === "s3" ? s3(s.config) : folder(s.folder));
+/** Hai thư mục khác nhau vẫn có thể trùng tên, nên thư mục phải hỏi Chrome */
+export const sameSpot = async (a: Spot, b: Spot) => (a.kind === "local" ? b.kind === "local" && a.folder.isSameEntry(b.folder) : b.kind === "s3" && placeOf(a).id === placeOf(b).id);
+export async function loadSpot(): Promise<Spot | null> {
+  if ((await get<Kind>("kind")) === "s3") { const config = await loadS3(); return config ? { kind: "s3", config } : null; }
+  const root = await get<FileSystemDirectoryHandle>("root");
+  return root ? { kind: "local", folder: root } : null;
 }
+/** Nơi đang chép sang. Còn ở đây nghĩa là chưa chuyển xong */
+export const loadNext = async () => (await get<Spot>("next")) ?? null;
+export const saveNext = (s: Spot) => put("next", s);
+/** Dùng nơi này từ giờ. Ghi trong một lần, để tắt máy giữa chừng cũng không còn nơi nào dở dang. */
+export const useSpot = (s: Spot) => tx("readwrite", (t) => {
+  if (s.kind === "s3") t.put(s.config, "s3"); else t.put(s.folder, "root");
+  t.put(s.kind, "kind");
+  return t.delete("next");
+});
+
+export const loadPlace = async (): Promise<Place | null> => { const s = await loadSpot(); return s && placeOf(s); };
 export const loadS3 = () => get<S3Config>("s3");
-export async function saveFolder(h: FileSystemDirectoryHandle) { await put("root", h); await put("kind", "local" satisfies Kind); }
-export async function saveS3(c: S3Config) { await put("s3", c); await put("kind", "s3" satisfies Kind); }
 /** Thư mục đã chọn trước khi chuyển sang S3 */
 export const lastFolder = async () => (await get<FileSystemDirectoryHandle>("root")) ?? null;

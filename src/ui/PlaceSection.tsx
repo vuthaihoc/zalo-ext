@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { send, type Held } from "../app/messages.ts";
+import { send, type Held, type MoveState } from "../app/messages.ts";
 import { messageOf } from "../core/errors.ts";
-import { lastFolder, loadS3, originOf, saveFolder, saveS3, type Kind } from "../storage/place.ts";
+import { openLedger } from "../storage/ledger.ts";
+import { lastFolder, loadS3, loadSpot, originOf, placeOf, sameSpot, useSpot, type Kind, type Spot } from "../storage/place.ts";
 import { checkS3, cleanConfig, type S3Config } from "../storage/s3.ts";
-import { useHome, useStored, type Home } from "./hooks.ts";
+import { useHome, useJob, useStored, type Home } from "./hooks.ts";
+import { AskMove, MoveResult, Moving, survey, type Change } from "./Move.tsx";
 
 declare global { interface Window { showDirectoryPicker(o: { id: string; mode: "readwrite" }): Promise<FileSystemDirectoryHandle> } }
 type Note = { text: string; bad?: true } | null;
@@ -15,37 +17,63 @@ const KINDS: Record<Kind, [string, string]> = {
 /** Chọn nơi lưu. Mỗi lúc dùng một nơi; đổi nơi không đụng tới dữ liệu đã lưu ở nơi cũ. */
 export function PlaceSection() {
   const [home, reload] = useHome();
-  const held = useStored<Held>("local", "held");
+  const held = useStored<Held>("local", "held"), move = useStored<MoveState>("local", "move"), job = useJob();
   const [picked, setPicked] = useState<Kind | null>(null);
   const [note, setNote] = useState<Note>(null);
-  if (home === undefined) return null;
-  const kind = picked ?? home?.place.kind ?? "local";
-  const changed = async (n: Note, always: boolean | null, name: string) => {
+  const [change, setChange] = useState<Change | null>(null);
+  if (home === undefined || move === undefined || job === undefined) return null;
+  if (job?.kind === "move") return <Moving job={job} />;
+
+  const kind = picked ?? home?.place.kind ?? "local", busy = !!job;
+  /** Dùng nơi này từ giờ, bỏ mọi việc chuyển kho còn dở */
+  const adopt = async (spot: Spot, said: Note = { text: "Đã chuyển. Từ giờ backup được lưu vào đây." }) => {
+    await useSpot(spot);
+    await openLedger().clear();
+    await chrome.storage.local.remove("move");
     // Ghi vào chrome.storage để các trang khác biết mà đọc lại
-    await chrome.storage.local.set({ placeName: name, folderAlways: always });
-    setNote(n);
+    await chrome.storage.local.set({ placeName: placeOf(spot).path, folderAlways: spot.kind === "s3" ? true : null });
+    setChange(null);
+    setPicked(null);
+    setNote(said);
     await reload();
+    if (held && spot.kind === "s3") void send({ to: "bg", type: "start", kind: "today" });
   };
-  const props = { home: home?.place.kind === kind ? home : null, held: !!held, note, setNote, changed, reload };
+  /** Vừa chọn xong một nơi. Khác nơi đang dùng thì hỏi có chép bản backup sang không. */
+  const choose = async (spot: Spot, said: Note) => {
+    const now = await loadSpot();
+    if (!now || (await sameSpot(now, spot))) return adopt(spot, said);
+    const inside = now.kind === "local" && spot.kind === "local" ? await now.folder.resolve(spot.folder) : null;
+    if (inside && /^(\d+|_logs)$/.test(inside[0] ?? "")) return setNote({ text: "Thư mục này nằm bên trong bản backup đang dùng. Hãy chọn thư mục khác.", bad: true });
+    const c = await survey(now, spot);
+    if (!c.any && !c.problem) return adopt(spot, said);
+    setNote(null);
+    setChange(c);
+  };
+  const props = { home: home?.place.kind === kind ? home : null, held: !!held, setNote, choose, reload };
   return (
     <section>
-      <h2>Nơi lưu</h2>
       <p>{home ? <>Đang lưu vào <strong>{home.place.path}</strong>. Mỗi tài khoản Zalo có một thư mục con riêng.</> : "Tin nhắn chỉ được ghi vào nơi bạn chọn ở đây, không gửi đi đâu khác."}</p>
-      <div className="kinds" role="radiogroup" aria-label="Loại nơi lưu">
-        {(Object.keys(KINDS) as Kind[]).map((k) => (
-          <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => { setPicked(k); setNote(null); }} /><span>{KINDS[k][0]}{home?.place.kind === k && <em> đang dùng</em>}<small>{KINDS[k][1]}</small></span></label>
-        ))}
-      </div>
-      {kind === "local" ? <FolderForm {...props} /> : <S3Form {...props} />}
-      {home && home.place.kind !== kind && <p className="hint">Nơi mới bắt đầu từ trống, dữ liệu ở nơi cũ giữ nguyên. Muốn có đủ ở nơi mới, hãy chép cả thư mục cũ sang rồi mới chuyển.</p>}
+      {move && <MoveResult move={move} busy={busy} adopt={(s) => void adopt(s)} close={() => void chrome.storage.local.remove("move")} />}
+      {change ? <AskMove change={change} busy={busy} set={setChange} adopt={(s) => void adopt(s)} />
+        : (!move || move.report?.outcome === "done" && !move.report.failed.length) && (
+          <>
+            <div className="kinds" role="radiogroup" aria-label="Loại nơi lưu">
+              {(Object.keys(KINDS) as Kind[]).map((k) => (
+                <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => { setPicked(k); setNote(null); }} /><span>{KINDS[k][0]}{home?.place.kind === k && <em> đang dùng</em>}<small>{KINDS[k][1]}</small></span></label>
+              ))}
+            </div>
+            {kind === "local" ? <FolderForm {...props} /> : <S3Form {...props} />}
+            {home && <p className="hint">Đổi sang nơi khác thì được hỏi có chép bản backup đang có sang không. Dữ liệu ở nơi cũ luôn giữ nguyên.</p>}
+          </>
+        )}
       {note && <p role="status" className={note.bad ? "bad" : "good"}>{note.text}</p>}
     </section>
   );
 }
 
-interface FormProps { home: Home | null; held: boolean; note: Note; setNote: (n: Note) => void; changed: (n: Note, always: boolean | null, name: string) => Promise<void>; reload: () => Promise<void> }
+interface FormProps { home: Home | null; held: boolean; setNote: (n: Note) => void; choose: (s: Spot, said: Note) => Promise<void>; reload: () => Promise<void> }
 
-function FolderForm({ home, held, setNote, changed, reload }: FormProps) {
+function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
   const always = useStored<boolean>("local", "folderAlways");
   /** Vừa cho phép xong: phải đợi trang này đóng mới biết là "lần này" hay "mỗi lần" */
   const [allowed, setAllowed] = useState(false);
@@ -53,9 +81,8 @@ function FolderForm({ home, held, setNote, changed, reload }: FormProps) {
   const pick = async () => {
     try {
       const handle = await window.showDirectoryPicker({ id: "khochat", mode: "readwrite" });
-      await saveFolder(handle);
       setAllowed(false);
-      await changed({ text: `Backup sẽ được lưu vào "${handle.name}". Bạn có thể đóng trang này và bấm Backup hôm nay ở bảng bên cạnh.` }, null, handle.name);
+      await choose({ kind: "local", folder: handle }, { text: `Backup sẽ được lưu vào "${handle.name}". Giờ có thể vào mục Backup để chạy lần đầu.` });
     } catch (e) {
       setNote((e as Error).name === "AbortError"
         ? { text: "Chưa chọn thư mục nào. Nếu Chrome từ chối thư mục bạn chọn (Documents, Downloads, Desktop), hãy tạo một thư mục con rồi chọn thư mục con đó.", bad: true }
@@ -78,14 +105,14 @@ function FolderForm({ home, held, setNote, changed, reload }: FormProps) {
       {!home && !before && <p>Chọn một thư mục trên máy, ví dụ <strong>Documents/KhoChat</strong>.</p>}
       <div className="row">
         {home && !granted && <button className="main" onClick={allow}>Cho phép ghi lại</button>}
-        {!home && before && <button className="main" onClick={() => void saveFolder(before).then(() => changed({ text: `Đã quay về thư mục "${before.name}".` }, null, before.name))}>Dùng lại thư mục {before.name}</button>}
+        {!home && before && <button className="main" onClick={() => void choose({ kind: "local", folder: before }, { text: `Đã quay về thư mục "${before.name}".` })}>Dùng lại thư mục {before.name}</button>}
         <button className={home || before ? "" : "main"} onClick={pick}>{home ? "Đổi thư mục" : before ? "Chọn thư mục khác" : "Chọn thư mục"}</button>
       </div>
-      {home && !granted && <p><strong>Khi Chrome hỏi, chọn "Cho phép mỗi lần truy cập"</strong> (Allow on every visit) để backup hàng ngày tự ghi được.</p>}
+      {home && !granted && <p><strong>Khi Chrome hỏi, chọn "Cho phép mỗi lần truy cập"</strong> (Allow on every visit) để tự động backup ghi được.</p>}
       {granted && always && <p className="hint">Chrome đã cho extension tự ghi, kể cả khi không mở trang nào.</p>}
       {granted && !always && !allowed && (
         <div className="note">
-          <p><strong>Để backup hàng ngày tự ghi được, cần thêm một bước.</strong> Hiện Chrome chỉ cho ghi khi trang này hoặc bảng bên cạnh còn mở. Bấm nút dưới, extension sẽ đóng cả hai rồi mở lại trang này. Khi đó bấm "Cho phép ghi lại" và chọn "Cho phép mỗi lần truy cập".</p>
+          <p><strong>Để tự động backup ghi được, cần thêm một bước.</strong> Hiện Chrome chỉ cho ghi khi trang này hoặc bảng bên cạnh còn mở. Bấm nút dưới, extension sẽ đóng cả hai rồi mở lại trang này. Khi đó bấm "Cho phép ghi lại" và chọn "Cho phép mỗi lần truy cập".</p>
           <button onClick={() => void send({ to: "bg", type: "reopen" })}>Bắt đầu</button>
         </div>
       )}
@@ -115,7 +142,7 @@ function policyFor(bucket: string, prefix: string) {
   }, null, 2);
 }
 
-function S3Form({ home, held, setNote, changed }: FormProps) {
+function S3Form({ home, held, setNote, choose }: FormProps) {
   const [form, setForm] = useState<S3Config>();
   const [busy, setBusy] = useState(false);
   useEffect(() => { void loadS3().then((c) => setForm(c ?? EMPTY)); }, []);
@@ -131,10 +158,8 @@ function S3Form({ home, held, setNote, changed }: FormProps) {
     setNote({ text: "Đang thử ghi và đọc…" });
     try {
       const { config, accounts } = await checkS3(clean);
-      await saveS3(config);
       setForm(config);
-      await changed({ text: `Kết nối tốt. ${accounts ? `Kho này đã có backup của ${accounts} tài khoản, extension sẽ lưu tiếp vào đó.` : "Backup sẽ được lưu vào đây."}${held ? " Đang ghi phần giữ tạm lên kho." : ""}` }, true, `${config.bucket}/${config.prefix}`);
-      if (held) void send({ to: "bg", type: "start", kind: "today" });
+      await choose({ kind: "s3", config }, { text: `Kết nối tốt. ${accounts ? `Kho này đã có backup của ${accounts} tài khoản, extension sẽ lưu tiếp vào đó.` : "Backup sẽ được lưu vào đây."}${held ? " Đang ghi phần giữ tạm lên kho." : ""}` });
     } catch (x) { setNote({ text: messageOf(x), bad: true }); } finally { setBusy(false); }
   };
   const plain = /^http:\/\//i.test(form.endpoint.trim()) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(form.endpoint.trim());

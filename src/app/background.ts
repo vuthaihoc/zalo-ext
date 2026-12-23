@@ -1,8 +1,9 @@
-import { closeDay, localDay, nextRun } from "../core/schedule.ts";
+import { closeDay, localDay, mayOpen, nextRun } from "../core/schedule.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
-import { loadPlace } from "../storage/place.ts";
+import { loadNext, loadPlace, placeOf } from "../storage/place.ts";
 import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
-import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
+import { openPlace, openZalo } from "./go.ts";
+import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
 
 const ZALO_TABS = `${ZALO_URL}*`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -11,6 +12,8 @@ void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
 /** Tab Zalo mở từ trước khi cài hoặc cập nhật chưa có mã của ta; nạp luôn để người dùng không phải tải lại trang. */
 chrome.runtime.onInstalled.addListener(async () => {
+  // Menu chuột phải ở icon. Bản cũ để lại mục cùng tên nên phải xoá trước
+  chrome.contextMenus.removeAll(() => chrome.contextMenus.create({ id: "version", title: `Phiên bản ${VERSION}`, contexts: ["action"], enabled: false }));
   for (const tab of await chrome.tabs.query({ url: ZALO_TABS })) {
     if (!tab.id || tab.discarded) continue;
     const target = { tabId: tab.id };
@@ -18,6 +21,14 @@ chrome.runtime.onInstalled.addListener(async () => {
     await chrome.scripting.executeScript({ target, files: ["bridge.js"] }).catch(() => {});
   }
 });
+
+/** Phần chạy trong trang Zalo chỉ biết đã chọn nơi lưu nhờ placeName. Ai chọn thư mục từ trước bản 0.3 thì chưa có, phải tự ghi bù. */
+void (async () => {
+  if ((await chrome.storage.local.get("placeName")).placeName) return;
+  const place = await loadPlace();
+  if (place) await chrome.storage.local.set({ placeName: place.path });
+  await chrome.storage.local.remove("folderName");
+})().catch(console.error);
 
 // ---- Nói chuyện với Zalo ----
 
@@ -123,25 +134,34 @@ const toOffscreen = (m: ToOffscreen) => chrome.runtime.sendMessage(m);
 const setJob = (job: Job | null) => (job ? chrome.storage.session.set({ job }) : chrome.storage.session.remove("job"));
 
 let starting: Promise<unknown> | null = null;
+/** Mỗi lúc chỉ một lượt, dù là backup hay chuyển kho */
+const lock = (fn: () => Promise<unknown>) => (starting ??= fn().finally(() => { starting = null; }));
+async function busy() {
+  if (!(await hasOffscreen())) return false;
+  if ((await chrome.storage.session.get("job")).job) return true;
+  await chrome.offscreen.closeDocument().catch(() => {}); // sót lại từ lượt trước
+  return false;
+}
+async function launch(job: Job, message: ToOffscreen) {
+  await setJob(job);
+  await chrome.action.setBadgeText({ text: "…" });
+  await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS" as chrome.offscreen.Reason], justification: "Tải ảnh và ghi file backup vào thư mục đã chọn" });
+  await toOffscreen(message);
+}
+
 async function start(kind: RunKind, only?: Only, reach?: Reach) {
-  if (await hasOffscreen()) {
-    if ((await chrome.storage.session.get("job")).job) return; // đang chạy
-    await chrome.offscreen.closeDocument().catch(() => {}); // sót lại từ lượt trước
-  }
+  if (await busy()) return;
   const { settings, rules, daily } = await chrome.storage.local.get<{ settings?: unknown; rules?: Rules; daily?: DailyState }>(["settings", "rules", "daily"]);
-  const startedAt = Date.now();
+  const startedAt = Date.now(), all = readSettings(settings);
   if (kind === "daily") {
     // Ghi trước khi chạy, để lượt bị ngắt đột ngột cũng tính là một lần thử
     const day = localDay(startedAt), n = daily?.tries?.day === day ? daily.tries.n : 0;
     await change({ tries: { day, n: n + 1, at: startedAt } });
   }
   if (kind === "all" && reach && !only) await chrome.storage.local.set({ all: { reach, startedAt, done: 0, total: 0, complete: false } satisfies AllState });
-  await setJob({ kind, only, startedAt, progress: null });
-  await chrome.action.setBadgeText({ text: "…" });
-  await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS" as chrome.offscreen.Reason], justification: "Tải ảnh và ghi file backup vào thư mục đã chọn" });
-  await toOffscreen({ to: "offscreen", type: "start", kind, only, reach, settings: readSettings(settings), rules: rules ?? {}, closed: daily?.closed ?? {}, version: VERSION });
+  await launch({ kind, only, startedAt, progress: null }, { to: "offscreen", type: "start", kind, only, reach, settings: all, rules: rules ?? {}, closed: daily?.closed ?? {}, repeat: kind === "daily" && all.daily.every > 0 && daily?.doneOn === localDay(startedAt), version: VERSION });
 }
-const begin = (kind: RunKind, only?: Only, reach?: Reach) => (starting ??= start(kind, only, reach).finally(() => { starting = null; }));
+const begin = (kind: RunKind, only?: Only, reach?: Reach) => lock(() => start(kind, only, reach));
 
 async function finished(run: LastRun, held: Held | null) {
   await chrome.storage.local.set({ lastRun: run, held });
@@ -150,12 +170,34 @@ async function finished(run: LastRun, held: Held | null) {
     const { all } = await chrome.storage.local.get<{ all?: AllState }>("all");
     if (all) await chrome.storage.local.set({ all: { ...all, done: all.total, complete: true } });
   }
+  await wrapUp(run.outcome === "failed" || !!held);
+}
+async function wrapUp(trouble: boolean) {
   await setJob(null);
-  await chrome.action.setBadgeText({ text: run.outcome === "failed" || held ? "!" : "" });
+  await chrome.action.setBadgeText({ text: trouble ? "!" : "" });
   await chrome.offscreen.closeDocument().catch(() => {});
   await releaseZalo().catch(console.error);
   if (starting) await starting;
   await plan();
+}
+
+// ---- Chuyển kho ----
+
+async function startMove() {
+  if (await busy()) return;
+  const [home, next] = [await loadPlace(), await loadNext()], startedAt = Date.now();
+  if (!home || !next) return;
+  await chrome.storage.local.set({ move: { from: home.label, to: placeOf(next).label, startedAt, report: null } satisfies MoveState });
+  await launch({ kind: "move", startedAt, progress: null }, { to: "offscreen", type: "move", log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
+}
+
+async function moved({ report, place }: Extract<ToBackground, { type: "moved" }>) {
+  const { move } = await chrome.storage.local.get<{ move?: MoveState }>("move");
+  if (move) await chrome.storage.local.set({ move: { ...move, report } satisfies MoveState });
+  if (place) await chrome.storage.local.set({ placeName: place.name, folderAlways: place.always });
+  // Chép lâu thì người dùng đã sang việc khác
+  if (move && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(place ? "Đã chuyển xong bản backup" : "Chưa chuyển xong bản backup", place ? `Từ giờ Kho Chat lưu vào ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
+  await wrapUp(!place && report.outcome !== "stopped");
 }
 
 /** Nhớ backup tất cả đã tới cuộc thứ mấy, để tắt Chrome giữa chừng vẫn biết là còn dở. */
@@ -174,7 +216,7 @@ async function sync() {
   await chrome.action.setBadgeText({ text: held ? "!" : "" });
 }
 
-// ---- Backup hàng ngày ----
+// ---- Tự động backup ----
 
 const ALARM = "daily";
 let writing: Promise<unknown> = Promise.resolve();
@@ -188,10 +230,10 @@ const dailySettings = async (): Promise<Settings["daily"]> => readSettings((awai
 /** Tính lại lần chạy kế tiếp. Gọi bao nhiêu lần cũng được: mỗi lần service worker thức dậy, đổi cài đặt, hay chạy xong. */
 async function plan() {
   if (starting || (await chrome.storage.session.get("job")).job) return; // chạy xong sẽ tính lại
-  const { on, time } = await dailySettings();
+  const { on, time, every } = await dailySettings();
   if (!on) { await chrome.alarms.clear(ALARM); return void (await change({ next: undefined, problem: undefined })); }
   const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily");
-  const { at, due, from } = nextRun(Date.now(), time, daily ?? {});
+  const { at, due, from } = nextRun(Date.now(), time, daily ?? {}, every);
   const alarm = await chrome.alarms.get(ALARM);
   // Đang chờ chạy bù thì giữ hẹn cũ, nếu không mỗi lần thức dậy lại lùi thêm hai phút
   if (alarm && alarm.scheduledTime > Date.now() && (alarm.scheduledTime === at || (due && alarm.scheduledTime >= from && alarm.scheduledTime < at))) return;
@@ -205,28 +247,38 @@ async function finishedDaily(run: LastRun) {
   const { notifyDone } = await dailySettings();
   if (run.outcome === "failed") {
     await change({ problem: run.error?.message, told: today });
-    if (daily?.told !== today) tell("Backup hàng ngày chưa chạy được", run.error?.message ?? "", run.error && ["no-zalo", "login", "silent"].includes(run.error.code) ? "zalo" : "settings");
+    if (daily?.told !== today) tell("Tự động backup chưa chạy được", run.error?.message ?? "", run.error && ["no-zalo", "login", "silent"].includes(run.error.code) ? "zalo" : "settings");
     return;
   }
   // Bấm Dừng thì hôm nay thôi, nhưng ngày cũ chưa được coi là đã chốt
   const complete = run.outcome === "done" && !run.errors.length;
-  await change({ doneOn: today, problem: undefined, ...(run.held && { told: today }), ...(complete && { closed: { ...daily?.closed, [run.account.id]: closeDay(run.day, daily?.ran?.[run.account.id]) }, ran: { ...daily?.ran, [run.account.id]: run.day } }) });
+  const id = run.account.id, before = daily?.ran?.[id];
+  // Lượt sau trong cùng một ngày không chốt thêm gì, để đoạn nào cũng được đọc ở hai ngày khác nhau
+  await change({ doneOn: today, problem: undefined, ...(run.held && { told: today }), ...(complete && before !== run.day && { closed: { ...daily?.closed, [id]: closeDay(run.day, before) }, ran: { ...daily?.ran, [id]: run.day } }) });
   if (run.held) { if (daily?.told !== today) tell("Chưa ghi được vào nơi lưu backup", `${run.held} Tin và ảnh đang được giữ tạm. Bấm để xử lý.`, "settings"); }
-  else if (notifyDone && run.outcome === "done") tell("Đã backup Zalo", `${run.totals.newMessages} tin mới, ${run.totals.images} ảnh, ${run.totals.files} tệp.`, "settings");
+  else if (notifyDone && run.outcome === "done" && (run.totals.newMessages || run.totals.images || run.totals.files)) tell("Đã backup Zalo", `${run.totals.newMessages} tin mới, ${run.totals.images} ảnh, ${run.totals.files} tệp.`, "settings");
 }
 
 /** Bấm vào thông báo thì mở đúng nơi cần xử lý. */
 const tell = (title: string, message: string, go: "zalo" | "settings") => void chrome.notifications.create(`khochat-${go}`, { type: "basic", iconUrl: chrome.runtime.getURL("icons/icon-128.png"), title, message });
 chrome.notifications.onClicked.addListener(async (id) => {
   void chrome.notifications.clear(id);
-  if (id === "khochat-settings") return chrome.runtime.openOptionsPage();
-  const [tab] = await chrome.tabs.query({ url: "https://*.zalo.me/*" });
-  if (!tab?.id) return void chrome.tabs.create({ url: ZALO_URL });
-  await chrome.tabs.update(tab.id, { active: true });
-  await chrome.windows.update(tab.windowId, { focused: true });
+  await (id === "khochat-settings" ? openPlace() : openZalo());
 });
 
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void dailySettings().then((s) => (s.on ? ready.then(() => begin("daily")) : undefined)); });
+async function fire() {
+  const { on, every } = await dailySettings();
+  if (!on) return;
+  await ready;
+  const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily"), now = Date.now(), day = localDay(now);
+  if (every && !mayOpen(now, daily ?? {})) {
+    const c = await connect();
+    // Zalo đang đóng: bỏ qua lượt này, không tính là lỗi
+    if (!c.ok && c.code === "no-zalo") { await change({ tries: { day, n: daily?.tries?.day === day ? daily.tries.n : 0, at: now } }); return plan(); }
+  }
+  await begin("daily");
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void fire().catch(console.error); });
 chrome.runtime.onStartup.addListener(() => {}); // chỉ để Chrome đánh thức service worker khi mở máy
 chrome.storage.local.onChanged.addListener((c) => { if (c.settings) void plan(); });
 /** Mỗi lần thức dậy: dọn lượt bị ngắt rồi tính lại lịch. Lượt mới phải đợi xong việc này, nếu không sẽ bị dọn nhầm. */
@@ -262,6 +314,8 @@ chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
   const run = (): Promise<unknown> => {
     switch (m.type) {
       case "start": return ready.then(() => begin(m.kind, m.only, m.reach));
+      case "move": return ready.then(() => lock(startMove));
+      case "moved": return moved(m);
       case "stop": case "skip": return toOffscreen({ to: "offscreen", type: m.type });
       case "sync": return sync().then(plan);
       case "connect": return m.wake ? connectOrOpen() : connect();

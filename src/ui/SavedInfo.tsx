@@ -7,10 +7,10 @@ import { number, type Home } from "./hooks.ts";
 
 const vn = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
 const range = (r: { from: string; to: string }) => (r.from === r.to ? vn(r.from) : `${vn(r.from)} đến ${vn(r.to)}`);
-type Found = { info: ConversationInfo; path: string; changed: number | null };
+export type Found = { info: ConversationInfo; path: string; changed: number | null };
 
 /** Tìm theo mã ở đầu tên thư mục, vì phần tên phía sau giữ theo lúc lưu lần đầu. */
-async function find(place: Place, accountId: string, key: string): Promise<Found | null> {
+export async function findSaved(place: Place, accountId: string, key: string): Promise<Found | null> {
   const store = place.open(), parent = `${accountId}/conversations`;
   const dir = (await store.list(parent)).find((d) => d.split("__")[0] === key);
   const path = `${parent}/${dir}`;
@@ -31,7 +31,7 @@ export function SavedInfo({ home, allow, accountId, id, held, stamp }: {
   useEffect(() => {
     if (!granted) return;
     let alive = true;
-    find(home.place, accountId, id).then((f) => { if (alive) set(f); }, (e) => { if (alive) set({ problem: messageOf(e) }); });
+    findSaved(home.place, accountId, id).then((f) => { if (alive) set(f); }, (e) => { if (alive) set({ problem: messageOf(e) }); });
     return () => { alive = false; };
   }, [home.place.id, granted, accountId, id, stamp]);
 

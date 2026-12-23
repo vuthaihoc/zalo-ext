@@ -2,9 +2,9 @@
 
 Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
 
-**Đang có (0.4.0):**
+**Đang có (0.7.0):**
 
-- **Backup hôm nay**, **Backup hàng ngày** (tự chạy cho hôm nay và cả tuần trước đó), **Backup tất cả** (lùi về tin cũ nhất lấy được).
+- **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
 - Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…).
 - **Thư viện**: tìm tin nhắn, ảnh, tệp, link; xem theo dòng thời gian và lịch.
@@ -44,9 +44,9 @@ Mục **Chọn nhóm** trong side panel liệt kê mọi cuộc trò chuyện:
 
 Tắt một cuộc không xoá gì đã lưu trong kho. Tắt riêng "Tin nhắn" thì ảnh, video và tệp vẫn được lưu kèm chú thích và tên người gửi, còn lời chat xung quanh thì không.
 
-## Backup hàng ngày
+## Tự động backup
 
-Bật và chọn giờ ở mục **Backup**. Mỗi lượt lấy hôm nay và đọc lại bảy ngày trước, vì tin có thể về máy muộn; máy tắt lâu hơn thì tự lấy bù cả quãng đó. Chrome phải đang mở; lỡ giờ thì chạy bù khi mở lại. Zalo chưa mở thì extension mở một tab ở nền rồi tự đóng.
+Bật ở mục **Backup**, rồi chọn mỗi ngày vào một giờ, hoặc lặp lại sau 30 phút, 1, 2, 3, 6 hay 12 giờ. Mỗi lượt lấy hôm nay và đọc lại bảy ngày trước, vì tin có thể về máy muộn; máy tắt lâu hơn thì tự lấy bù cả quãng đó. Chrome phải đang mở; lỡ giờ thì chạy bù khi mở lại. Zalo chưa mở thì extension mở một tab ở nền rồi tự đóng; khi chạy lặp lại thì chỉ lượt đầu trong ngày làm vậy, các lượt sau đợi tới khi bạn mở Zalo.
 
 Lưu vào thư mục trên máy thì cần chọn **Cho phép mỗi lần truy cập** khi Chrome hỏi, extension sẽ chỉ cách làm. Nếu lúc chạy chưa ghi được, tin và ảnh được giữ tạm trong extension và ghi bù sau.
 
@@ -56,11 +56,26 @@ Zalo giữ tin cũ của **nhóm** và **Cloud của tôi** trên máy chủ, n�
 
 Extension nhờ chính Zalo tải tin cũ, với nhịp gần như người cuộn tay (khoảng 1.000 tin mỗi phút), nên nhóm lớn có thể mất hàng giờ. Dừng lúc nào cũng được, lần sau chạy tiếp từ chỗ dở. Bật thêm loại nội dung (ví dụ ảnh) sau khi đã chạy xong thì lần sau tự đi lại từ đầu để lấy cho đủ. Zalo từ chối nhiều lần liên tiếp thì tự dừng để an toàn cho tài khoản.
 
+## Trang Cài đặt
+
+Bấm nút bánh răng ở bảng bên cạnh, hoặc bấm chuột phải vào icon rồi chọn **Tùy chọn**. Cột bên trái có đủ các mục Backup, Chọn nhóm, Thư viện như bảng bên cạnh, và từng nhóm cài đặt. Menu chuột phải đó cũng cho biết phiên bản đang chạy.
+
+## Đổi nơi lưu
+
+Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác hoặc S3. Extension hỏi có chép bản backup đang có sang không:
+
+- **Chép sang rồi chuyển:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
+- **Chuyển luôn, không chép:** từ giờ lưu vào nơi mới, tin cũ ở lại nơi cũ.
+
+Bản cũ không bao giờ bị xoá; khi thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
+
 ## Tìm và xem lại
 
 Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Gõ không dấu cũng tìm được. Có thể lọc ngay trong ô tìm: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `từ:01/12/2026`, `trước:12/2026`, `ngày:22/12/2026`. Trong lịch, ngày gạch chéo là ngày chưa backup, khác với ngày không ai nhắn; ngày viền đứt là ngày mới lưu được một phần.
 
-**Trong Zalo:** khi cuộn tới tin cũ nhất mà Zalo có, nếu bản backup còn tin cũ hơn thì hiện lời mời xem tiếp. Cuộn thêm lên, hoặc bấm vào lời mời, để xem; cuộn hết xuống hoặc bấm Esc để về. Phần này chỉ để xem: không ghi gì vào Zalo, người khác không biết, và không trả lời hay chuyển tiếp được các tin đó. Tắt được trong Cài đặt.
+**Nút trong Zalo:** đầu mỗi cuộc trò chuyện có thêm một nút hình hộp lưu trữ. Bấm vào để biết đã lưu được gì, backup ngay cuộc đó (hôm nay và bảy ngày trước), lấy toàn bộ tin cũ, hoặc xem cả bản backup ngay trong khung chat.
+
+**Xem tiếp tin cũ trong Zalo:** khi cuộn tới tin cũ nhất mà Zalo có, nếu bản backup còn tin cũ hơn thì hiện lời mời xem tiếp. Cuộn thêm lên, hoặc bấm vào lời mời, để xem; cuộn hết xuống hoặc bấm Esc để về. Phần này chỉ để xem: không ghi gì vào Zalo, người khác không biết, và không trả lời hay chuyển tiếp được các tin đó. Tắt được trong Cài đặt.
 
 ## Có gì trong kho
 

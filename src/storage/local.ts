@@ -1,5 +1,5 @@
 import type { Bytes } from "../core/types.ts";
-import { StoreError, type Store } from "./store.ts";
+import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
 
 function translate(e: unknown): StoreError {
   if (e instanceof StoreError) return e;
@@ -14,7 +14,7 @@ function translate(e: unknown): StoreError {
 }
 
 /** Thư mục trên máy, qua File System Access API. */
-export class LocalStore implements Store {
+export class LocalStore implements ListedStore {
   private dirs = new Map<string, Promise<FileSystemDirectoryHandle>>();
   constructor(private root: FileSystemDirectoryHandle) {}
 
@@ -68,6 +68,27 @@ export class LocalStore implements Store {
       if ((e as Error)?.name === "NotFoundError") { await this.assertRoot(); return []; }
       throw translate(e);
     }
+  }
+
+  async files(path: string) {
+    const found: FileEntry[] = [];
+    const walk = async (dir: FileSystemDirectoryHandle, at: string): Promise<void> => {
+      const inside: FileSystemHandle[] = [];
+      for await (const h of dir.values()) inside.push(h);
+      const look = async (h: FileSystemFileHandle) => {
+        const f = await h.getFile().catch((e) => { if ((e as Error)?.name === "NotFoundError") return null; throw e; }); // vừa bị xoá
+        if (f) found.push({ path: `${at}/${h.name}`, size: f.size, mark: String(f.lastModified) });
+      };
+      const files = inside.filter((h) => h.kind === "file") as FileSystemFileHandle[];
+      // Hỏi từng file một thì kho vài nghìn file phải đợi lâu
+      for (let i = 0; i < files.length; i += 64) await Promise.all(files.slice(i, i + 64).map(look));
+      for (const h of inside) if (h.kind === "directory") await walk(h as FileSystemDirectoryHandle, `${at}/${h.name}`);
+    };
+    try { await walk(await this.dir(path, false), path); } catch (e) {
+      if ((e as Error)?.name !== "NotFoundError") throw translate(e);
+      await this.assertRoot();
+    }
+    return found;
   }
 
   /** Phân biệt "chưa có file" với "cả thư mục gốc đã mất". */

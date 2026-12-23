@@ -74,7 +74,7 @@ Kết quả đọc mã JavaScript công khai của `chat.zalo.me` (bản 21/12/2
 
 ### 4.1 Side Panel
 
-Năm tab: **Zalo · Backup · Chọn nhóm · Thư viện · Cài đặt**.
+Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh răng mở trang Cài đặt ở một tab riêng của trình duyệt.
 
 - **Chọn nhóm**: bật/tắt từng cuộc trò chuyện, chọn lưu tin nhắn, ảnh, video, thoại, tệp; có icon mở cuộc đó trên Zalo.
 - **Zalo**: nhúng `chat.zalo.me`, dùng luôn phiên đăng nhập có sẵn. Nếu Zalo đang mở ở một tab khác thì hiện hai nút "Chuyển đến tab đó" và "Dùng ở đây" (đóng tab kia) thay vì mở trùng.
@@ -84,7 +84,7 @@ Năm tab: **Zalo · Backup · Chọn nhóm · Thư viện · Cài đặt**.
 
 ```
 ┌ Kho Chat ──────────────────────────┐
-│ Zalo   [Backup]   Thư viện   Cài đặt│
+│ Zalo [Backup] Chọn nhóm Thư viện  ⚙│
 ├────────────────────────────────────┤
 │ Kho: S3 · my-bucket/ca-nhan/zalo  ✓│
 │ Lần cuối: hôm nay 09:02 · 1.284 tin│
@@ -108,11 +108,13 @@ Năm tab: **Zalo · Backup · Chọn nhóm · Thư viện · Cài đặt**.
 - Dùng lớp A, không cuộn, không mở từng cuộc trò chuyện.
 - Bấm nhiều lần trong ngày không tạo bản trùng, chỉ bổ sung tin mới.
 
-### 4.3 Backup hàng ngày
+### 4.3 Tự động backup
 
+- Chọn **mỗi ngày một lần** vào một giờ, hoặc **lặp lại** sau 30 phút, 1, 2, 3, 6 hay 12 giờ, tính từ lúc bắt đầu lượt trước.
+- Khi lặp lại, chỉ lượt đầu trong ngày được tự mở Zalo. Các lượt sau thấy Zalo đóng thì bỏ qua, không báo lỗi. Báo cáo và nhật ký của chúng đặt tên theo giờ trong ngày (`repeat-1330-daily`), hôm sau ghi đè, nên không quá 48 file mỗi loại.
 - Mỗi lần chạy lấy **hôm nay và bảy ngày trước đó**. Những ngày đã qua được chốt sổ (`closed: true`), hôm nay là bản tạm. Đọc lại cả tuần vì tin có thể về máy muộn, khi máy vừa ngủ dậy hoặc vừa có mạng lại.
 - Nếu máy tắt vài ngày, lần chạy kế tiếp tự nới phạm vi **từ ngày chốt gần nhất đến hôm nay**. Quãng đó được đọc ở hai lượt khác ngày rồi mới chốt.
-- Giờ mặc định 09:00, đổi được. Chrome tắt đúng giờ đó thì chạy bù khi mở lại.
+- Lịch mỗi ngày mặc định 09:00, đổi được. Chrome tắt đúng giờ đó thì chạy bù khi mở lại.
 - Zalo chưa mở: tự mở một tab nền (mặc định) hoặc chỉ gửi thông báo nhắc.
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
 - Kho chưa ghi được (mất quyền thư mục, mất mạng): dữ liệu nằm ở **hàng chờ** trong extension, ghi tiếp khi kho sẵn sàng. Nhờ vậy tin và ảnh vẫn được lấy về trước khi hết hạn.
@@ -175,6 +177,8 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 
 - Cuộn tới tin cũ nhất Zalo có thì hiện lời mời: "Còn 5.420 tin cũ hơn trong bản backup, từ 02/07/2026. Xem tiếp".
 - Cuộn thêm lên, hoặc bấm, thì tin từ bản backup hiện ngay trong vùng chat, nối đúng từ tin cũ nhất đang có trong Zalo. Cuộn hết xuống, Esc hoặc "Về Zalo" để quay lại.
+- **Nút ở đầu cuộc trò chuyện**, đứng đầu hàng nút của Zalo. Bấm thì mở một bảng nhỏ: đã lưu bao nhiêu, từ ngày nào tới ngày nào, cập nhật lúc nào; **Backup ngay** (hôm nay và bảy ngày trước), **Lấy toàn bộ tin cũ**, **Xem bản backup** ngay trong vùng chat, **Tìm trong Thư viện**. Nhờ nút này, lúc nào cũng mở được bản backup, không phải cuộn tới hết tin.
+- Đang có lượt backup khác thì không bấm chồng được. Cuộc bật Chặn chia sẻ thì không backup, nhưng vẫn xem được phần đã lưu trước đó.
 - **Chỉ để xem.** Không ghi gì vào dữ liệu của Zalo, vì kho đó được Zalo mã hoá, tự dọn và tự đồng bộ. Do đó không trả lời hay chuyển tiếp được các tin này.
 - Tin hiện trong một khung của extension, mã của trang Zalo không đọc được.
 - Lần đầu với thư mục trên máy, Chrome hỏi quyền ở một tab riêng. Chọn "Cho phép mỗi lần truy cập" thì không hỏi lại.
@@ -188,7 +192,7 @@ Nhắn/kết bạn hàng loạt, chatbot, xuất cookie, dịch, dark mode cho Z
 
 ## 5. Kho lưu trữ
 
-Mỗi lần dùng một kho. Ba loại chung một cấu trúc file, nên đổi kho chỉ cần chép nguyên thư mục sang.
+Mỗi lần dùng một kho. Ba loại chung một cấu trúc file, nên đổi kho chỉ cần chép nguyên thư mục sang (extension tự làm được, xem 5.4).
 
 | | Thư mục trên máy | Google Drive | S3 |
 |---|---|---|---|
@@ -264,6 +268,17 @@ Policy tối thiểu:
 ```
 
 ---
+
+### 5.4 Chuyển sang nơi lưu khác
+
+Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi chuyển**, **Chuyển luôn, không chép**, hay **Huỷ**.
+
+- **Chỉ chuyển khi đã đủ.** Chép xong thì đọc lại danh sách file ở cả hai nơi; mọi file phải có mặt và đúng dung lượng mới đổi nơi lưu. Còn file hỏng thì liệt kê ra, người dùng chọn thử lại hay vẫn chuyển.
+- **Không xoá gì** ở cả hai nơi. Bản cũ do người dùng tự xoá.
+- **Dừng lúc nào cũng được.** Một cuốn sổ trong IndexedDB ghi file nào đã sang, nên tắt máy giữa chừng vẫn chép tiếp được. File ở nơi cũ vừa thay đổi thì chép lại.
+- **Không ghi đè file của người khác.** Nơi mới có file không do lượt chép này tạo ra thì dừng. Nơi mới đã có backup của cùng tài khoản thì không chép, chỉ cho dùng luôn bản ở đó, vì hai bản có thể chứa những tin khác nhau.
+- Chỉ mang theo thư mục tài khoản và `_logs/`. Thứ khác người dùng để cùng chỗ thì không đụng tới.
+- Trong lúc chép, backup tự động đợi. Với thư mục trên máy, phải giữ trang Cài đặt mở, trừ khi đã cho phép "mỗi lần truy cập".
 
 ## 6. Cấu trúc thư mục
 
@@ -631,6 +646,7 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 | `sidePanel` | Side panel |
 | `storage`, `unlimitedStorage` | Cài đặt, hàng đợi, chỉ mục |
 | `alarms`, `notifications` | Backup hàng ngày, báo lỗi |
+| `contextMenus` | Dòng phiên bản trong menu chuột phải của icon |
 | `offscreen` | Xử lý ảnh, tải lên |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | Host `*.zalo.me`, `*.zaloapp.com`, `*.zdn.vn`, `*.zadn.vn` và các CDN file của Zalo | Đọc trang, tải media |

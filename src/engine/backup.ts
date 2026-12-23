@@ -16,13 +16,13 @@ import { MediaError, type Deps, type Only, type Progress, type Reach, type RunKi
 const PARALLEL = 4;
 const MB = 1024 * 1024;
 
-export interface Options { sinceOf?: (today: string) => string; only?: Only; /** Bắt buộc khi kind là "all" */ reach?: Reach }
+export interface Options { sinceOf?: (today: string) => string; only?: Only; /** Bắt buộc khi kind là "all" */ reach?: Reach; /** Tên file báo cáo, mặc định theo giờ bắt đầu */ name?: string }
 
 /**
  * Backup từ ngày `sinceOf` (mặc định là hôm nay) đến hôm nay, hoặc lùi hết tin cũ khi kind là "all": đọc tin của mọi cuộc trò chuyện từ kho trên máy của Zalo, gộp vào bản đã lưu.
  * Chạy lại bao nhiêu lần cũng được. Mất kho lưu trữ hoặc mất Zalo (AppError) thì dừng cả lượt; lỗi của một cuộc trò chuyện thì ghi lại và đi tiếp.
  */
-export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (today) => today, only, reach }: Options = {}): Promise<RunReport> {
+export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (today) => today, only, reach, name }: Options = {}): Promise<RunReport> {
   const { zalo, store, now, signal } = deps;
   const account = await zalo.account();
   if (!/^\w+$/.test(account.id)) throw new Error("Mã tài khoản Zalo không hợp lệ.");
@@ -93,7 +93,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
   try {
     const store = deps.closing ?? deps.store;
     if (infos.length) await updateIndex(store, root, infos, report.finishedAt);
-    await writeJson(store, `${root}_runs/${report.startedAt.slice(0, 19).replaceAll(":", "")}-${kind}.json`, report);
+    await writeJson(store, `${root}_runs/${name ?? report.startedAt.slice(0, 19).replaceAll(":", "")}-${kind}.json`, report);
   } catch (e) {
     // Mục lục dựng lại được từ các file info.json, nhưng vẫn phải báo
     if (report.outcome !== "failed") { report.outcome = "failed"; report.error = { code: e instanceof AppError ? e.code : "other", message: messageOf(e) }; }

@@ -5,7 +5,7 @@
 import type { ErrorCode } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
 import { encodePath, queryString, sha256, sign } from "./sigv4.ts";
-import { StoreError, type Store } from "./store.ts";
+import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
 
 export interface S3Config { endpoint: string; region: string; bucket: string; /** "" hoặc kết thúc bằng "/" */ prefix: string; accessKeyId: string; secretAccessKey: string }
 
@@ -40,7 +40,7 @@ const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}
 const strong = (r: Response) => r.headers.get("etag")?.replace(/^W\//, "").replace(/-gzip"$/, '"') ?? null;
 const text = (s: string) => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[\da-f]+);/gi, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e] ?? String.fromCodePoint(Number(e[1] === "x" ? `0x${e.slice(2)}` : e.slice(1))));
 
-export class S3Store implements Store {
+export class S3Store implements ListedStore {
   /** Phiên bản file lúc đọc, để không ghi đè lên bản mới hơn của máy khác. null là lúc đó chưa có file. */
   private seen = new Map<string, string | null>();
   /** Máy chủ không hiểu điều kiện ghi thì thôi dùng */
@@ -148,16 +148,29 @@ export class S3Store implements Store {
     }
   }
 
-  async list(dir: string) {
-    const under = this.at(dir && `${dir}/`), names: string[] = [];
+  private async *pages(prefix: string, more: Record<string, string> = {}) {
     let next: string | undefined;
     do {
-      const r = await this.send("GET", "", { query: { "list-type": "2", delimiter: "/", prefix: under, ...(next && { "continuation-token": next }) } });
+      const r = await this.send("GET", "", { query: { "list-type": "2", prefix, ...more, ...(next && { "continuation-token": next }) } });
       const xml = await r.text();
       if (!xml.includes("ListBucketResult")) throw new StoreError("missing", `${new URL(this.config.endpoint).host} không phải địa chỉ của máy chủ S3.`);
-      for (const m of xml.matchAll(/<(Key|Prefix)>([^<]*)<\/\1>/g)) { const name = text(m[2]!).slice(under.length).replace(/\/$/, ""); if (name && !name.includes("/")) names.push(name); }
+      yield xml;
       next = tag(xml, "IsTruncated") === "true" ? text(tag(xml, "NextContinuationToken") ?? "") : undefined;
     } while (next);
+  }
+
+  async files(dir: string) {
+    const found: FileEntry[] = [];
+    for await (const xml of this.pages(this.at(`${dir}/`))) for (const [, x] of xml.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
+      const key = text(tag(x!, "Key") ?? "");
+      if (!key.endsWith("/")) found.push({ path: key.slice(this.config.prefix.length), size: Number(tag(x!, "Size")), mark: text(tag(x!, "ETag") ?? tag(x!, "LastModified") ?? "") });
+    }
+    return found;
+  }
+
+  async list(dir: string) {
+    const under = this.at(dir && `${dir}/`), names: string[] = [];
+    for await (const xml of this.pages(under, { delimiter: "/" })) for (const m of xml.matchAll(/<(Key|Prefix)>([^<]*)<\/\1>/g)) { const name = text(m[2]!).slice(under.length).replace(/\/$/, ""); if (name && !name.includes("/")) names.push(name); }
     return [...new Set(names)];
   }
 }

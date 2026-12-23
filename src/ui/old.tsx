@@ -9,6 +9,7 @@ import { countCached, keysOf, openOlder, type Older } from "../library/shelf.ts"
 import { loadPlace, type Place } from "../storage/place.ts";
 import type { Store } from "../storage/store.ts";
 import { OLD_PORT, type FromFrame, type ToFrame } from "../zalo/protocol.ts";
+import { allowElsewhere, Card } from "./Card.tsx";
 import { number, useStored } from "./hooks.ts";
 import { vn } from "./library/parts.tsx";
 import { Timeline } from "./library/Timeline.tsx";
@@ -66,10 +67,11 @@ function App() {
   }, []);
 
   if (!view) return null;
-  const { before, accountId, key } = view.look;
+  const { before, accountId, key, whole } = view.look;
   if ("locked" in view) return <Gate look={view.look} place={view.locked} retry={() => look({ ...view.look })} />;
   const { older, store } = view, archive = { store, root: older.root, timezone: older.timezone };
   const past = (e: React.WheelEvent) => {
+    if (whole) return; // tự bấm vào xem thì chỉ về khi bấm
     const flow = (e.target as Element).closest(".flow");
     if (e.deltaY <= 0 || !flow?.querySelector(".tail") || flow.scrollTop + flow.clientHeight < flow.scrollHeight - 2) { pushed.current.sum = 0; return; }
     const p = pushed.current;
@@ -81,9 +83,9 @@ function App() {
   return (
     <div className={`library ${blur ? "blur" : ""}`} onWheel={past}>
       <Timeline key={`${accountId}/${key}/${turn}`} archive={archive} conv={older.shelf} place={{ conv: older.shelf.key }} words={[]} view={setPhoto} before={{
-        until: before, title: "Tin cũ từ bản backup", note: `Chỉ để xem. ${number(older.count)} tin, từ ${vn(older.from)}`,
+        until: before, title: whole ? "Bản backup" : "Tin cũ từ bản backup", note: `Chỉ để xem. ${number(older.count)} tin, từ ${vn(older.from)}`,
         tools: <><button onClick={library} title="Mở Thư viện ở tab mới để tìm kiếm">Tìm</button><button onClick={() => tell({ t: "back" })}>Về Zalo</button></>,
-        tail: <button className="tail" onClick={() => tell({ t: "back" })}>{before ? "Từ đây là tin đang có trong Zalo. Cuộn tiếp để về" : "Hết tin trong bản backup. Về Zalo"}</button>,
+        tail: <button className="tail" onClick={() => tell({ t: "back" })}>{whole ? "Hết bản backup. Về Zalo" : before ? "Từ đây là tin đang có trong Zalo. Cuộn tiếp để về" : "Hết tin trong bản backup. Về Zalo"}</button>,
       }} />
       {photo && <Viewer photo={photo} root={older.root} store={store} tz={older.timezone} close={() => setPhoto(null)} />}
     </div>
@@ -98,17 +100,15 @@ function Gate({ look, place, retry }: { look: Look; place: Place; retry: () => v
     return () => document.removeEventListener("visibilitychange", again);
   }, []);
   const allow = async () => {
-    const ok = await place.allow().catch(() => null);
-    if (ok === "granted") return retry();
-    if (ok === null) await chrome.tabs.create({ url: chrome.runtime.getURL(`library.html?back=${(await chrome.tabs.getCurrent())?.id}#${keysOf(look.key)[0]}`) });
+    if (await allowElsewhere(place, keysOf(look.key)[0]!)) retry();
   };
   return <div className="gate"><p>Chrome cần bạn cho phép đọc <strong>{place.label}</strong>.</p>{place.kind === "local" && <p className="hint">Chrome sẽ hỏi ở một tab mới. Chọn "Cho phép mỗi lần truy cập" thì lần sau không phải hỏi lại.</p>}<div className="row"><button className="main" onClick={() => void allow()}>Cho phép</button><button onClick={() => tell({ t: "back" })}>Về Zalo</button></div></div>;
 }
 
 addEventListener("pagehide", () => void send({ to: "bg", type: "closing" }).catch(() => {}));
-chrome.runtime.onMessage.addListener((m: ToPages) => { if (m?.to === "pages") tell({ t: "remove" }); });
+chrome.runtime.onMessage.addListener((m: ToPages) => { if (m?.to === "pages" && m.type === "close") tell({ t: "remove" }); });
 void chrome.tabs.getCurrent().then((tab) => {
   if (!tab?.id) return; // mở thẳng trang này thì không có gì để xem
   port = chrome.tabs.connect(tab.id, { name: `${OLD_PORT}:${location.hash.slice(1)}`, frameId: 0 });
-  createRoot(document.getElementById("root")!).render(<App />);
+  createRoot(document.getElementById("root")!).render(location.search === "?card" ? <Card port={port} tell={tell} /> : <App />);
 });

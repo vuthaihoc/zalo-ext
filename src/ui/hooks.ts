@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openPlace } from "../app/go.ts";
 import { send, type Job, type Rules, type ToPages } from "../app/messages.ts";
 import { changeRules, type Overrides, type Rule } from "../core/rules.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
@@ -60,7 +61,7 @@ export function useHome(): [Home | null | undefined, () => Promise<void>] {
 export async function startRun(home: Home | null | undefined, reload: () => Promise<void>, kind: RunKind, only?: Only, reach?: Reach) {
   const ok = home && (home.state === "granted" || (await home.place.allow()) === "granted");
   await reload();
-  if (!ok) return chrome.runtime.openOptionsPage();
+  if (!ok) return openPlace();
   await send({ to: "bg", type: "start", kind, only, reach });
 }
 
@@ -78,7 +79,7 @@ export function useJob() {
 /** Báo cho service worker khi trang đóng, để nó kiểm tra quyền ghi lâu dài. Đóng cả trang khi được yêu cầu. */
 export function joinPages() {
   addEventListener("pagehide", () => void send({ to: "bg", type: "closing" }).catch(() => {}));
-  chrome.runtime.onMessage.addListener((m: ToPages) => { if (m?.to === "pages") window.close(); });
+  chrome.runtime.onMessage.addListener((m: ToPages) => { if (m?.to === "pages" && m.type === "close") window.close(); });
 }
 
 export const number = (n: number) => n.toLocaleString("vi-VN");

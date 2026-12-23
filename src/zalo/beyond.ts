@@ -3,6 +3,7 @@
  * một khung của extension phủ đúng lên vùng tin nhắn, cuộn xuống hết là về lại Zalo.
  * Chỉ thêm một phần tử vào trang; không sửa gì của Zalo, không ghi gì vào dữ liệu của Zalo.
  */
+import { card, isDark } from "./card.ts";
 import { OLD_PORT, type Command, type Commands, type FromFrame, type Reply, type ToFrame } from "./protocol.ts";
 
 type Ask = (cmd: Command, args: unknown) => Promise<Reply>;
@@ -23,10 +24,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 8p
 button:hover { background: rgb(255 255 255 / .14); }
 button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; border-radius: 20px; }
 .x { padding: 8px 14px 8px 10px; font-size: 16px; line-height: 1.2; }
-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; pointer-events: auto; transform: translateY(-100%); visibility: hidden; transition: transform .22s ease-out, visibility 0s .22s; }
+.old { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; pointer-events: auto; transform: translateY(-100%); visibility: hidden; transition: transform .22s ease-out, visibility 0s .22s; }
 iframe.dark { background: #151b1a; }
-iframe.on { transform: none; visibility: visible; transition: transform .22s ease-out; }
-@media (prefers-reduced-motion: reduce) { .bar, iframe { transition: none !important; } }
+.old.on { transform: none; visibility: visible; transition: transform .22s ease-out; }
+.card { position: absolute; top: 8px; border: 0; border-radius: 12px; background: #fff; pointer-events: auto; box-shadow: 0 4px 24px rgb(0 0 0 / .28); }
+@media (prefers-reduced-motion: reduce) { .bar, .old { transition: none !important; } }
 `;
 
 const number = (n: number) => n.toLocaleString("vi-VN");
@@ -43,13 +45,18 @@ export function beyond(ask: Ask): () => void {
   let found: { count: number; from: string; locked: boolean } | null = null;
   let open = false, shownAt = 0, pushed = 0, lastPush = 0, usedAt = 0;
   const dismissed = new Set<string>();
-
-  const dark = () => {
-    const c = getComputedStyle(host!.parentElement!).getPropertyValue("--layer-background").trim(), m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c)?.[1];
-    if (!m) return false;
-    const [r, g, b] = (m.length === 3 ? [...m].map((x) => x + x) : m.match(/../g)!).map((x) => parseInt(x, 16)) as [number, number, number];
-    return r * 0.3 + g * 0.59 + b * 0.11 < 128;
-  };
+  /** Đang mở cả bản backup theo ý người dùng: không tự đóng khi Zalo cuộn */
+  let whole = false;
+  const quick = card(ask, (accountId, key) => {
+    hide(false);
+    whole = true;
+    found = null;
+    now = { accountId, key, oldest: null };
+    usedAt = Date.now();
+    offer();
+    load();
+    post({ t: "look", n: ++n, accountId, key, before: null, whole: true });
+  });
 
   /** Phần tử của ta nằm trong vùng tin nhắn nên tự co giãn, tự mất theo nó. */
   function mount(view: Element) {
@@ -74,14 +81,15 @@ export function beyond(ask: Ask): () => void {
     root.append(style, bar);
     view.append(host);
   }
-  function dropFrame() { frame?.remove(); frame = null; port?.disconnect(); port = null; asked = ""; found = null; open = false; }
-  function unmount() { dropFrame(); host?.remove(); host = null; }
+  function dropFrame() { frame?.remove(); frame = null; port?.disconnect(); port = null; asked = ""; found = null; open = whole = false; }
+  function unmount() { quick.hide(false); dropFrame(); host?.remove(); host = null; }
 
   const post = (m: ToFrame) => { if (port) port.postMessage(m); else pending = m; };
   function load() {
     if (frame) return;
     nonce = crypto.randomUUID();
     frame = document.createElement("iframe");
+    frame.className = "old";
     frame.setAttribute("aria-label", "Tin cũ từ bản backup"); // không dùng title, vì Chrome hiện nó thành chú thích khi rê chuột
     frame.src = `${chrome.runtime.getURL("old.html")}#${nonce}`;
     root.append(frame);
@@ -92,7 +100,7 @@ export function beyond(ask: Ask): () => void {
     p.onDisconnect.addListener(() => { if (port === p) dropFrame(); offer(); });
     p.onMessage.addListener((m: FromFrame) => {
       if (m.t === "ready" && pending) { p.postMessage(pending); pending = null; }
-      if (m.t === "found" && m.n === n) { found = m.count ? m : null; if (!found) hide(false); offer(); }
+      if (m.t === "found" && m.n === n) { found = m.count ? m : null; if (!found) { whole = false; hide(false); } else if (whole) show(true); offer(); }
       if (m.t === "back") hide(true);
       if (m.t === "remove") dropFrame();
     });
@@ -103,7 +111,7 @@ export function beyond(ask: Ask): () => void {
   /** Hiện hay ẩn lời mời */
   function offer() {
     if (!host) return;
-    const yes = on && !open && !!found && !!now && top() && still >= 2 && !dismissed.has(now.key);
+    const yes = on && !open && !whole && !!found && !!now && top() && still >= 2 && !dismissed.has(now.key);
     if (yes) say.textContent = found!.locked ? `Bản backup có ${number(found!.count)} tin cũ hơn. Bấm để cho phép đọc` : `Còn ${number(found!.count)} tin cũ hơn trong bản backup, từ ${vn(found!.from)}. Xem tiếp`;
     if (yes && !bar.classList.contains("on")) { shownAt = performance.now(); pushed = 0; }
     bar.classList.toggle("on", yes);
@@ -111,8 +119,8 @@ export function beyond(ask: Ask): () => void {
   function show(focus: boolean) {
     if (!frame || !found || open) return;
     open = true;
-    const d = dark();
-    frame.className = `on ${d ? "dark" : ""}`;
+    const d = isDark(host!.parentElement!);
+    frame.className = `old on ${d ? "dark" : ""}`;
     post({ t: "shown", focus, dark: d });
     if (focus) frame.focus();
     offer();
@@ -120,6 +128,7 @@ export function beyond(ask: Ask): () => void {
   function hide(focus: boolean) {
     if (!open) return;
     open = false;
+    if (whole) { whole = false; found = null; asked = ""; n++; still = Math.min(still, 1); } // về lại chế độ mời xem tin cũ hơn
     frame?.classList.remove("on");
     post({ t: "hidden" });
     usedAt = Date.now();
@@ -130,7 +139,7 @@ export function beyond(ask: Ask): () => void {
   async function look() {
     const r = await ask("current", {});
     const c = r.ok ? (r.value as Current | null) : null, id = c ? `${c.accountId}/${c.key}/${c.oldest?.id ?? ""}` : "";
-    if (open) return; // đang đọc thì không đổi nội dung dưới tay người dùng
+    if (open || whole) return; // đang đọc thì không đổi nội dung dưới tay người dùng
     if (!host || !c || id === asked) { if (c) now = c; return offer(); }
     now = c;
     asked = id;
@@ -145,12 +154,15 @@ export function beyond(ask: Ask): () => void {
     if (!chrome.runtime?.id) return stop(); // extension vừa được tải lại, bản này hết tác dụng
     if (document.hidden) return;
     const view = document.getElementById("messageView"), next = document.getElementById("messageViewScroll");
-    if (!on || !view || !next || !view.contains(next)) { inner = null; return unmount(); }
+    if (!on || !view || !next || !view.contains(next)) { inner = null; quick.remove(); return unmount(); }
     // Đứng cạnh khung cuộn chứ không trùm cả vùng, để không che thanh tin ghim ở trên
     const beside = document.getElementById("messageViewContainer")?.parentElement;
     mount(beside && view.contains(beside) && getComputedStyle(beside).position !== "static" ? beside : view);
+    quick.mount(root);
     if (next !== inner) {
       inner = next;
+      whole = false;
+      quick.hide(false);
       now = found = null;
       asked = "";
       n++; // câu trả lời cho cuộc trước không còn dùng được
@@ -160,9 +172,9 @@ export function beyond(ask: Ask): () => void {
       for (let e = next.parentElement; e && e !== view.parentElement && !scroller; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) scroller = e;
     }
     if (!scroller) return;
-    if (!top()) { still = 0; if (open) hide(false); else offer(); } // Zalo tự cuộn đi, ví dụ vừa gửi tin
+    if (!top()) { still = 0; if (open && !whole) hide(false); else offer(); } // Zalo tự cuộn đi, ví dụ vừa gửi tin
     else if (scroller.scrollHeight !== height || view.querySelector(".chat-list-delayed-loading-spinner")) { still = 0; offer(); } // Zalo còn đang tải thêm
-    else if (++still === 2) { if (!open) void look(); } else if (still > 2 && still % 8 === 0 && !open) void look();
+    else if (++still === 2) { if (!open && !whole) void look(); } else if (still > 2 && still % 8 === 0 && !open && !whole) void look();
     height = scroller.scrollHeight;
     if (frame && !open && !top() && Date.now() - usedAt > IDLE) dropFrame();
   }
@@ -198,6 +210,7 @@ export function beyond(ask: Ask): () => void {
     document.removeEventListener("wheel", wheel, { capture: true });
     try { chrome.runtime.onConnect.removeListener(connect); chrome.storage.local.onChanged.removeListener(changed); } catch { /* extension đã tải lại */ }
     unmount();
+    quick.stop();
   }
   on = false;
   void read();

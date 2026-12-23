@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.4.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.7.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -198,6 +198,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 **Chung**
 - [x] (giai đoạn 5) Hàng chờ (`outbox.ts`) lưu trong bộ nhớ riêng của extension trên đĩa: giữ dữ liệu khi kho chưa ghi được, giới hạn dung lượng, ghi tiếp đúng thứ tự khi kho sẵn sàng.
 - [x] Tải song song tối đa 4 file, gặp 429/5xx thì chờ tăng dần.
+- [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
 
 **Xong khi:**
@@ -237,6 +238,9 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Khoá để hai lượt chạy không chồng nhau.
 - [x] Kho chưa ghi được thì vẫn lấy tin và ảnh về hàng chờ, không bỏ lượt chạy.
 - [x] Thông báo khi lỗi; im lặng khi thành công.
+- [x] Lặp lại sau 30 phút đến 12 giờ (0.6.0). Lịch ở `src/core/schedule.ts`.
+- [x] Trang Cài đặt có cột điều hướng, mở được cả Backup, Chọn nhóm và Thư viện (0.6.0). `src/ui/settings.tsx`.
+- [x] Nút bánh răng ở bảng bên cạnh mở trang Cài đặt đầy đủ (0.7.0).
 
 **Chờ tài khoản thật:** để máy tự chạy vài ngày liền, rồi so số ngày trong kho.
 
@@ -272,6 +276,8 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Cuộn tới tin cũ nhất Zalo có thì hiện lời mời; cuộn thêm hoặc bấm để xem tiếp từ bản backup.
 - [x] Cuộn hết xuống, bấm Esc, hoặc "Về Zalo" thì quay lại đúng chỗ nối. Đổi cuộc trò chuyện thì tự đóng.
 - [x] Lịch, tìm, xem ảnh; theo giao diện sáng hoặc tối của Zalo; tắt được trong Cài đặt.
+- [x] Nút ở đầu cuộc trò chuyện (23/12/2026): xem đã lưu gì, backup ngay, xem cả bản backup. `src/zalo/card.ts`, `src/ui/Card.tsx`.
+- [ ] Dấu hiệu đã backup và menu ở danh sách chat. Để sau, vì Zalo vẽ lại danh sách liên tục khi cuộn.
 - [x] Nội dung nằm trong khung của extension, trang Zalo không đọc được. Không ghi gì vào dữ liệu của Zalo.
 
 **Vì sao không chép tin vào kho của Zalo:** Zalo mã hoá kho đó, tự dọn và tự đồng bộ. Tin lạ chép vào có thể làm hỏng đồng bộ của tài khoản hoặc bị xoá bất cứ lúc nào.

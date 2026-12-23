@@ -1,12 +1,14 @@
 import { useEffect, type ReactNode } from "react";
+import { openPlace } from "../app/go.ts";
 import { send, type AllState, type Held, type Job, type LastRun, type Roster } from "../app/messages.ts";
 import { convKey } from "../core/naming.ts";
 import type { RunReport } from "../engine/types.ts";
 import { AllCard } from "./AllCard.tsx";
 import { DailyCard } from "./DailyCard.tsx";
+import { Moving } from "./Move.tsx";
 import { number, startRun, useHome, useJob, useStored } from "./hooks.ts";
 
-const openSettings = () => void chrome.runtime.openOptionsPage();
+const openSettings = () => void openPlace();
 
 export function BackupView({ showZalo }: { showZalo: () => void }) {
   const [home, reload] = useHome();
@@ -31,7 +33,7 @@ export function BackupView({ showZalo }: { showZalo: () => void }) {
   const only = last?.only && (roster?.list.find((c) => convKey(c.type, c.id) === last.only!.key)?.name ?? "một cuộc trò chuyện");
   return (
     <div className="backup">
-      {job ? <Running job={job} /> : <button className="main big" onClick={start}>Backup hôm nay</button>}
+      {job ? job.kind === "move" ? <Moving job={job} /> : <Running job={job} /> : <button className="main big" onClick={start}>Backup hôm nay</button>}
       {!job && <p className="hint">Lưu vào <strong>{home.place.label}</strong>. Chạy lại nhiều lần trong ngày không bị trùng tin.</p>}
       {!job && held && (
         <div className="note" role="status">
@@ -39,7 +41,7 @@ export function BackupView({ showZalo }: { showZalo: () => void }) {
           <button onClick={start}>Ghi ngay</button>
         </div>
       )}
-      <DailyCard openSettings={openSettings} />
+      <DailyCard />
       {!job && <AllCard start={(reach) => void startRun(home, reload, "all", undefined, reach)} />}
       {!job && last && <Result run={last} only={only} retry={again} showZalo={showZalo} />}
     </div>
@@ -59,7 +61,7 @@ function Running({ job }: { job: Job }) {
         <button disabled={job.stopping} onClick={() => send({ to: "bg", type: "stop" })}>Dừng</button>
         {job.kind === "all" && !job.only && p?.back && <button disabled={job.stopping} onClick={() => send({ to: "bg", type: "skip" })}>Bỏ qua cuộc này</button>}
       </div>
-      <p className="hint">{job.kind === "all" ? "Giữ Zalo mở. Có thể làm việc khác; dừng hay tắt máy thì lần sau chạy tiếp từ chỗ dở." : job.kind === "daily" ? "Backup hàng ngày đang tự chạy. Giữ Zalo mở cho tới khi xong." : "Giữ bảng này và Zalo mở cho tới khi xong."}</p>
+      <p className="hint">{job.kind === "all" ? "Giữ Zalo mở. Có thể làm việc khác; dừng hay tắt máy thì lần sau chạy tiếp từ chỗ dở." : job.kind === "daily" ? "Backup đang tự chạy. Giữ Zalo mở cho tới khi xong." : "Giữ Kho Chat và Zalo mở cho tới khi xong."}</p>
     </section>
   );
 }
@@ -83,7 +85,7 @@ function Result({ run, only, retry, showZalo }: { run: LastRun; only: string | u
   return (
     <section className={`result ${state}`} role="status">
       <h2>{run.outcome === "done" && warnings ? "Đã backup, có mục cần xem" : TITLE[run.outcome]}</h2>
-      <p className="hint">{when}{run.kind === "daily" && ", tự chạy hàng ngày"}{run.kind === "all" && ", backup tất cả"}{only && `, riêng ${only}`}{full && full.outcome === "done" && `, ${only ? "" : `${number(full.totals.conversations)} cuộc trò chuyện có tin, `}${number(full.totals.newMessages)} tin mới`}</p>
+      <p className="hint">{when}{run.kind === "daily" && ", tự chạy"}{run.kind === "all" && ", backup tất cả"}{only && `, riêng ${only}`}{full && full.outcome === "done" && `, ${only ? "" : `${number(full.totals.conversations)} cuộc trò chuyện có tin, `}${number(full.totals.newMessages)} tin mới`}</p>
       {run.outcome === "failed" && run.error && <Problem error={run.error} retry={retry} showZalo={showZalo} />}
       {full && <Numbers messages={full.totals.messages} images={full.totals.images} files={full.totals.files} />}
       {!!full?.skipped.off && !only && <p className="hint">{number(full.skipped.off)} cuộc trò chuyện đang tắt trong mục Chọn nhóm nên không được backup.</p>}

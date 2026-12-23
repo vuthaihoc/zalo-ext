@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { openPlace } from "../app/go.ts";
 import { send, type Connected, type Held, type LastRun, type Opened, type Roster } from "../app/messages.ts";
 import { convKey, fold } from "../core/naming.ts";
 import { CONTENT, resolveRule, savesNothing, type Content, type Rule } from "../core/rules.ts";
 import type { Reply } from "../zalo/protocol.ts";
 import { number, startRun, useHome, useJob, useRules, useSettings, useStored } from "./hooks.ts";
 import { DotsIcon, RowMenu, type MenuItem } from "./RowMenu.tsx";
+import { doing, Outcome } from "./Outcome.tsx";
 import { SavedInfo } from "./SavedInfo.tsx";
 
 const LABEL: Record<Content, string> = { messages: "Tin nhắn", image: "Ảnh", video: "Video", voice: "Thoại", file: "Tệp" };
@@ -95,7 +97,7 @@ export function ConversationsView({ showZalo, read }: { showZalo: () => void; /*
   const run = (r: Row, days: number) => { setAsked(Date.now()); void startRun(home, reloadHome, "one", { key: r.key, days }); };
   const allow = async () => { await home?.place.allow(); await reloadHome(); };
   const showSaved = (r: Row) => {
-    if (!home) return chrome.runtime.openOptionsPage();
+    if (!home) return void openPlace();
     if (home.state !== "granted") void allow();
     setOpen({ key: r.key, what: "saved" });
   };
@@ -163,7 +165,7 @@ export function ConversationsView({ showZalo, read }: { showZalo: () => void; /*
                     </div>
                     {visit?.key === r.key && visit.error && <p className="problem bad" role="alert">{visit.error}</p>}
                     {job?.only?.key === r.key
-                      ? <p className="problem" role="status">{job.stopping ? "Đang dừng…" : job.progress?.back ? `Đang tải tin cũ, đã tới ${job.progress.back.day.split("-").reverse().join("/")}…` : job.progress?.messages || job.progress?.images ? `Đang backup: ${number(job.progress.messages)} tin, ${number(job.progress.images)} ảnh mới…` : "Đang backup…"} <button className="link" disabled={job.stopping} onClick={() => send({ to: "bg", type: "stop" })}>Dừng</button></p>
+                      ? <p className="problem" role="status">{doing(job)} <button className="link" disabled={job.stopping} onClick={() => send({ to: "bg", type: "stop" })}>Dừng</button></p>
                       : !job && last?.only?.key === r.key && Date.parse(last.startedAt) >= asked - 1000 && asked > 0 && <Outcome run={last} />}
                     {open?.key === r.key && open.what === "saved" && home && <SavedInfo home={home} allow={allow} accountId={roster.account.id} id={r.key} held={!!held} stamp={last?.finishedAt} />}
                     {open?.key === r.key && open.what === "rule" && !r.blocked && (
@@ -181,21 +183,5 @@ export function ConversationsView({ showZalo, read }: { showZalo: () => void; /*
         </>
       )}
     </div>
-  );
-}
-
-/** Kết quả của lượt backup riêng vừa bấm, hiện ngay dưới dòng đó. */
-function Outcome({ run }: { run: LastRun }) {
-  if (!("totals" in run) || run.outcome === "failed") return <p className="problem bad" role="alert">{run.outcome === "failed" ? run.error?.message : "Backup không hoàn tất."}</p>;
-  const t = run.totals, bad = run.errors[0]?.message ?? (run.incomplete.length ? "Zalo chưa tải tin mới nhất về máy này. Mở cuộc này trên Zalo rồi backup lại." : null);
-  if (run.outcome === "stopped") return <p className="problem">Đã dừng giữa chừng.</p>;
-  if (run.skipped.off) return <p className="problem">Cuộc này đang tắt hết loại nội dung nên không có gì để lưu.</p>;
-  const news = [[t.newMessages, "tin mới"], [t.images, "ảnh mới"], [t.files, "tệp mới"]].filter(([n]) => n).map(([n, w]) => `${number(n as number)} ${w}`).join(", ");
-  return (
-    <p className={`problem ${bad ? "" : "good"}`} role="status">
-      {!t.conversations && !bad ? "Không có tin nào trong thời gian này." : news ? `Đã lưu ${news}.` : "Đã lưu đủ từ trước, không có gì mới."}
-      {run.mediaFailed.length > 0 && ` ${number(run.mediaFailed.length)} ảnh hoặc tệp chưa tải được.`}
-      {bad && <span className="warn"> {bad}</span>}
-    </p>
   );
 }

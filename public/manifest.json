@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "Kho Chat: sao lưu Zalo Web",
   "short_name": "Kho Chat",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "description": "Lưu tin nhắn, ảnh và file từ Zalo Web vào thư mục trên máy bạn. Không phải sản phẩm của Zalo.",
   "minimum_chrome_version": "122",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
-  "permissions": ["sidePanel", "storage", "unlimitedStorage", "offscreen", "scripting", "alarms", "notifications"],
+  "permissions": ["sidePanel", "storage", "unlimitedStorage", "offscreen", "scripting", "alarms", "notifications", "contextMenus"],
   "host_permissions": [
     "https://*.zalo.me/*", "https://*.zdn.vn/*", "https://*.zadn.vn/*", "https://*.dlfl.vn/*",
     "https://*.dlfl.me/*", "https://*.dlmd.me/*", "https://*.zaloapp.com/*"

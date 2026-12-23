@@ -1,4 +1,4 @@
-/** Lịch backup hàng ngày. Giờ chạy theo đồng hồ của máy, không theo múi giờ của kho. */
+/** Lịch tự động backup: mỗi ngày một lần, hoặc lặp lại sau từng khoảng. Giờ chạy theo đồng hồ của máy, không theo múi giờ của kho. */
 import { addDays } from "./day.ts";
 
 const MINUTE = 60_000;
@@ -6,6 +6,8 @@ const MINUTE = 60_000;
 export const SOON = 2 * MINUTE;
 /** Hỏng thì thử lại sau từng này, hết danh sách thì đợi đến hôm sau */
 const RETRY = [10, 30, 120, 240].map((m) => m * MINUTE);
+/** Mỗi ngày chỉ tự mở Zalo chừng này lần */
+const OPENS = RETRY.length + 1;
 const MAX_DAYS = 90;
 
 export interface Tried { doneOn?: string; tries?: { day: string; n: number; at: number } }
@@ -19,7 +21,8 @@ function clock(ts: number, time: string, plusDays = 0) {
 }
 
 /** Lần chạy kế tiếp. `due` là đã quá giờ hôm nay mà chưa xong; khi đó hẹn cũ nào nằm giữa `from` và `at` vẫn dùng được. */
-export function nextRun(now: number, time: string, s: Tried): { at: number; due: boolean; from: number } {
+export function nextRun(now: number, time: string, s: Tried, every = 0): { at: number; due: boolean; from: number } {
+  if (every) return nextRepeat(now, every * MINUTE, s);
   const today = localDay(now), planned = clock(now, time), tomorrow = clock(now, time, 1);
   if (now < planned) return { at: planned, due: false, from: planned };
   if (s.doneOn === today) return { at: tomorrow, due: false, from: tomorrow };
@@ -29,6 +32,19 @@ export function nextRun(now: number, time: string, s: Tried): { at: number; due:
   return wait ? { at: Math.max(tries.at + wait, now + SOON), due: true, from: tries.at + wait } : { at: tomorrow, due: false, from: tomorrow };
 }
 
+/** Lặp lại: tính từ lúc bắt đầu lượt trước. Hôm nay chưa lượt nào xong thì thử lại sớm hơn, theo cùng nhịp với lịch mỗi ngày. */
+function nextRepeat(now: number, gap: number, s: Tried) {
+  const t = s.tries && s.tries.at <= now ? s.tries : null, today = localDay(now); // đồng hồ máy bị chỉnh lùi thì bỏ mốc cũ
+  const failed = t?.day === today && s.doneOn !== today ? t.n : 0, from = t ? t.at + Math.min(gap, RETRY[failed - 1] ?? gap) : now;
+  return from > now ? { at: from, due: false, from } : { at: now + SOON, due: true, from };
+}
+
+/** Lượt lặp lại có được tự mở Zalo không. Hôm nay đã xong một lượt thì thôi: Zalo đóng thì chưa có gì mới, cứ vài phút lại bật một tab sẽ rất phiền. */
+export const mayOpen = (now: number, s: Tried) => s.doneOn !== localDay(now) && (s.tries?.day === localDay(now) ? s.tries.n : 0) < OPENS;
+
+/** Tên file báo cáo và nhật ký của lượt lặp lại: theo giờ trong ngày, hôm sau ghi đè, nên chạy cả năm cũng chỉ có tối đa 48 file. */
+export const slotName = (ts: number) => { const d = new Date(ts); return `repeat-${pad(d.getHours())}${d.getMinutes() < 30 ? "00" : "30"}`; };
+
 /** Ngày đầu tiên cần lấy: ngay sau ngày chốt gần nhất, nhưng luôn đọc lại cả tuần, vì tin có thể về máy muộn (máy vừa ngủ dậy, vừa có mạng lại). */
 export function firstDay(today: string, closed: string | undefined) {
   const week = addDays(today, -7), next = closed ? addDays(closed, 1) : week, floor = addDays(today, -MAX_DAYS);
@@ -36,5 +52,5 @@ export function firstDay(today: string, closed: string | undefined) {
   return day < floor ? floor : day;
 }
 
-/** Ngày được chốt sau một lượt chạy trọn vẹn. Chỉ chốt tới trước lượt liền trước, để đoạn nào cũng được đọc ít nhất hai lần ở hai ngày khác nhau. */
+/** Ngày được chốt sau lượt trọn vẹn đầu tiên của một ngày. Chỉ chốt tới trước lượt liền trước, để đoạn nào cũng được đọc ít nhất hai lần ở hai ngày khác nhau. */
 export const closeDay = (day: string, ranBefore: string | undefined) => addDays(ranBefore && ranBefore < day ? ranBefore : day, -1);

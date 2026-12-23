@@ -2,13 +2,12 @@ import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BackupView } from "./BackupView.tsx";
 import { ConversationsView } from "./ConversationsView.tsx";
-import { joinPages, useHome } from "./hooks.ts";
+import { joinPages } from "./hooks.ts";
 import { LibraryPane } from "./library/LibraryPane.tsx";
 import type { Place } from "./library/Timeline.tsx";
-import { SettingsForm } from "./SettingsForm.tsx";
 import { ZaloView } from "./ZaloView.tsx";
 
-const VIEWS = { zalo: "Zalo", backup: "Backup", choose: "Chọn nhóm", library: "Thư viện", settings: "Cài đặt" };
+const VIEWS = { zalo: "Zalo", backup: "Backup", choose: "Chọn nhóm", library: "Thư viện" };
 type View = keyof typeof VIEWS;
 
 const GearIcon = () => (
@@ -19,26 +18,18 @@ const GearIcon = () => (
 
 function Panel() {
   const [view, setView] = useState<View>("backup");
-  const [home] = useHome();
   const [place, setPlace] = useState<Place | null>(null);
   return (
     <>
-      <nav>{(Object.keys(VIEWS) as View[]).map((v) => <button key={v} aria-current={v === view ? "page" : undefined} {...(v === "settings" && { className: "gear", "aria-label": VIEWS[v], title: VIEWS[v] })} onClick={() => setView(v)}>{v === "settings" ? <GearIcon /> : VIEWS[v]}</button>)}</nav>
+      <nav>
+        {(Object.keys(VIEWS) as View[]).map((v) => <button key={v} aria-current={v === view ? "page" : undefined} onClick={() => setView(v)}>{VIEWS[v]}</button>)}
+        <button className="gear" aria-label="Mở trang Cài đặt" title="Mở trang Cài đặt" onClick={() => void chrome.runtime.openOptionsPage()}><GearIcon /></button>
+      </nav>
       {/* Luôn giữ khung Zalo, vì gỡ ra là Zalo phải tải lại từ đầu */}
       <div className="pane zalo" hidden={view !== "zalo"}><ZaloView /></div>
       {view === "backup" && <div className="pane"><BackupView showZalo={() => setView("zalo")} /></div>}
       {view === "choose" && <div className="pane"><ConversationsView showZalo={() => setView("zalo")} read={(key) => { setPlace({ conv: key }); setView("library"); }} /></div>}
       {view === "library" && <div className="pane books"><LibraryPane first={place} expand={(p) => void chrome.tabs.create({ url: `library.html${p ? `#${[p.conv, p.day, p.id].filter(Boolean).join("/")}` : ""}` })} /></div>}
-      {view === "settings" && (
-        <div className="pane">
-          <section>
-            <h2>Nơi lưu</h2>
-            <p>{home ? <strong>{home.place.path}</strong> : "Chưa chọn nơi lưu."}</p>
-            <button onClick={() => chrome.runtime.openOptionsPage()}>{home ? "Đổi nơi lưu" : "Chọn nơi lưu"}</button>
-          </section>
-          <SettingsForm />
-        </div>
-      )}
     </>
   );
 }

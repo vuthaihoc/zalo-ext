@@ -68,8 +68,24 @@ pre { margin: 8px 0 0; padding: 10px; max-height: 220px; overflow: auto; border:
 input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
 .limit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; width: 100%; max-width: 320px; }
 input[type="number"] { font: inherit; width: 68px; padding: 2px 6px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.over { display: flex; flex-direction: column; gap: 4px; } .over small { max-width: 60ch; } .over input { margin: 0 2px 0 4px; } .over select { max-width: 100%; margin-left: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
-main { max-width: 600px; margin: 0 auto; padding: 40px 20px; display: flex; flex-direction: column; gap: 32px; }
+/* Trang Cài đặt: các mục ở cột trái */
+.settings #root { display: flex; }
+.side { flex-direction: column; gap: 18px; width: 224px; padding: 18px 12px; overflow: auto; border: 0; border-right: 1px solid var(--line); background: var(--soft); }
+.side .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 16px; font-weight: 600; }
+.side div { display: flex; flex-direction: column; gap: 2px; } .side div > p { padding: 0 10px 4px; font-size: 12px; color: var(--dim); }
+.side a, .side button { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: 8px; color: var(--text); text-align: left; text-decoration: none; }
+.side svg { flex: none; color: var(--dim); } .side a:hover, .side button:hover { background: var(--bg); }
+.side a[aria-current] { background: var(--bg); color: var(--accent); font-weight: 600; } .side a[aria-current] svg { color: inherit; }
+.side > small { margin-top: auto; padding: 0 10px; }
+.settings .pane:not(.books) { padding: 32px 40px; gap: 24px; } .settings .pane:not(.books) > * { width: 100%; max-width: 660px; }
+@media (max-width: 720px) {
+  .settings #root { flex-direction: column; }
+  .side { flex-direction: row; scrollbar-width: thin; gap: 4px; width: auto; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--line); } .side div { flex-direction: row; } .side a, .side button { white-space: nowrap; }
+  .side .brand, .side div > p, .side > small, .side svg { display: none; }
+  .settings .pane:not(.books) { padding: 20px 16px; }
+}
 footer { font-size: 13px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 16px; }
 
 .choose { display: flex; flex-direction: column; gap: 14px; }
@@ -106,7 +122,8 @@ input[type="search"] { font: inherit; width: 100%; padding: 7px 10px; color: inh
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } .icon[aria-busy="true"] { animation: none; } }
 
 .daily, .note { display: flex; flex-direction: column; align-items: stretch; gap: 8px; background: var(--soft); border-radius: 10px; padding: 12px; }
-.daily > .line { justify-content: space-between; flex-wrap: wrap; } .daily label.line { cursor: pointer; }
+.settings section > .daily, .panel section > .daily { width: 100%; }
+.when { display: flex; flex-wrap: wrap; gap: 8px; } .daily label.line { cursor: pointer; }
 .daily p, .note p { margin: 0; } .daily .warn { color: var(--warn); font-size: 13px; }
 .daily .note { background: none; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 0; font-size: 13px; }
 .note button { align-self: flex-start; background: var(--bg); }
@@ -183,3 +200,7 @@ a { color: var(--accent); }
 
 .old .library { height: 100%; } .old .flow:focus-visible { outline: none; } .old .flow > * { max-width: 860px; margin-inline: auto; } .old .flow h3 { margin: 0; }
 .tail { display: block; width: 100%; margin: 20px auto 4px; padding: 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--dim); font-size: 13px; text-align: center; } .tail:hover:not(:disabled) { color: var(--accent); }
+/* Bảng nhỏ dưới nút ở đầu cuộc trò chuyện của Zalo */
+.card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 16px 16px; font-size: 13px; }
+.card > header { display: flex; align-items: center; justify-content: space-between; align-self: stretch; } .card h1 { font-size: 15px; } .card > header .icon { font-size: 20px; line-height: 1; margin-right: -8px; }
+.card .facts { align-self: stretch; } .card .row button { padding: 6px 12px; } .card .more { display: flex; flex-wrap: wrap; gap: 4px 16px; } .card .more:empty { display: none; }

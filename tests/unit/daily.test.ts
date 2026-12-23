@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { firstDay, localDay, nextRun, SOON } from "../../src/core/schedule.ts";
+import { closeDay, firstDay, localDay, mayOpen, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
 import type { Bytes, ConversationInfo, DayFile, ZaloConversation, ZaloMessage } from "../../src/core/types.ts";
 import { backup } from "../../src/engine/backup.ts";
 import { flush } from "../../src/engine/flush.ts";
-import { DEFAULTS, MediaError, type Deps } from "../../src/engine/types.ts";
+import { DEFAULTS, MediaError, readSettings, type Deps } from "../../src/engine/types.ts";
 import { StoreError, type HeldStore } from "../../src/storage/store.ts";
 
 class Memory implements HeldStore {
@@ -161,6 +161,38 @@ describe("Lịch chạy", () => {
     const after = (n: number) => nextRun(t(22, 12), "09:00", { tries: { day: today, n, at: t(22, 12) } }).at;
     expect([1, 2, 3, 4, 5].map(after)).toEqual([t(22, 12, 10), t(22, 12, 30), t(22, 14), t(22, 16), t(23, 9)]);
     expect(nextRun(t(22, 12), "09:00", { tries: { day: "2026-12-21", n: 5, at: 0 } }).due).toBe(true);
+  });
+  it("lặp lại mỗi giờ: tính từ lượt trước, trễ thì chạy ngay, qua nửa đêm vẫn đều", () => {
+    const next = (now: number, s: Parameters<typeof nextRun>[2], every = 60) => nextRun(now, "09:00", s, every);
+    const ran = (n: number, ts: number) => ({ doneOn: localDay(ts), tries: { day: localDay(ts), n, at: ts } });
+    expect(next(t(22, 12), {})).toMatchObject({ at: t(22, 12) + SOON, due: true });
+    expect(next(t(22, 12, 1), ran(9, t(22, 12)))).toMatchObject({ at: t(22, 13), due: false });
+    expect(next(t(22, 15), ran(9, t(22, 12)))).toMatchObject({ at: t(22, 15) + SOON, due: true, from: t(22, 13) });
+    expect(next(t(23, 0, 10), ran(9, t(22, 23, 40)))).toMatchObject({ at: t(23, 0, 40), due: false });
+    expect(next(t(22, 12), ran(1, t(25, 9)))).toMatchObject({ at: t(22, 12) + SOON, due: true }); // đồng hồ bị chỉnh lùi
+  });
+  it("lặp lại: hôm nay chưa lượt nào xong thì thử lại sớm, nhưng không thưa hơn khoảng đã chọn", () => {
+    const after = (n: number, every: number) => (nextRun(t(22, 12, 1), "09:00", { tries: { day: today, n, at: t(22, 12) } }, every).at - t(22, 12)) / 60_000;
+    expect([1, 2, 3, 4, 5].map((n) => after(n, 60))).toEqual([10, 30, 60, 60, 60]);
+    expect([1, 2, 3, 4, 5].map((n) => after(n, 720))).toEqual([10, 30, 120, 240, 720]);
+  });
+  it("lặp lại: chỉ tự mở Zalo cho lượt đầu trong ngày, và hỏng mãi thì thôi", () => {
+    expect(mayOpen(t(22, 12), {})).toBe(true);
+    expect(mayOpen(t(22, 12), { doneOn: "2026-12-21", tries: { day: "2026-12-21", n: 20, at: 0 } })).toBe(true);
+    expect(mayOpen(t(22, 12), { doneOn: today })).toBe(false);
+    expect([4, 5].map((n) => mayOpen(t(22, 12), { tries: { day: today, n, at: 0 } }))).toEqual([true, false]);
+  });
+  it("lặp lại: báo cáo và nhật ký dùng lại 48 tên file", async () => {
+    expect([t(22, 0), t(22, 9, 29), t(22, 9, 30), t(23, 9, 59)].map(slotName)).toEqual(["repeat-0000", "repeat-0900", "repeat-0930", "repeat-0930"]);
+    for (const h of ["09:00", "09:10"]) { now = at(22, h); await backup(deps(store), "daily", { name: "repeat-0900" }); }
+    expect((await store.keys()).filter((k) => k.includes("_runs/"))).toEqual(["999/_runs/repeat-0900-daily.json"]);
+  });
+  it("cài đặt lưu từ bản trước vẫn là mỗi ngày một lần", () => {
+    expect(readSettings({ daily: { on: true, time: "21:30" } }).daily).toMatchObject({ on: true, time: "21:30", every: 0 });
+  });
+  it("ngày chốt", () => {
+    expect(closeDay("2026-12-22", undefined)).toBe("2026-12-21");
+    expect(closeDay("2026-12-22", "2026-12-10")).toBe("2026-12-09");
   });
   it("khoảng ngày cần lấy", () => {
     expect(firstDay("2026-12-22", undefined)).toBe("2026-12-15");

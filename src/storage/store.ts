@@ -14,6 +14,11 @@ export interface Store {
   list(dir: string): Promise<string[]>;
 }
 
+/** Một file trong kho. mark đổi khi nội dung đổi: giờ sửa ở thư mục trên máy, ETag ở S3 */
+export interface FileEntry { path: string; size: number; mark: string }
+/** Kho liệt kê được mọi file bên trong một thư mục, kể cả các thư mục con. Cần khi chuyển kho. */
+export interface ListedStore extends Store { files(dir: string): Promise<FileEntry[]> }
+
 /** Phần giữ tạm. Chỉ ở đây mới có hàm xoá, và chỉ xoá những gì đã ghi xong vào kho. */
 export interface HeldStore extends Store {
   keys(): Promise<string[]>;

@@ -1,6 +1,6 @@
 {
   "name": "kho-chat",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Tiện ích Chrome sao lưu trò chuyện Zalo Web vào thư mục trên máy",

@@ -1,5 +1,5 @@
 /**
- * Phần giữ tạm: khi thư mục backup chưa ghi được, lượt hàng ngày ghi vào đây với cách xếp file y như kho thật,
+ * Phần giữ tạm: khi thư mục backup chưa ghi được, lượt tự chạy ghi vào đây với cách xếp file y như kho thật,
  * rồi engine/flush.ts gộp vào kho khi ghi được trở lại. Nằm trong IndexedDB của extension, không mã hoá.
  */
 import type { Bytes } from "../core/types.ts";
