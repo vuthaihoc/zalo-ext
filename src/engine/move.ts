@@ -35,7 +35,7 @@ export async function accountsOf(s: Store) {
 }
 
 /** File rỗng là do lần ghi bị đứt, không tính. */
-async function inventory(s: ListedStore, dirs: string[]) {
+export async function inventory(s: ListedStore, dirs: string[]) {
   const all: FileEntry[] = [];
   for (const dir of dirs) all.push(...(await s.files(dir)));
   return new Map(all.filter((f) => f.size > 0 && !JUNK.test(f.path)).map((f) => [f.path, f]));

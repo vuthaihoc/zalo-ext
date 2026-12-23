@@ -1,5 +1,5 @@
 import type { ErrorCode } from "../core/errors.ts";
-import type { Account, ZaloConversation, ZaloMessage } from "../core/types.ts";
+import type { Account, ZaloConversation, ZaloFolders, ZaloMessage, ZaloReacted } from "../core/types.ts";
 import type { Mark, Older } from "../engine/types.ts";
 
 /** Các lệnh bộ đọc nhận. Tất cả đều chỉ đọc, trừ `older` và `open`. */
@@ -14,6 +14,11 @@ export interface Commands {
   oldest: { args: { accountId: string; key: string }; value: Mark | null };
   /** Nhờ Zalo tải thêm một trang tin cũ về máy, bằng chính hàm Zalo dùng cho mục Ảnh/Video. Không mở cuộc trò chuyện nên không gửi "Đã xem". */
   older: { args: { accountId: string; key: string; before: Mark | null }; value: Older };
+  /** Lượt thích gần nhất của từng cuộc, ms. Đọc mới, không dùng bản nhớ tạm */
+  reacted: { args: { accountId: string }; value: Record<string, number> };
+  /** Những tin có lượt thích thay đổi sau `after`, cũ trước. Nhiều quá thì trả từng phần */
+  reactions: { args: { accountId: string; key: string; after: number }; value: { list: ZaloReacted[]; /** Đã tới lúc này */ upTo: number; more: boolean } };
+  folders: { args: { accountId: string }; value: ZaloFolders };
   /** Tin trong [from, to) đã lưu xong, bộ đọc thôi giữ hộ */
   saved: { args: { accountId: string; key: string; from: number; to: number }; value: true };
   /** Mở cuộc trò chuyện trên màn hình Zalo, y như tự bấm vào nó: Zalo sẽ báo đã xem. Chỉ gọi khi người dùng bấm nút. */

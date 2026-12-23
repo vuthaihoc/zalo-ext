@@ -5,15 +5,17 @@ import { VERSION, type ToPages } from "../app/messages.ts";
 import { BackupView } from "./BackupView.tsx";
 import { ConversationsView } from "./ConversationsView.tsx";
 import { joinPages } from "./hooks.ts";
-import { LibraryPane } from "./library/LibraryPane.tsx";
+import { goHash, LibraryPane } from "./library/LibraryPane.tsx";
 import { PlaceSection } from "./PlaceSection.tsx";
 import { SettingsForm } from "./SettingsForm.tsx";
+import { UsageView } from "./Usage.tsx";
 
 /** Tên mục và hình vẽ của nó */
 const VIEWS = {
   backup: ["Backup", "M4.5 9.5v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-9M3.5 4.5h17v5h-17zM12 12v4.5m-2-2 2 2 2-2"],
   choose: ["Chọn nhóm", "m4 6.5 1.5 1.5L8 5M4 13l1.5 1.5L8 11.5M4.5 19h3M11.5 6.5H20M11.5 13H20M11.5 19H20"],
   library: ["Thư viện", "M12 6.5c-2-1.6-4.7-2-8-2v13c3.3 0 6 .4 8 2 2-1.6 4.7-2 8-2v-13c-3.3 0-6 .4-8 2zM12 6.5v13"],
+  usage: ["Dung lượng", "M12 4c4.1 0 7.5 1.1 7.5 2.5S16.1 9 12 9 4.5 7.9 4.5 6.5 7.9 4 12 4zM4.5 6.5v11C4.5 18.9 7.9 20 12 20s7.5-1.1 7.5-2.5v-11M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"],
   place: ["Nơi lưu", "M3.5 6.5a1 1 0 0 1 1-1H9l2 2.5h8.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"],
   content: ["Nội dung lưu", "M6 3.5h8l4.5 4.5v12.5H6zM14 3.5V8h4.5M9 12.5h6.5M9 16h6.5"],
   auto: ["Tự động backup", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2"],
@@ -22,7 +24,7 @@ const VIEWS = {
   more: ["Khác", "M4 8h8M17 8h3M14.5 5.5v5M4 16h3M12 16h8M9.5 13.5v5"],
 } as const;
 type View = keyof typeof VIEWS;
-const GROUPS: [string, View[]][] = [["Bản backup", ["backup", "choose", "library"]], ["Cài đặt", ["place", "content", "auto", "zalo", "photos", "more"]]];
+const GROUPS: [string, View[]][] = [["Bản backup", ["backup", "choose", "library", "usage"]], ["Cài đặt", ["place", "content", "auto", "zalo", "photos", "more"]]];
 
 /** Mục đang mở nằm trong địa chỉ, để nút Quay lại và tải lại trang vẫn đúng chỗ. Thư viện kèm cả cuộc và ngày: #library/g_1/2026-12-22 */
 function where() {
@@ -52,14 +54,15 @@ function Page() {
         <small>Phiên bản {VERSION}</small>
       </nav>
       {view === "library"
-        ? <main className="pane books"><LibraryPane first={place} /></main>
+        ? <main className="pane books"><LibraryPane first={place} go={(p) => goHash("library", place, p)} /></main>
         : (
           <main key={view} className="pane">
             <h1>{title}</h1>
             {view === "backup" && <BackupView showZalo={() => void openZalo()} choose={() => { location.hash = "choose"; }} />}
             {view === "choose" && <ConversationsView showZalo={() => void openZalo()} read={(key) => { location.hash = `library/${key}`; }} />}
+            {view === "usage" && <UsageView />}
             {view === "place" && <PlaceSection />}
-            {inSettings && view !== "place" && <SettingsForm part={view as Exclude<View, "backup" | "choose" | "library" | "place">} />}
+            {inSettings && view !== "place" && <SettingsForm part={view as Exclude<View, "backup" | "choose" | "library" | "usage" | "place">} />}
             {inSettings && <footer>ZaloKeep Pro không phải sản phẩm của Zalo. Backup chứa cả tin của người khác, hãy giữ nơi lưu này riêng tư.</footer>}
           </main>
         )}

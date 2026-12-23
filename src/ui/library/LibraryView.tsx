@@ -1,102 +1,166 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { dayOf } from "../../core/day.ts";
 import { fold } from "../../core/naming.ts";
-import { search, senderOf, type Archive, type Hit, type Want } from "../../library/library.ts";
-import { parseQuery, snippet } from "../../library/query.ts";
+import { byLikes, combine, facetOf, facets, peopleIn, shelve, sorted, type Filters, type Sort } from "../../library/browse.ts";
+import { search, senderOf, type Conv, type Hit, type Want } from "../../library/library.ts";
+import { parseQuery } from "../../library/query.ts";
 import type { Store } from "../../storage/store.ts";
 import { number, useStored } from "../hooks.ts";
-import { download, Linked, Marked, MISSING, Paged, Picture, sizeOf, vn, when } from "./parts.tsx";
+import { About, Welcome } from "./About.tsx";
+import { FilterBar, walk } from "./Filters.tsx";
+import { Paged } from "./parts.tsx";
+import { Conversations, FileRow, LinkRow, Messages, Photos } from "./Results.tsx";
 import { Timeline, type Place } from "./Timeline.tsx";
 import { useLibrary } from "./useLibrary.ts";
 import { Viewer, type Photo } from "./Viewer.tsx";
 
-const MODES: Record<Want, string> = { messages: "Tin nhắn", images: "Ảnh", files: "Tệp và link" };
-const LABEL: Record<string, string> = { sticker: "[Nhãn dán]", call: "[Cuộc gọi]", contact: "[Danh thiếp]", location: "[Vị trí]", poll: "[Bình chọn]", image: "[Ảnh]", video: "[Video]", voice: "[Tin nhắn thoại]", file: "[Tệp]" };
-const TYPE = { group: "Nhóm", user: "Cá nhân", me: "Cloud của tôi", oa: "Trang OA" };
+const MODES: Record<Want, string> = { messages: "Tin nhắn", images: "Ảnh và video", files: "Tệp", links: "Link" };
+const HINT: Record<Want, string> = { messages: "Tìm tin nhắn, tên nhóm, tên người. Không cần gõ dấu", images: "Tìm ảnh theo chữ đi kèm, người gửi", files: "Tìm theo tên tệp, người gửi", links: "Tìm theo tiêu đề, địa chỉ, người gửi" };
+const UNIT: Record<Want, string> = { messages: "tin", images: "ảnh và video", files: "tệp", links: "link" };
+const KINDS = { all: "Tất cả", group: "Nhóm", user: "Cá nhân" };
+const TABS = { all: "Tất cả", main: "Ưu tiên", other: "Khác" };
+const Glyph = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
-/** Thư viện: tìm và duyệt những gì đã lưu. Dùng chung cho side panel và trang riêng. */
-export function LibraryView({ store, first, expand }: { store: Store; first?: Place | null; expand?: (p: Place | null) => void }) {
+/** Những gì đang chọn. Nhớ theo tab, để sang mục khác rồi quay lại vẫn ở chỗ cũ. */
+interface Look { mode: Want; text: string; f: Filters; facet: string; kind: keyof typeof KINDS; /** Mục Ưu tiên, Khác trong Zalo */ tab: keyof typeof TABS; /** Mã nhãn Phân loại */ label: string; sort: Sort }
+const START: Look = { mode: "messages", text: "", f: {}, facet: "", kind: "all", tab: "all", label: "", sort: "recent" };
+const kept = (): Look => { try { return { ...START, ...JSON.parse(sessionStorage.getItem("library") ?? "{}") }; } catch { return START; } };
+
+/** 0: một cột. 1: danh sách và đoạn chat. 2: đủ chỗ cho cả cột thông tin. */
+function useRoom() {
+  const [el, ref] = useState<HTMLElement | null>(null), [room, set] = useState(0);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const see = () => set(el.clientWidth >= 1020 ? 2 : el.clientWidth >= 700 ? 1 : 0), o = new ResizeObserver(see);
+    see();
+    o.observe(el);
+    return () => o.disconnect();
+  }, [el]);
+  return [ref, room] as const;
+}
+
+/** Thư viện: tìm và duyệt những gì đã lưu. Dùng chung cho side panel và trang riêng. go: nơi đang xem nằm trong địa chỉ trang, để nút Quay lại của Chrome dùng được. */
+export function LibraryView({ store, first, go, expand }: { store: Store; first?: Place | null; go?: (p: Place | null) => void; expand?: (p: Place | null) => void }) {
   const lib = useLibrary(store), { archive } = lib;
-  const [mode, setMode] = useState<Want>("messages");
-  const [text, setText] = useState("");
-  const [only, setOnly] = useState("");
+  const [ref, room] = useRoom();
+  const [look, setLook] = useState(kept), { mode, text, f, facet, kind, tab, label, sort } = look;
   const [place, setPlace] = useState<Place | null>(first ?? null);
-  const [photo, setPhoto] = useState<{ p: Photo; at?: number } | null>(null);
-  const blur = useStored<boolean>("local", "blur");
-  useEffect(() => { if (first) setPlace(first); }, [first]);
-  const slow = useDeferredValue(text), q = useMemo(() => parseQuery(slow), [slow]);
-  const asking = !!slow.trim();
-  const hits = useMemo(() => (archive && (mode !== "messages" || asking) ? search(archive, mode, q, only || undefined) : []), [archive, mode, q, only, asking]);
-  const people = useMemo(() => (archive ? archive.convs.filter((c) => c.info.totals.messages && (!only || c.key === only)) : []), [archive, only]);
-  const named = asking && mode === "messages" && q.words.length ? people.filter((c) => q.words.every((w) => fold(c.name).includes(w))).slice(0, 5) : [];
+  const [photo, setPhoto] = useState<{ p: Photo; list?: Hit[]; at?: number } | null>(null);
+  const [info, setInfo] = useState<boolean | null>(null);
+  const blur = useStored<boolean>("local", "blur"), box = useRef<HTMLInputElement>(null);
+  const change = useCallback((x: Partial<Look>) => setLook((l) => ({ ...l, ...x })), []);
+  useEffect(() => { try { sessionStorage.setItem("library", JSON.stringify(look)); } catch { /* hết chỗ thì thôi, không nhớ */ } }, [look]);
+  useEffect(() => { if (go || first) setPlace(first ?? null); }, [first]);
+  const move = (p: Place | null) => { setPlace(p); go?.(p); };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || (e.target as Element).closest?.("input, textarea, select")) return;
+      e.preventDefault();
+      box.current?.focus();
+      box.current?.select();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+
+  // Bộ lọc nhớ từ trước có thể trỏ tới cuộc không có trong kho này (vừa đổi nơi lưu)
+  useEffect(() => { if (archive && f.conv && !archive.byKey.has(f.conv)) change({ f: {} }); }, [archive, f.conv]);
+  // Đi tới kết quả bên cạnh thì dòng đó trong danh sách cũng phải nhìn thấy được
+  useEffect(() => { document.querySelector(".results [aria-current=true]")?.scrollIntoView({ block: "nearest" }); }, [place]);
+
+  const slow = useDeferredValue(text), typed = useMemo(() => parseQuery(slow), [slow]), q = useMemo(() => combine(typed, f), [typed, f]);
+  const asking = !!slow.trim() || f.who !== undefined || !!f.since || !!f.until || !!f.liked;
+  const found = useMemo(() => (archive && (mode !== "messages" || asking) ? search(archive, mode, q, f.conv) : []), [archive, mode, q, f.conv, asking]);
+  const groups = useMemo(() => (mode === "files" || mode === "links" ? facets(found) : []), [found, mode]);
+  const chosen = groups.some(([g]) => g === facet) ? facet : "";
+  const hits = useMemo(() => { const l = chosen ? found.filter((h) => facetOf(h) === chosen) : found; return f.liked ? byLikes(l) : l; }, [found, chosen, f.liked]);
+  const convs = useMemo(() => archive?.convs.filter((c) => c.info.totals.messages) ?? [], [archive]);
+  const people = useMemo(() => peopleIn(f.conv ? convs.filter((c) => c.key === f.conv) : convs), [convs, f.conv]);
+  const shelves = useMemo(() => shelve(archive?.folders ?? null, convs), [archive, convs]);
+  const liked = useMemo(() => convs.some((c) => [...c.days.values()].some((d) => d.some((r) => r.r))), [convs]);
+  const tagged = shelves.labels.find((l) => l.id === label), split = shelves.other.size > 0;
+  const listed = useMemo(() => sorted(convs.filter((c) => (f.conv ? c.key === f.conv : (kind === "all" || c.type === kind) && (!split || tab === "all" || shelves.other.has(c.key) === (tab === "other")) && (!tagged || tagged.keys.has(c.key)))), sort, shelves.pinned), [convs, f.conv, kind, tab, tagged, split, sort, shelves]);
+  const named = asking && mode === "messages" && typed.words.length ? convs.filter((c) => (!f.conv || c.key === f.conv) && typed.words.every((w) => fold(c.name).includes(w))).slice(0, 5) : [];
+  // Số đếm ở các thẻ còn lại tính sau, để gõ chữ không bị khựng
+  const [counts, setCounts] = useState<Partial<Record<Want, number>>>({});
+  useEffect(() => {
+    if (!archive) return;
+    const t = setTimeout(() => setCounts(Object.fromEntries((Object.keys(MODES) as Want[]).filter((m) => m !== "messages" || asking).map((m) => [m, search(archive, m, q, f.conv).length]))), 250);
+    return () => clearTimeout(t);
+  }, [archive, q, f.conv, asking]);
 
   if (lib.problem) return <div className="gate"><p className="bad" role="alert">{lib.problem}</p><button onClick={lib.reload}>Thử lại</button></div>;
   if (!archive) return <div className="gate">{lib.loading ? <><p>Đang đọc kho lần đầu, {number(lib.loading.done)}/{number(lib.loading.total)} cuộc trò chuyện…</p><progress max={lib.loading.total} value={lib.loading.done} /></> : <p>{lib.accounts.length ? "Đang đọc kho…" : "Kho chưa có gì. Hãy chạy Backup hôm nay trước."}</p>}</div>;
 
-  const conv = place && archive.byKey.get(place.conv);
+  const tz = archive.timezone, today = dayOf(Date.now(), tz), conv = place && archive.byKey.get(place.conv);
   const photoOf = (h: Hit): Photo => ({ conv: h.conv, day: h.day, id: h.row.id, item: h.item!, sender: senderOf(h), ts: h.row.t, text: h.row.s });
-  const step = photo?.at === undefined ? undefined : (n: number) => { const i = photo.at! + n; if (hits[i]?.item) setPhoto({ p: photoOf(hits[i]), at: i }); };
-  const viewer = photo && <Viewer photo={photo.p} root={archive.root} store={store} tz={archive.timezone} close={() => setPhoto(null)} step={step} show={photo.at === undefined ? undefined : () => { setPlace({ conv: photo.p.conv.key, day: photo.p.day, id: photo.p.id }); setPhoto(null); }} />;
-  const go = (h: Hit) => setPlace({ conv: h.conv.key, day: h.day, id: h.row.id });
+  const zoom = (list: Hit[], at: number) => { if (list[at]?.item) setPhoto({ p: photoOf(list[at]), list, at }); };
+  const to = (h: Hit) => move({ conv: h.conv.key, day: h.day, id: h.row.id });
+  const all = (want: Want, key?: string) => { move(null); change({ mode: want, text: "", facet: "", f: key ? { conv: key } : {} }); };
+  const inside = (c: Conv) => { change({ mode: "messages", text: "", facet: "", f: { conv: c.key } }); if (!room) move(null); setTimeout(() => box.current?.focus()); };
+  const wide = room > 0 && (mode === "messages" || !!conv), aside = !!conv && (info ?? room === 2);
+  // Đang đứng ở kết quả thứ mấy, để đi tới kết quả bên cạnh mà không phải quay lại danh sách
+  const at = conv && place.id && (mode !== "messages" || asking) ? hits.findIndex((h) => h.row.id === place.id && h.conv.key === place.conv) : -1;
+  const beside = (n: number) => { let i = at + n; while (hits[i] && hits[i]!.row.id === place!.id) i += n; if (hits[i]) to(hits[i]!); };
+  const bar = conv && (
+    <>
+      {at >= 0 && hits.length > 1 && <span className="steps"><button className="icon" aria-label="Kết quả trước" title="Kết quả trước" disabled={at === 0} onClick={() => beside(-1)}><Glyph d="M6 14.5l6-6 6 6" /></button><small>{number(at + 1)}/{number(hits.length)}</small><button className="icon" aria-label="Kết quả sau" title="Kết quả sau" disabled={at === hits.length - 1} onClick={() => beside(1)}><Glyph d="M6 9.5l6 6 6-6" /></button></span>}
+      <button className="icon" aria-label="Tìm trong cuộc này" title="Tìm trong cuộc này" onClick={() => inside(conv)}><Glyph d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l4.5 4.5" /></button>
+      <button className="icon" aria-label="Lịch, ảnh và tệp của cuộc này" title="Lịch, ảnh và tệp của cuộc này" aria-expanded={aside} onClick={() => setInfo(!aside)}><Glyph d="M4 5h16v14H4zM14.5 5v14M17 9h.5M17 12h.5" /></button>
+    </>
+  );
+  const none = asking || f.conv ? "Không tìm thấy gì. Thử bớt chữ, hoặc bỏ bộ lọc." : `Kho chưa có ${UNIT[mode]} nào.`;
 
   return (
-    <div className={`library ${blur ? "blur" : ""}`}>
-      {conv && <Timeline key={`${conv.key}/${place.day}/${place.id}`} archive={archive} conv={conv} place={place} words={place.id ? q.words : []} back={() => setPlace(null)} view={(p) => setPhoto({ p })} />}
+    <div ref={ref} className={`library room${room} ${wide ? "split" : ""} ${blur ? "blur" : ""}`} onKeyDown={(e) => { if (!(e.target as Element).closest(".flow, .about, .welcome, .menu, dialog, select")) walk(e, ".results .conv, .results .name"); }}>
       {/* Giữ nguyên kết quả và chỗ cuộn khi mở một tin rồi quay lại */}
-      <div className="finder" hidden={!!conv}>
-        <div className="tools">
-          <input type="search" placeholder={mode === "files" ? "Tìm tên tệp, đuôi tệp, địa chỉ" : mode === "images" ? "Tìm ảnh theo chữ đi kèm, người gửi" : "Tìm trong tin nhắn, không cần gõ dấu"} aria-label="Tìm trong kho" value={text} onChange={(e) => setText(e.target.value)} />
-          <div className="filters" role="group" aria-label="Xem">{(Object.keys(MODES) as Want[]).map((m) => <button key={m} aria-pressed={m === mode} onClick={() => setMode(m)}>{MODES[m]}</button>)}</div>
-          <div className="row options">
-            <select aria-label="Cuộc trò chuyện" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">Mọi cuộc trò chuyện</option>{archive.convs.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}</select>
-            {lib.accounts.length > 1 && <select aria-label="Tài khoản" value={archive.account} onChange={(e) => { setOnly(""); setPlace(null); lib.choose(e.target.value); }}>{lib.accounts.map((a) => <option key={a} value={a}>Tài khoản …{a.slice(-4)}</option>)}</select>}
-            <button aria-pressed={!!blur} title="Che chữ và ảnh khi chia sẻ màn hình; rê chuột vào để xem" onClick={() => void chrome.storage.local.set({ blur: !blur })}>Làm mờ</button>
-            {expand && <button onClick={() => expand(place)}>Mở rộng</button>}
-          </div>
-          <details className="tips"><summary>Cách lọc</summary><p>Gõ thêm vào ô tìm: <code>người:"Trần B"</code> <code>nhóm:"gia đình"</code> <code>có:ảnh</code> (video, tệp, link, thoại) <code>từ:01/12/2026</code> <code>trước:12/2026</code> <code>ngày:22/12/2026</code>. Đặt cụm từ trong ngoặc kép để tìm đúng cụm.</p></details>
-          {archive.broken.length > 0 && <p className="hint">{number(archive.broken.length)} file trong kho không đọc được, ví dụ {archive.broken[0]}.</p>}
+      <div className="tools" hidden={!!conv && !room}>
+        <div className="line first">
+          <input ref={box} type="search" placeholder={HINT[mode]} aria-label="Tìm trong kho" value={text} onChange={(e) => change({ text: e.target.value })} />
+          {lib.accounts.length > 1 && <select aria-label="Tài khoản" value={archive.account} onChange={(e) => { move(null); setLook(START); lib.choose(e.target.value); }}>{lib.accounts.map((a) => <option key={a} value={a}>Tài khoản …{a.slice(-4)}</option>)}</select>}
+          <button className="icon" aria-pressed={!!blur} aria-label="Làm mờ nội dung" title="Che chữ và ảnh khi chia sẻ màn hình; rê chuột vào để xem" onClick={() => void chrome.storage.local.set({ blur: !blur })}><Glyph d={blur ? "M4 4l16 16M9.9 5.8A9.6 9.6 0 0 1 12 5.5c5 0 8.5 6.5 8.5 6.5a16 16 0 0 1-2.6 3.3M6.4 7.6A16 16 0 0 0 3.5 12S7 18.5 12 18.5a9 9 0 0 0 4-1" : "M3.5 12S7 5.5 12 5.5 20.5 12 20.5 12 17 18.5 12 18.5 3.5 12 3.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"} /></button>
+          {expand && <button className="icon" aria-label="Mở ở tab riêng" title="Mở ở tab riêng, rộng hơn" onClick={() => expand(place)}><Glyph d="M13.5 4.5h6v6M10.5 19.5h-6v-6M19.5 4.5l-7 7M4.5 19.5l7-7" /></button>}
         </div>
-
-        {mode === "messages" && !asking && (people.length ? (
-          <ul className="list">{people.map((c) => <li key={c.key}><button className="name" onClick={() => setPlace({ conv: c.key })}><span className="veil">{c.name}</span><small>{TYPE[c.type]}, {number(c.info.totals.messages)} tin{c.info.totals.images > 0 && `, ${number(c.info.totals.images)} ảnh`}{c.info.newest && `, tới ${vn(c.info.newest.time)}`}</small></button></li>)}</ul>
-        ) : <p className="hint">Kho chưa có tin nhắn nào.</p>)}
-
-        {(mode !== "messages" || asking) && <p className="hint" role="status">{hits.length ? `${number(hits.length)} ${mode === "images" ? "ảnh" : mode === "files" ? "tệp và link" : "tin"}` : asking ? "Không tìm thấy gì. Thử bớt chữ, hoặc bỏ bộ lọc." : `Kho chưa có ${mode === "images" ? "ảnh" : "tệp hay link"} nào.`}</p>}
-        {named.length > 0 && <ul className="list">{named.map((c) => <li key={c.key}><button className="name" onClick={() => setPlace({ conv: c.key })}><span className="veil"><Marked text={c.name} words={q.words} /></span><small>{TYPE[c.type]}, mở cuộc trò chuyện này</small></button></li>)}</ul>}
-        {mode === "messages" && asking && <Paged list={hits} size={60}>{(part) => <ul className="list hits">{part.map((h) => <li key={h.conv.key + h.row.id}><button className="name" onClick={() => go(h)}><small><b className="veil">{senderOf(h)}</b> trong <b className="veil">{h.conv.name}</b>, {when(h.row.t, archive.timezone)}</small><span className="veil"><Marked text={snippet(h.row.s, q.words) || LABEL[h.row.k] || ""} words={q.words} /></span></button></li>)}</ul>}</Paged>}
-        {mode === "images" && <Photos hits={hits} archive={archive} store={store} open={(h, at) => setPhoto({ p: photoOf(h), at })} />}
-        {mode === "files" && <Paged list={hits} size={60}>{(part) => <ul className="list hits">{part.map((h, i) => <FileRow key={h.conv.key + h.row.id + i} h={h} archive={archive} store={store} words={q.words} go={() => go(h)} />)}</ul>}</Paged>}
+        <div className="tabs" role="group" aria-label="Xem">{(Object.keys(MODES) as Want[]).map((m) => <button key={m} aria-pressed={m === mode} onClick={() => { change({ mode: m, facet: "" }); if (m !== mode) move(null); }}>{MODES[m]}{counts[m] !== undefined && (m !== "messages" || asking) && <small>{number(counts[m]!)}</small>}</button>)}</div>
+        <FilterBar f={f} set={(x) => change({ f: x })} convs={convs} people={people} today={today} liked={liked}>
+          <details className="tips"><summary>Lọc bằng cách gõ</summary><p>Gõ thêm vào ô tìm: <code>người:"Trần B"</code> <code>nhóm:"gia đình"</code> <code>có:ảnh</code> (video, tệp, link, thoại, thích) <code>từ:01/12/2026</code> <code>trước:12/2026</code> <code>ngày:22/12/2026</code>. Đặt cụm từ trong ngoặc kép để tìm đúng cụm.</p></details>
+        </FilterBar>
       </div>
-      {viewer}
+      <div className="panes">
+        <div className="results" hidden={!!conv && !room}>
+          {archive.broken.length > 0 && <p className="hint">{number(archive.broken.length)} file trong kho không đọc được, ví dụ {archive.broken[0]}.</p>}
+          {mode === "messages" && !asking && (
+            <>
+              {f.conv ? <p className="hint">Gõ chữ cần tìm trong cuộc này, hoặc bấm vào để đọc.</p> : (
+                <><div className="line order">
+                  {split ? <span className="filters" role="group" aria-label="Mục trong Zalo">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => <button key={k} aria-pressed={k === tab} onClick={() => change({ tab: k })}>{TABS[k]}</button>)}</span>
+                    : <span className="filters" role="group" aria-label="Loại cuộc trò chuyện">{(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => <button key={k} aria-pressed={k === kind} onClick={() => change({ kind: k })}>{KINDS[k]}</button>)}</span>}
+                  <select aria-label="Sắp xếp" value={sort} onChange={(e) => change({ sort: e.target.value as Sort })}><option value="recent">Mới nhất</option><option value="most">Nhiều tin nhất</option><option value="name">Tên A đến Z</option></select>
+                </div>
+                {(split || shelves.labels.length > 0) && <div className="filters" role="group" aria-label="Loại và nhãn">
+                  {split && (["group", "user"] as const).map((k) => <button key={k} aria-pressed={k === kind} onClick={() => change({ kind: k === kind ? "all" : k })}>{KINDS[k]}</button>)}
+                  {shelves.labels.map((l) => <button key={l.id} aria-pressed={l === tagged} onClick={() => change({ label: l === tagged ? "" : l.id })}><i className="tag" style={l.color ? { background: l.color } : undefined} />{l.name}</button>)}
+                </div>}</>
+              )}
+              {listed.length ? <Conversations list={listed} shelves={shelves} at={conv?.key} tz={tz} today={today} open={(c) => move({ conv: c.key })} /> : <p className="hint">{convs.length ? "Không có cuộc nào khớp các mục đang chọn." : "Kho chưa có tin nhắn nào."}</p>}
+            </>
+          )}
+          {named.length > 0 && <><h2>Cuộc trò chuyện</h2><Conversations list={named} shelves={shelves} at={conv?.key} words={typed.words} tz={tz} today={today} open={(c) => move({ conv: c.key })} /></>}
+          {(mode !== "messages" || asking) && (
+            <>
+              {groups.length > 0 && <div className="filters" role="group" aria-label={mode === "files" ? "Loại tệp" : "Trang web"}>{groups.map(([g, n]) => <button key={g} aria-pressed={g === chosen} onClick={() => change({ facet: g === chosen ? "" : g })}>{g} {number(n)}</button>)}</div>}
+              <p className="hint" role="status">{hits.length ? `${number(hits.length)} ${UNIT[mode]}${f.liked && mode !== "images" ? ", nhiều lượt thích nhất trước" : ""}` : none}</p>
+            </>
+          )}
+          {mode === "messages" && asking && <Messages hits={hits} at={place} words={typed.words} tz={tz} go={to} />}
+          {mode === "images" && <Photos hits={hits} liked={!!f.liked} archive={archive} store={store} open={(n) => zoom(hits, n)} />}
+          {(mode === "files" || mode === "links") && <Paged list={hits} size={60}>{(part) => <ul className="list">{part.map((h, i) => { const p = { h, archive, words: typed.words, go: () => to(h), on: h.row.id === place?.id && h.conv.key === place.conv }; return h.link ? <LinkRow key={h.conv.key + h.row.id + i} {...p} /> : <FileRow key={h.conv.key + h.row.id + i} {...p} store={store} />; })}</ul>}</Paged>}
+        </div>
+        {conv ? <Timeline key={`${conv.key}/${place.day}/${place.id}`} archive={archive} conv={conv} place={place} words={place.id ? typed.words : []} back={wide && mode === "messages" ? undefined : () => move(null)} view={(p) => setPhoto({ p })} bar={bar} noCalendar />
+          : wide && <Welcome archive={archive} store={store} open={zoom} all={(w) => all(w)} />}
+        {aside && <About archive={archive} conv={conv!} store={store} at={place!.day ?? [...conv!.days.keys()].at(-1) ?? today} pick={(day) => { move({ conv: conv!.key, day }); if (!room) setInfo(false); }} open={zoom} go={(h) => { to(h); if (!room) setInfo(false); }} all={(w) => { if (!room) setInfo(null); all(w, conv!.key); }} close={() => setInfo(false)} />}
+      </div>
+      {photo && <Viewer photo={photo.p} root={archive.root} store={store} tz={tz} close={() => setPhoto(null)} count={photo.list && `${number(photo.at! + 1)}/${number(photo.list.length)}`} step={photo.list && ((n) => zoom(photo.list!, photo.at! + n))} show={photo.list && (() => { setPhoto(null); if (!room) setInfo(false); move({ conv: photo.p.conv.key, day: photo.p.day, id: photo.p.id }); })} />}
     </div>
-  );
-}
-
-function Photos({ hits, archive, store, open }: { hits: Hit[]; archive: Archive; store: Store; open: (h: Hit, at: number) => void }) {
-  return (
-    <Paged list={hits} size={60}>
-      {(part) => {
-        const groups: { title: string; from: number; list: Hit[] }[] = [];
-        part.forEach((h, i) => { const title = h.rank ? "Khớp với chữ xung quanh ảnh" : `Tháng ${Number(h.day.slice(5, 7))}/${h.day.slice(0, 4)}`; const g = groups.at(-1); if (g?.title === title) g.list.push(h); else groups.push({ title, from: i, list: [h] }); });
-        return groups.map((g) => (
-          <section key={g.title + g.from} className="album">
-            <h2>{g.title}</h2>
-            <div className="photos">{g.list.map((h, i) => <button key={h.item!.path} title={`${senderOf(h)}, ${h.conv.name}, ${when(h.row.t, archive.timezone)}`} onClick={() => open(h, g.from + i)}><Picture store={store} path={archive.root + h.item!.path} alt={`Ảnh của ${senderOf(h)}, ${when(h.row.t, archive.timezone)}`} fit /></button>)}</div>
-          </section>
-        ));
-      }}
-    </Paged>
-  );
-}
-
-function FileRow({ h, archive, store, words, go }: { h: Hit; archive: Archive; store: Store; words: string[]; go: () => void }) {
-  const x = h.item, kind = { image: "Ảnh", video: "Video", voice: "Tin nhắn thoại", file: "Tệp" };
-  return (
-    <li className="file">
-      <div>
-        <span className="veil">{x ? <Marked text={x.name ?? kind[x.kind]} words={words} /> : <><Marked text={h.row.l!.title ?? ""} words={words} /> <Linked text={h.row.l!.url} words={words} /></>}</span>
-        <small>{x && (x.status === "saved" ? sizeOf(x.size) : MISSING[x.status])} <b className="veil">{senderOf(h)}</b> trong <b className="veil">{h.conv.name}</b>, {when(h.row.t, archive.timezone)}</small>
-      </div>
-      <div className="row">{x?.path && <button onClick={() => void download(store, archive.root + x.path, x.name)}>Tải về</button>}<button onClick={go}>Xem tin</button></div>
-    </li>
   );
 }

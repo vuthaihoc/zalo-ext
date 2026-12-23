@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.8.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.11.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -274,6 +274,9 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Ảnh: lưới, lọc, xem đoạn chat quanh ảnh, làm mờ.
 - [x] Tệp và link.
 - [x] Tìm không dấu, có bộ lọc `người: nhóm: có: từ: trước: ngày:`.
+- [x] Thiết kế lại cho dễ dùng (0.10.0): hai đến ba cột, ba nút lọc, bốn thẻ có số đếm, đi giữa các kết quả, xem video, mở tệp tại chỗ. `src/library/browse.ts`, `src/ui/library/`.
+- [x] Lượt thích (0.11.0): đọc cùng tin, ghi bù cho tin cũ theo mốc `reactedAt`, hiện dưới tin, lọc và xếp theo số lượt. `src/core/reactions.ts`, `lateReactions` trong `src/engine/backup.ts`. **Chờ tài khoản thật.**
+- [x] Ưu tiên, Khác, ghim, nhãn (0.11.0): ghi `folders.json` mỗi lượt, Thư viện lọc theo. **Chờ tài khoản thật.**
 - [ ] Tải bản ảnh sạch (gỡ metadata), xuất ZIP.
 - [ ] "Quét lại ảnh": dựng lại mục lục từ EXIF khi mất file ngày.
 
@@ -301,6 +304,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Trang hướng dẫn tạo khoá S3/R2/MinIO kèm policy mẫu.
 - [ ] Rà soát bảo mật: khoá không lọt vào log, nhật ký, hay trang Zalo.
 - [x] Nút xoá mục lục Thư viện trên máy.
+- [x] Mục Dung lượng: bản backup theo từng loại, và phần extension chiếm trên máy (0.9.0). `src/ui/Usage.tsx`, `src/core/usage.ts`.
 - [ ] Nâng cấp `schemaVersion`.
 - [ ] Đọc **điều khoản sử dụng của Zalo** (chưa rà trong tài liệu này) và quyết định cách phát hành.
 - [ ] Hồ sơ Web Store: chính sách riêng tư, cam kết Limited Use, giải trình từng quyền, tên và biểu tượng không gây nhầm với Zalo.

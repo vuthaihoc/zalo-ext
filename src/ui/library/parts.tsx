@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { highlight } from "../../library/query.ts";
+import { readKept } from "../../library/keep.ts";
 import type { Store } from "../../storage/store.ts";
 
 export const vn = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
@@ -12,7 +13,13 @@ export function when(ts: number, tz: string, full = true) {
   return f.format(ts);
 }
 export const longDay = (day: string) => { const s = new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC", weekday: "long" }).format(Date.parse(day)); return `${s[0]!.toUpperCase()}${s.slice(1)}, ${vn(day)}`; };
-export const sizeOf = (n: number | undefined) => (n === undefined ? "" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB`);
+const UNITS: [string, number][] = [["GB", 1024 ** 3], ["MB", 1024 ** 2]];
+export function sizeOf(n: number | undefined) {
+  if (n === undefined) return "";
+  // 1.023 MB thì ghi là 1 GB, cho khỏi phải đọc số bốn chữ số
+  const [unit, one] = UNITS.find(([, one]) => n >= one * 0.9995) ?? ["KB", 1024];
+  return `${unit === "KB" ? Math.max(1, Math.round(n / one)) : (n / one).toLocaleString("vi-VN", { maximumFractionDigits: unit === "GB" ? 2 : 1 })} ${unit}`;
+}
 export const MISSING = { pending: "Chưa tải", expired: "Zalo không còn file này", skipped: "Không lưu theo cài đặt", failed: "Tải lỗi", saved: "Không thấy file trong kho" };
 
 export const Marked = ({ text, words }: { text: string; words: string[] }) => <>{words.length ? highlight(text, words).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text)) : text}</>;
@@ -41,7 +48,7 @@ export function useFile(store: Store, path: string | undefined, on = true) {
   useEffect(() => {
     if (!path || !on) return;
     let alive = true, made: string | undefined;
-    store.read(path).then((b) => { if (!alive) return; if (b) made = URL.createObjectURL(b); set(made ?? null); }, () => { if (alive) set(null); });
+    readKept(store, path).then((b) => { if (!alive) return; if (b) made = URL.createObjectURL(b); set(made ?? null); }, () => { if (alive) set(null); });
     return () => { alive = false; if (made) URL.revokeObjectURL(made); set(undefined); };
   }, [store, path, on]);
   return url;
@@ -71,6 +78,17 @@ export async function download(store: Store, path: string, name?: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return true;
+}
+
+/** Loại Chrome tự xem được. HTML và SVG không có ở đây, vì mở ra là chạy mã trong đó với quyền của extension. */
+const VIEWABLE: Record<string, string> = { pdf: "application/pdf", txt: "text/plain;charset=utf-8", md: "text/plain;charset=utf-8", csv: "text/plain;charset=utf-8", json: "text/plain;charset=utf-8", log: "text/plain;charset=utf-8", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", mp4: "video/mp4" };
+const typeOf = (path: string) => VIEWABLE[/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? ""];
+export const viewable = (path: string) => !!typeOf(path);
+/** Xem ngay ở tab mới, không phải tải về. */
+export async function openFile(store: Store, path: string) {
+  const b = await store.read(path);
+  if (b) await chrome.tabs.create({ url: URL.createObjectURL(new Blob([b], { type: typeOf(path) })) });
+  return !!b;
 }
 
 /** Danh sách dài: hiện thêm mỗi khi cuộn gần tới cuối. */

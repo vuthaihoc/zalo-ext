@@ -1,3 +1,4 @@
+import { emojiOf } from "./reactions.ts";
 import type { DayFile, Media, Message } from "./types.ts";
 
 const TYPE = { user: "Cá nhân", group: "Nhóm", me: "Cloud của tôi", oa: "Tài khoản OA" };
@@ -37,6 +38,10 @@ export function toMarkdown(day: DayFile) {
     const about = [x.link?.title, x.link?.description].filter((s) => s && !x.text.includes(s)).join(" · ");
     if (about) lines.push(`> ${escapeText(about.replace(/\s*\n\s*/g, " "))}`);
     for (const f of x.media ?? []) lines.push(mediaLine(f));
+    if (x.reactions?.length) lines.push("", x.reactions.map((r) => {
+      const who = Object.entries(r.by), shown = who.slice(0, 10).map(([uid, n]) => name(uid) + (n > 1 ? ` ×${n}` : ""));
+      return `${escapeInline(emojiOf(r.icon))} ${shown.join(", ")}${who.length > 10 ? ` và ${who.length - 10} người khác` : ""}`;
+    }).join(" · "));
     return lines.join("\n");
   });
   return `# ${escapeInline(day.conversation.name)}, ${d}/${m}/${y}\n\n> ${head}\n\n${blocks.join("\n\n")}\n`;

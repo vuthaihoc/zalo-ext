@@ -170,11 +170,18 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
 | Chế độ | Nội dung |
 |---|---|
 | **Tin nhắn** | Danh sách cuộc trò chuyện → dòng thời gian, lịch tháng tô đậm ngày có tin, nhảy đến ngày |
-| **Ảnh** | Lưới ảnh chung mọi cuộc trò chuyện; lọc theo người gửi, nhóm, thời gian; bấm ảnh để xem đoạn chat quanh nó |
-| **File & link** | Danh sách file, link; lọc theo đuôi file, tên miền |
+| **Ảnh và video** | Lưới chung mọi cuộc trò chuyện; bấm để xem lớn, rồi mở đoạn chat quanh nó |
+| **Tệp** | Danh sách tệp và tin thoại; lọc theo đuôi tệp; mở xem ngay loại Chrome đọc được |
+| **Link** | Mọi link, kể cả link gõ trong câu; lọc theo trang web |
 | **Tìm kiếm** | Không phân biệt dấu và hoa thường: gõ `hoa don` ra "hoá đơn" |
 
+- **Bố cục theo bề rộng**: hẹp thì một cột; vừa thì danh sách và đoạn chat; rộng thì thêm cột thông tin (lịch, ảnh, tệp, link của cuộc đang mở). Khi chưa mở cuộc nào, chỗ giữa cho biết kho có gì.
+- **Ba nút lọc** dùng chung cho cả bốn chế độ: cuộc trò chuyện, người gửi, thời gian. Người gửi chọn theo mã, nên đổi tên hay trùng tên vẫn đúng.
+- **Đi giữa các kết quả** ngay trong đoạn chat. Nơi đang xem nằm trong địa chỉ trang, nên nút Quay lại của Chrome dùng được. Chữ đang tìm và bộ lọc thì không ghi vào địa chỉ, để không lọt vào lịch sử duyệt web.
+- Tệp HTML và SVG không có nút Mở, vì mở ra là chạy mã trong đó với quyền của extension.
 - Bộ lọc gõ nhanh: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `trước:12/2026`, `từ:01/11/2026`, `ngày:22/12/2026`. Gõ không dấu, hoặc `from: in: has: before: after: on:` cũng được.
+- **Lượt thích** hiện dưới tin, số đếm như Zalo; bấm để xem ai đã thả. Nút "Nhiều lượt thích" lọc và xếp theo số lượt, gõ `có:thích` cũng được.
+- **Ưu tiên, Khác, nhãn Phân loại**: danh sách cuộc trò chuyện lọc được như trong Zalo, cuộc đã ghim đứng đầu khi xếp theo mới nhất. Chỉ hiện mục và nhãn nào có cuộc nằm trong kho.
 - Tìm ảnh theo **chữ đi kèm**: chú thích, tin nhắn ngay trước/sau, tên người gửi, tên nhóm.
 - Chạy được trên máy mới: chọn cùng kho rồi mở Thư viện, không cần Zalo.
 - Nút **làm mờ nội dung** khi chia sẻ màn hình.
@@ -193,6 +200,12 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 - Tin hiện trong một khung của extension, mã của trang Zalo không đọc được.
 - Lần đầu với thư mục trên máy, Chrome hỏi quyền ở một tab riêng. Chọn "Cho phép mỗi lần truy cập" thì không hỏi lại.
 - Tắt được trong Cài đặt.
+
+### 4.6c Dung lượng
+
+- **Bản backup:** tổng và từng loại (ảnh, video, thoại, tệp, tin nhắn, nhật ký). Đếm từ danh sách file của nơi lưu, không đọc nội dung. File khác của người dùng nằm chung thư mục thì không tính.
+- **Extension trên máy này:** mục lục Thư viện (xoá được), phần đang giữ tạm, chương trình, cài đặt.
+- Nhớ lần đếm trước để hiện ngay, và tự đếm lại khi đã có lượt backup mới hơn.
 
 ### 4.7 Ngoài phạm vi
 
@@ -299,6 +312,7 @@ Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi 
 └── 1234567890123456789/                       ← id tài khoản Zalo (hỗ trợ nhiều tài khoản)
     ├── backup.json                            ← phiên bản cấu trúc, múi giờ, tuỳ chọn
     ├── conversations.json                     ← mục lục mọi cuộc trò chuyện
+    ├── folders.json                           ← mục Khác, ghim, nhãn như trong Zalo
     ├── conversations/
     │   ├── u_2233445566778899001__nguyen-van-an/
     │   │   ├── info.json
@@ -406,7 +420,7 @@ Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi 
         "messageIds": ["6412345678901234001"],
         "text": "Hoá đơn tiền điện tháng này đây nhé @Tôi"
       },
-      "reactions": [{ "icon": "/-strong", "count": 2 }]
+      "reactions": [{ "icon": "/-strong", "by": { "1112223334445556667": 2 } }]
     },
     {
       "id": "6412345678901235999",
@@ -493,11 +507,14 @@ Ok để tối chuyển khoản
 
 `history` ghi lần lùi về tin cũ gần nhất: tới ngày nào (`from`), vì sao dừng (`end`), nối liền tới ngày nào (`at`) và lúc đó lưu những loại nội dung nào (`kept`). Lần sau chỉ lấy phần mới; nếu người dùng bật thêm loại nội dung hoặc nâng mức dung lượng thì đi lại từ đầu.
 
+`reactedAt`: đã ghi mọi lượt thích tới lúc này (ms). Lượt sau chỉ hỏi Zalo những tin có lượt thích thay đổi từ một giờ trước mốc này.
+
 `end`: `end` (hết tin trên máy chủ), `limit` (tới mốc ngày đã chọn), `local` (chỉ có tin trên máy này, như chat cá nhân), `stuck` (Zalo không trả thêm hoặc chưa nối liền).
 
-### 7.4 `conversations.json` và `backup.json`
+### 7.4 `conversations.json`, `folders.json` và `backup.json`
 
 - `conversations.json`: mảng rút gọn của mọi `info.json` (id, loại, tên, thư mục, tin cuối, khoảng đã lưu, tổng số). Mở Thư viện chỉ cần tải một file.
+- `folders.json`: `other` (mục Khác), `pinned` (đã ghim), `labels` (nhãn: `id`, `name`, `color`, `conversations`), đều theo mã `g_…`, `u_…`. Ghi lại khi có thay đổi. Phần nào Zalo không cho đọc thì giữ như lần trước.
 - `backup.json`: `schemaVersion`, `timezone`, định dạng (JSON/MD), kiểu chia ảnh, ngày tạo, danh sách máy đã ghi vào kho.
 
 ### 7.5 Mục lục tìm kiếm

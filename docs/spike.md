@@ -137,6 +137,18 @@ Tìm được khi đọc mã Zalo Web và thử trong trang thật với phiên 
 - Khung của extension đặt trong trang Zalo không xin quyền thư mục được, Chrome báo lỗi. Phải mở một tab riêng để hỏi.
 - Quyền "lần này" mất ngay khi tab cuối của extension đóng, khung trong trang Zalo không giữ được quyền. Vì vậy tab hỏi quyền không tự đóng.
 
+### Lượt thích, mục Khác, ghim, nhãn (cho bản 0.11.0)
+
+Tìm được khi đọc mã Zalo Web và thử trong trang thật với dữ liệu giả. **Chưa chạy với tài khoản thật.**
+
+- Lượt thích nằm ở bảng `Reaction.Reaction`, khoá là `rMsgId`, không nằm trong tin. Mỗi dòng có `reactions: { <uid>: { <loại>: <số lần> } }`; uid `0` là chính mình, loại `-1` là đã bỏ thích, số lần có thể là chữ như `"9k+"`.
+- `rClientMsgId` là mã phía người gửi, cũng là giờ gửi, nên biết được tin nằm ở file ngày nào. Đồng hồ máy gửi lệch thì có thể sang ngày bên cạnh.
+- `lastUpdate` đổi mỗi khi có người thả hay bỏ. Bản backup dựa vào đó để tìm lượt thích tới sau cho tin cũ.
+- Tên biểu tượng lấy từ `reactionMsgInfo` trong cấu hình và bảng `Reaction.LiveEmoji`.
+- Lượt thích chỉ tới qua luồng tin trực tiếp. Hàm tải tin cũ từ máy chủ không nhắc gì tới lượt thích, nên tin rất cũ có thể không có.
+- Mục Khác: đối tượng có `isArchivedChat` và `getCurrentListArchivedChat`. Hàm đầu báo lỗi khi Zalo chưa mở xong, nên mỗi phần phải đọc riêng.
+- Ghim: `getListPinnedConversation`. Nhãn: bảng `Core.Label`, thành viên có thể là chữ hoặc đối tượng có `userId`, đôi khi thêm chữ `u` trước mã người.
+
 ## 0.7 Chọn thư mục Google Drive có sẵn — TẠM DỪNG
 
 Dừng ngày 22/12/2026 để ưu tiên tính năng khác; làm tiếp khi thêm kho Drive. Mã thử đã viết ở [spikes/drive-folder](../spikes/drive-folder) và chạy đúng với máy chủ Google giả. **Chưa chạy với Google thật**, nên câu hỏi chính (chọn thư mục rồi có tạo được file bên trong không) vẫn chưa có câu trả lời.

@@ -2,12 +2,13 @@
 
 Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
 
-**Đang có (0.8.0):**
+**Đang có (0.11.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
 - Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…).
-- **Thư viện**: tìm tin nhắn, ảnh, tệp, link; xem theo dòng thời gian và lịch.
+- **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
+- **Thư viện**: tìm tin nhắn, ảnh và video, tệp, link; lọc theo cuộc trò chuyện, người gửi, thời gian, lượt thích; xếp cuộc trò chuyện theo Ưu tiên, Khác và nhãn như trong Zalo; đọc theo dòng thời gian và lịch.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
 **Chưa có:** Google Drive. Xem [PLAN.MD](PLAN.MD).
@@ -71,9 +72,25 @@ Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác
 
 Bản cũ không bao giờ bị xoá; khi thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
 
+## Dung lượng
+
+Mục **Dung lượng** trong trang Cài đặt cho biết bản backup nặng bao nhiêu, chia theo ảnh, video, tệp, tin nhắn, và extension chiếm bao nhiêu trên máy này: mục lục Thư viện, phần giữ tạm, chương trình, cài đặt. Tab **Backup** cũng ghi tổng dung lượng đã lưu. Số được đếm lại khi bạn mở các mục này sau một lượt backup mới; bấm **Đếm lại** để đếm ngay.
+
 ## Tìm và xem lại
 
-Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Gõ không dấu cũng tìm được. Có thể lọc ngay trong ô tìm: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `từ:01/12/2026`, `trước:12/2026`, `ngày:22/12/2026`. Trong lịch, ngày gạch chéo là ngày chưa backup, khác với ngày không ai nhắn; ngày viền đứt là ngày mới lưu được một phần.
+Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Ở trang rộng, danh sách nằm bên trái, đoạn chat ở giữa, còn lịch, ảnh, tệp và link của cuộc đang mở ở bên phải. Trong bảng bên cạnh thì mỗi lúc hiện một phần.
+
+- **Bốn thẻ**: Tin nhắn, Ảnh và video, Tệp, Link. Số bên cạnh là số kết quả của mỗi thẻ.
+- **Ba nút lọc**: Cuộc trò chuyện, Người gửi, Thời gian. Bấm × trên nút để bỏ lọc.
+- **Đi giữa các kết quả** bằng hai nút mũi tên ở đầu đoạn chat, không phải quay lại danh sách. Nút Quay lại của Chrome cũng dùng được.
+- **Bàn phím**: `/` để vào ô tìm, mũi tên lên xuống để đi trong danh sách, Enter để mở, Esc để xoá chữ đang tìm.
+- **Mở** xem ngay tệp PDF, chữ, ảnh, nhạc và video ở tab mới. Loại khác thì tải về.
+
+Gõ không dấu cũng tìm được. Cũng có thể lọc bằng cách gõ ngay trong ô tìm: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `từ:01/12/2026`, `trước:12/2026`, `ngày:22/12/2026`. Trong lịch, ngày gạch chéo là ngày chưa backup, khác với ngày không ai nhắn; ngày viền đứt là ngày mới lưu được một phần.
+
+**Lượt thích:** dưới mỗi tin có các biểu tượng và số lượt, bấm vào để xem ai đã thả. Nút **Nhiều lượt thích** xếp những tin được thích nhiều nhất lên đầu; gõ `có:thích` cũng lọc được. Mỗi lượt backup xem lại cả tin cũ vừa có thêm lượt thích, và ai bỏ thích thì bản backup cũng bỏ theo. Zalo chỉ cho biết lượt thích mà máy này đã nhận, nên tin rất cũ lấy về bằng "Backup tất cả" có thể không có.
+
+**Ưu tiên, Khác và nhãn:** danh sách cuộc trò chuyện lọc được theo mục Ưu tiên, Khác và các nhãn Phân loại như trong Zalo, cuộc đã ghim nằm trên cùng. Cách xếp được cập nhật theo mỗi lượt backup; muốn đổi thì đổi trong Zalo.
 
 **Nút trong Zalo:** đầu mỗi cuộc trò chuyện có thêm một nút hình hộp lưu trữ. Bấm vào để biết đã lưu được gì, backup ngay cuộc đó (hôm nay và bảy ngày trước), lấy toàn bộ tin cũ, hoặc xem cả bản backup ngay trong khung chat.
 
@@ -84,6 +101,7 @@ Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Gõ không d�
 ```
 <id tài khoản>/
 ├── conversations.json                        danh sách cuộc trò chuyện
+├── folders.json                              mục Khác, ghim và nhãn như trong Zalo
 ├── conversations/g_<id>__<ten-nhom>/
 │   ├── info.json
 │   └── 2026/2026-12-22.json, 2026-12-22.md   tin nhắn mỗi ngày
@@ -102,7 +120,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 - Tin bị thu hồi sau khi đã backup vẫn còn nội dung trong kho, có đánh dấu.
 - Backup không đánh dấu đã xem, không gửi tin, và không bao giờ xoá file trong kho. Dữ liệu chỉ đi tới nơi lưu bạn chọn.
 - File trong kho không mã hoá. Khoá S3 nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
-- Thư viện giữ một bản mục lục có chữ của tin nhắn trong trình duyệt để mở nhanh; xoá được trong Cài đặt.
+- Thư viện giữ một bản mục lục có chữ của tin nhắn trong trình duyệt để mở nhanh; xoá được ở mục **Dung lượng**.
 - Extension dựa vào cách Zalo viết trang web của họ. Zalo đổi thì có thể phải cập nhật; khi đó extension báo rõ chứ không lưu sai.
 
 ## Phát triển

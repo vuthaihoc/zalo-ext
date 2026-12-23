@@ -1,0 +1,126 @@
+import type { ReactNode } from "react";
+import { dayOf } from "../../core/day.ts";
+import { latest, type Label, type Shelves } from "../../library/browse.ts";
+import { senderOf, type Archive, type Conv, type Hit } from "../../library/library.ts";
+import { snippet } from "../../library/query.ts";
+import type { Store } from "../../storage/store.ts";
+import { number } from "../hooks.ts";
+import { download, Marked, MISSING, openFile, Paged, Picture, sizeOf, viewable, when } from "./parts.tsx";
+import type { Place } from "./Timeline.tsx";
+
+const LABEL: Record<string, string> = { sticker: "[Nhãn dán]", call: "[Cuộc gọi]", contact: "[Danh thiếp]", location: "[Vị trí]", poll: "[Bình chọn]", image: "[Ảnh]", gif: "[Ảnh động]", video: "[Video]", voice: "[Tin nhắn thoại]", file: "[Tệp]", unknown: "[Tin chưa nhận diện]" };
+export const TYPE = { group: "Nhóm", user: "Cá nhân", me: "Cloud của tôi", oa: "Trang OA" };
+
+/** Hôm nay thì ghi giờ, năm nay thì ngày và tháng, xa hơn thì thêm năm. */
+function brief(ts: number, tz: string, today: string) {
+  const day = dayOf(ts, tz), [y, m, d] = day.split("-");
+  return day === today ? when(ts, tz, false) : y === today.slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${y!.slice(2)}`;
+}
+
+/** Chữ đầu của từ đầu và từ cuối, như Zalo vẽ khi không có ảnh đại diện. */
+function initials(name: string) {
+  const w = name.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return [w[0], w.length > 1 ? w.at(-1) : ""].map((x) => [...(x ?? "")][0] ?? "").join("").toUpperCase() || "#";
+}
+export const Face = ({ c }: { c: Pick<Conv, "name" | "type"> }) => <span className={`face ${c.type}`} aria-hidden="true">{initials(c.name)}</span>;
+
+const Tag = ({ l }: { l: Label }) => <i className="tag" title={l.name} style={l.color ? { background: l.color } : undefined}><span className="sr">{l.name}</span></i>;
+
+export function Conversations({ list, shelves, at, words = [], tz, today, open }: { list: Conv[]; shelves: Shelves; at: string | undefined; words?: string[]; tz: string; today: string; open: (c: Conv) => void }) {
+  return (
+    <Paged list={list} size={80}>
+      {(part) => (
+        <ul className="convs">
+          {part.map((c) => {
+            const r = latest(c), who = r && r.k !== "system" && c.type === "group" ? c.people[r.f]?.[1] : "";
+            return (
+              <li key={c.key}>
+                <button className="conv" aria-current={c.key === at || undefined} onClick={() => open(c)}>
+                  <Face c={c} />
+                  <span className="top"><b className="veil"><Marked text={c.name} words={words} /></b>{shelves.labelsOf(c.key).map((l) => <Tag key={l.id} l={l} />)}{shelves.pinned.has(c.key) && <Pin />}{r && <time>{brief(r.t, tz, today)}</time>}</span>
+                  <span className="sub"><span className="veil">{who && `${who}: `}{r ? r.s.replace(/\s+/g, " ").slice(0, 120) || LABEL[r.k] || "" : ""}</span><small title="Số tin đã lưu">{number(c.info.totals.messages)}</small></span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Paged>
+  );
+}
+
+const Pin = () => <svg className="pin" viewBox="0 0 24 24" width="13" height="13" role="img" aria-label="Đã ghim trong Zalo"><path d="M15 3l6 6-3 1-3.5 3.5L14 18l-2 1-3.2-3.2L4 20.5 3.500 20l4.700-4.800L5 12l1-2 4.500-.5L14 6z" fill="currentColor" /></svg>;
+const Liked = ({ h }: { h: Hit }) => (h.row.r ? <small className="liked">{h.row.e} {number(h.row.r)}</small> : null);
+
+const same = (h: Hit, p: Place | null) => !!p && h.conv.key === p.conv && h.row.id === p.id;
+
+export function Messages({ hits, at, words, tz, go }: { hits: Hit[]; at: Place | null; words: string[]; tz: string; go: (h: Hit) => void }) {
+  return (
+    <Paged list={hits} size={60}>
+      {(part) => <ul className="list hits">{part.map((h) => (
+        <li key={h.conv.key + h.row.id}><button className="name" aria-current={same(h, at) || undefined} onClick={() => go(h)}>
+          <small><b className="veil">{senderOf(h)}</b>{h.conv.type !== "user" && <> trong <b className="veil">{h.conv.name}</b></>}, {when(h.row.t, tz)}</small>
+          <span className="veil"><Marked text={snippet(h.row.s, words) || LABEL[h.row.k] || ""} words={words} /></span>
+          <Liked h={h} />
+        </button></li>
+      ))}</ul>}
+    </Paged>
+  );
+}
+
+const Play = () => <svg className="play" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M9.8 7.8v8.4l6.6-4.2z" /></svg>;
+const seconds = (n: number) => { const s = Math.round(n > 1000 ? n / 1000 : n); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+/** Một ô trong lưới. Video không có ảnh xem trước trong kho, nên ghi người gửi và độ dài. */
+export function Tile({ h, root, store, tz, open }: { h: Hit; root: string; store: Store; tz: string; open: () => void }) {
+  const x = h.item!, what = `${senderOf(h)}, ${h.conv.name}, ${when(h.row.t, tz)}`;
+  return (
+    <button title={what} onClick={open} aria-label={`${x.kind === "video" ? "Video" : "Ảnh"} của ${what}`}>
+      {x.kind === "video" ? <span className="film"><Play /><small>{x.duration ? seconds(x.duration) : "Video"}</small></span> : <Picture store={store} path={root + x.path} alt="" fit />}
+      <Liked h={h} />
+    </button>
+  );
+}
+
+export function Photos({ hits, liked, archive, store, open }: { hits: Hit[]; /** Đang xếp theo lượt thích */ liked: boolean; archive: Archive; store: Store; open: (at: number) => void }) {
+  return (
+    <Paged list={hits} size={60}>
+      {(part) => {
+        const groups: { title: string; from: number; list: Hit[] }[] = [];
+        part.forEach((h, i) => { const title = liked ? "Nhiều lượt thích nhất" : h.rank ? "Khớp với chữ xung quanh ảnh" : `Tháng ${Number(h.day.slice(5, 7))}/${h.day.slice(0, 4)}`; const g = groups.at(-1); if (g?.title === title) g.list.push(h); else groups.push({ title, from: i, list: [h] }); });
+        return groups.map((g) => (
+          <section key={g.title + g.from} className="album">
+            <h2>{g.title}</h2>
+            <div className="photos">{g.list.map((h, i) => <Tile key={h.item!.path} h={h} root={archive.root} store={store} tz={archive.timezone} open={() => open(g.from + i)} />)}</div>
+          </section>
+        ));
+      }}
+    </Paged>
+  );
+}
+
+const Row = ({ badge, children, note, acts, on }: { badge: string; children: ReactNode; note: ReactNode; acts: ReactNode; on: boolean }) => (
+  <li className="file" aria-current={on || undefined}><span className="ext" aria-hidden="true">{badge}</span><div>{children}<small>{note}</small></div><div className="row">{acts}</div></li>
+);
+const From = ({ h, tz }: { h: Hit; tz: string }) => <><b className="veil">{senderOf(h)}</b>{h.conv.type !== "user" && <> trong <b className="veil">{h.conv.name}</b></>}, {when(h.row.t, tz)}</>;
+
+export function FileRow({ h, archive, store, words, on, go }: { h: Hit; archive: Archive; store: Store; words: string[]; on: boolean; go: () => void }) {
+  const x = h.item!, path = x.path && archive.root + x.path, name = x.name ?? (x.kind === "voice" ? "Tin nhắn thoại" : "Tệp");
+  return (
+    <Row on={on} badge={x.kind === "voice" ? "thoại" : /\.([a-z0-9]{1,5})$/i.exec(x.name ?? x.path ?? "")?.[1]?.toLowerCase() ?? "tệp"} note={<>{x.status === "saved" ? sizeOf(x.size) : MISSING[x.status]} · <From h={h} tz={archive.timezone} /></>}
+      acts={<>{path && viewable(path) && <button onClick={() => void openFile(store, path)}>Mở</button>}{path && <button onClick={() => void download(store, path, x.name)}>Tải về</button>}<button onClick={go}>Xem tin</button></>}>
+      <span className="veil"><Marked text={name} words={words} /></span>
+    </Row>
+  );
+}
+
+export function LinkRow({ h, archive, words, on, go }: { h: Hit; archive: Archive; words: string[]; on: boolean; go: () => void }) {
+  const l = h.link!;
+  let host = l.url;
+  try { host = new URL(l.url).hostname.replace(/^www\./, ""); } catch { /* giữ nguyên */ }
+  return (
+    <Row on={on} badge="link" note={<>{host} · <From h={h} tz={archive.timezone} /></>} acts={<button onClick={go}>Xem tin</button>}>
+      <a className="veil" href={l.url} target="_blank" rel="noreferrer noopener"><Marked text={l.title || l.url} words={words} /></a>
+    </Row>
+  );
+}

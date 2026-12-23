@@ -2,9 +2,10 @@
  * Mục lục của kho đã lưu, để tìm và duyệt. Dựng từ các file ngày, giữ trong bộ nhớ, và cất một bản trong trình duyệt để lần sau chỉ đọc phần đổi.
  * Chỉ đọc kho, không ghi gì vào kho. Tìm bằng cách quét thẳng: 300.000 tin mất chưa tới 0,1 giây nên không cần cơ sở dữ liệu.
  */
-import { conversationDirs, TIMEZONE, type ArchiveInfo } from "../engine/archive.ts";
+import { conversationDirs, foldersPath, TIMEZONE, type ArchiveInfo } from "../engine/archive.ts";
 import { fold } from "../core/naming.ts";
-import type { ConversationInfo, DayFile, Media, MessageType } from "../core/types.ts";
+import { summary } from "../core/reactions.ts";
+import type { ConversationInfo, DayFile, Folders, Media, MessageType } from "../core/types.ts";
 import { exists, readJson, type Store } from "../storage/store.ts";
 import type { Query } from "./query.ts";
 
@@ -17,6 +18,8 @@ export interface Row {
   m?: Shown[]; l?: { url: string; title?: string };
   /** Chữ quanh ảnh, đã bỏ dấu */
   c?: string;
+  /** Số lượt thả biểu tượng, như số Zalo hiện, và các hình nhiều nhất */
+  r?: number; e?: string;
 }
 /** Bản cất trong trình duyệt của một cuộc trò chuyện */
 export interface Saved { v: typeof VERSION; people: [string, string][]; days: Record<string, { at: string; rows: Row[] }> }
@@ -24,9 +27,9 @@ const VERSION = 1;
 export interface Cache { get(key: string): Promise<unknown>; put(key: string, value: Saved): Promise<void> }
 
 export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"] }
-export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh và tệp: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
+export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: { url: string; title?: string }; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
 export interface Loading { done: number; total: number }
-export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[] }
+export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null }
 
 const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
 const text = (r: Row) => r.z ?? r.s;
@@ -47,11 +50,12 @@ export function rowsOf(file: DayFile, people: [string, string][], at: Map<string
   };
   return file.messages.map((m) => {
     const s = [m.text, m.link && !m.text.includes(m.link.url) && [m.link.title, m.link.description, m.link.url].filter(Boolean).join(" · "), m.media?.map((x) => x.name).filter((n) => n && !m.text.includes(n)).join(" ")].filter(Boolean).join("\n");
-    const z = fold(s), c = m.context && fold(m.context.text);
+    const z = fold(s), c = m.context && fold(m.context.text), likes = m.reactions?.length ? summary(m.reactions) : null;
     return {
       id: m.id, t: m.ts, f: who(m.from), k: m.type, s, ...(z !== s && { z }), ...(c && { c }),
       ...(m.media?.length && { m: m.media.map(({ kind, status, path, name, width, height, size, duration }) => ({ kind, status, path, name, width, height, size, duration })) }),
       ...(m.link && { l: { url: m.link.url, title: m.link.title } }),
+      ...(likes && { r: likes.total, e: likes.icons }),
     };
   });
 }
@@ -63,7 +67,7 @@ async function pool<T>(list: T[], size: number, fn: (x: T) => Promise<void>) {
 
 /** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. */
 export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive): Promise<Archive> {
-  const root = `${account}/`, info = await readJson<ArchiveInfo>(store, `${root}backup.json`);
+  const root = `${account}/`, [info, folders] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null)]);
   const broken: string[] = [], convs: Conv[] = [];
   const dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
   onStep(step);
@@ -98,10 +102,19 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
     return { dir, key, info: i, people, name: i.name, type: i.type, days: new Map(Object.keys(next.days).sort().map((d) => [d, next.days[d]!.rows])) };
   }
   convs.sort((a, b) => (b.info.newest?.time ?? "").localeCompare(a.info.newest?.time ?? ""));
-  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken };
+  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders };
 }
 
-export type Want = "messages" | "images" | "files";
+/** images gồm cả video, files gồm cả tin nhắn thoại */
+export type Want = "messages" | "images" | "files" | "links";
+const SEEN = new Set(["image", "video"]);
+/** Mọi đường dẫn trong một tin, kể cả gõ thẳng trong câu. Dấu câu dính ở cuối không tính. */
+export function linksOf(r: Pick<Row, "s" | "l">) {
+  const all = new Map<string, { url: string; title?: string }>();
+  if (r.l) all.set(r.l.url, r.l);
+  if (r.s.includes("://")) for (const [m] of r.s.matchAll(/https?:\/\/[^\s<>"]+/g)) { const url = m.replace(/[.,;:!?'\])}]+$/, ""); if (!all.has(url)) all.set(url, { url }); }
+  return [...all.values()];
+}
 /** Tìm trong cả kho, hoặc một cuộc. Mới nhất trước; với ảnh thì khớp chú thích trước, khớp chữ xung quanh sau. */
 export function search(archive: Archive, want: Want, q: Query, only?: string): Hit[] {
   const out: Hit[] = [];
@@ -110,21 +123,23 @@ export function search(archive: Archive, want: Want, q: Query, only?: string): H
     const place = fold(conv.name);
     if (!q.in.every((w) => place.includes(w))) continue;
     const names = conv.people.map(([, n]) => fold(n));
+    const one = q.uid === undefined ? null : conv.people.findIndex(([uid]) => uid === q.uid);
+    if (one === -1) continue;
     const sender = q.from.length ? names.map((n) => q.from.some((w) => n.includes(w))) : null;
     if (sender && !sender.includes(true)) continue;
     for (const [day, rows] of conv.days) {
       if ((q.since && day < q.since) || (q.until && day > q.until)) continue;
       for (const row of rows) {
-        if (sender && !sender[row.f]) continue;
-        if (q.has.length && !q.has.every((h) => (h === "link" ? !!row.l || /https?:\/\//.test(row.s) : row.m?.some((m) => m.kind === h)))) continue;
+        if ((sender && !sender[row.f]) || (one !== null && row.f !== one)) continue;
+        if (q.has.length && !q.has.every((h) => (h === "like" ? !!row.r : h === "link" ? !!row.l || /https?:\/\//.test(row.s) : row.m?.some((m) => m.kind === h)))) continue;
         if (want === "messages") {
           const s = text(row);
           if (q.words.every((w) => s.includes(w))) out.push({ conv, day, row, rank: 0 });
           continue;
         }
-        const items = want === "images" ? row.m?.filter((m) => m.kind === "image" && m.path) : row.m?.filter((m) => m.kind !== "image");
-        const link = want === "files" && row.l;
-        if (!items?.length && !link) continue;
+        const items = want === "links" ? [] : row.m?.filter((m) => (want === "images" ? SEEN.has(m.kind) && m.path : !SEEN.has(m.kind))) ?? [];
+        const links = want === "links" ? linksOf(row) : [];
+        if (!items.length && !links.length) continue;
         let rank = 0;
         if (q.words.length) {
           const s = text(row);
@@ -134,8 +149,8 @@ export function search(archive: Archive, want: Want, q: Query, only?: string): H
             rank = 1;
           }
         }
-        for (const item of items ?? []) out.push({ conv, day, row, item, rank });
-        if (link && !items?.length) out.push({ conv, day, row, rank });
+        for (const item of items) out.push({ conv, day, row, item, rank });
+        for (const link of links) out.push({ conv, day, row, link, rank });
       }
     }
   }

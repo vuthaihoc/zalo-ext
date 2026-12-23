@@ -1,6 +1,5 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Settings } from "../engine/types.ts";
-import { openCache } from "../library/cache.ts";
 import { openZalo } from "../app/go.ts";
 import { DailyCard } from "./DailyCard.tsx";
 import { Setup } from "./Setup.tsx";
@@ -22,19 +21,6 @@ function Limit(p: { what: string; note?: string; value: number; set: (v: number)
       <span>Bỏ qua {p.what} lớn hơn <input type="number" min={1} max={1000} value={p.value} onChange={(e) => { const n = Math.round(e.target.valueAsNumber); if (n >= 1 && n <= 1000) p.set(n); }} /> MB</span>
       {p.note && <small>{p.note}</small>}
     </label>
-  );
-}
-
-/** Thư viện cất chữ của tin nhắn trong trình duyệt để mở nhanh; ai cần thì xoá được. */
-function ClearIndex() {
-  const [said, say] = useState("");
-  const clear = () => void openCache().then((c) => c.clear()).then(() => say("Đã xoá."), () => say("Chưa xoá được, hãy thử lại."));
-  return (
-    <section>
-      <h2>Dữ liệu trong trình duyệt này</h2>
-      <p className="hint">Thư viện giữ một bản mục lục, có cả chữ trong tin nhắn, để mở nhanh. Xoá đi thì lần mở sau đọc lại từ kho; bản backup không bị đụng tới.</p>
-      <div className="row"><button onClick={clear}>Xoá mục lục Thư viện</button><span role="status">{said}</span></div>
-    </section>
   );
 }
 
@@ -82,7 +68,6 @@ export function SettingsForm({ part }: { part: Part }) {
           <h2>Tìm lỗi</h2>
           <Check label="Ghi nhật ký từng lượt chạy" note="Nằm trong thư mục _logs của kho. Có mã cuộc trò chuyện, số đếm và lỗi; không có tên hay nội dung tin." on={s.log} set={set("log")} />
         </section>
-        <ClearIndex />
         <section>
           <h2>Không bao giờ lưu</h2>
           <p>Cuộc trò chuyện bật "Chặn chia sẻ", tin mã hoá đầu cuối và tin tự xoá.</p>

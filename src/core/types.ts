@@ -27,7 +27,16 @@ export interface ZaloMessage {
   message: unknown;
   quote?: unknown;
   mentions?: unknown;
+  /** Bỏ trống: không biết. Danh sách rỗng: từng có, nay đã bỏ hết */
+  reactions?: ZaloReaction[];
 }
+
+/** Một người thả một biểu tượng. uid "0" là chính mình. icon là mã của Zalo, ví dụ "/-heart" */
+export interface ZaloReaction { uid: string; name: string; icon: string; count: number }
+/** Lượt thích của một tin, kèm mã phía người gửi để biết tin thuộc ngày nào */
+export interface ZaloReacted { id: string; cliMsgId: string; reactions: ZaloReaction[] }
+/** Cách người dùng xếp các cuộc trò chuyện trong Zalo, theo khoá của Zalo. null: không đọc được */
+export interface ZaloFolders { /** Mục "Khác" */ other: string[] | null; pinned: string[] | null; labels: { id: string; name: string; color: string; keys: string[] }[] | null }
 
 export interface Account { id: string; name: string }
 
@@ -58,6 +67,9 @@ export interface Media {
   urls?: { quality: string; url: string }[];
 }
 
+/** Ai đã thả biểu tượng này, và mấy lần. icon là mã của Zalo, ví dụ "/-heart" */
+export interface Reaction { icon: string; by: Record<string, number> }
+
 export interface Context { source: "reply" | "same-sender-before" | "same-sender-after" | "others-before"; messageIds: string[]; text: string }
 
 export interface Message {
@@ -73,6 +85,7 @@ export interface Message {
   link?: { url: string; title?: string; description?: string };
   sticker?: { id: number; catId: number };
   media?: Media[];
+  reactions?: Reaction[];
   context?: Context;
   recalled?: true;
   /** Lần đầu extension thấy tin đã bị thu hồi */
@@ -116,4 +129,15 @@ export interface ConversationInfo {
   /** Kết quả lần backup tất cả gần nhất: đã lùi tới ngày nào, và chạy hôm nào */
   history?: { from: string; end: HistoryEnd; /** Đã nối liền tới ngày này */ at: string; /** Lúc đó lưu những gì. Sau này bật thêm loại nội dung thì phải đi lại từ đầu */ kept?: Kept };
   totals: { messages: number; images: number; files: number; days: number };
+  /** Đã ghi mọi lượt thích tới lúc này (ms, theo giờ của Zalo) */
+  reactedAt?: number;
+}
+
+/** Cách xếp các cuộc trò chuyện như trong Zalo. Khoá là g_123, u_456 */
+export interface Folders {
+  schema: "khochat/folders@1";
+  updatedAt: string;
+  other: string[] | null;
+  pinned: string[] | null;
+  labels: { id: string; name: string; color: string; conversations: string[] }[] | null;
 }

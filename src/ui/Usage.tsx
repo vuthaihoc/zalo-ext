@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { openPlace } from "../app/go.ts";
+import type { Job, LastRun } from "../app/messages.ts";
+import { messageOf } from "../core/errors.ts";
+import { KINDS, type UsedKind } from "../core/usage.ts";
+import { measure } from "../engine/usage.ts";
+import { openCache } from "../library/cache.ts";
+import { Outbox } from "../storage/outbox.ts";
+import { loadUsed, saveUsed, type SavedUsed } from "../storage/place.ts";
+import { number, useHome, useStored, when, type Home } from "./hooks.ts";
+import { sizeOf } from "./library/parts.tsx";
+
+/** Dung lượng bản backup. Nhớ lần đếm trước, và tự đếm lại khi đã có lượt backup mới hơn. */
+export function useUsed(home: Home | null | undefined) {
+  const last = useStored<LastRun>("local", "lastRun"), job = useStored<Job>("session", "job");
+  const [used, set] = useState<SavedUsed | null>(null), [counting, setCounting] = useState(false), [problem, setProblem] = useState("");
+  const [asked, ask] = useState(0), force = useRef(false);
+  const place = home?.place, granted = home?.state === "granted", busy = !!job, ready = last !== undefined && job !== undefined, finished = last ? Date.parse(last.finishedAt) : 0;
+  useEffect(() => {
+    if (!place || !ready) return;
+    const stop = new AbortController(), off = () => stop.signal.aborted;
+    void (async () => {
+      const saved = await loadUsed(), old = saved?.place === place.id ? saved : null;
+      if (off()) return;
+      set(old);
+      if (!granted || busy || (old && old.at > finished && !force.current)) return;
+      force.current = false;
+      setCounting(true); setProblem("");
+      const at = Date.now(); // lượt backup xong trong lúc đang đếm thì lần sau phải đếm lại
+      try {
+        const now = { ...(await measure(place.open(stop.signal))), place: place.id, at };
+        if (off()) return;
+        await saveUsed(now);
+        set(now);
+      } catch (e) { if (!off()) setProblem(messageOf(e)); }
+      if (!off()) setCounting(false);
+    })();
+    return () => { stop.abort(); setCounting(false); };
+  }, [place?.id, granted, busy, ready, finished, asked]);
+  return { used, counting, problem, recount: () => { force.current = true; ask((n) => n + 1); } };
+}
+
+interface Here { program: number; index: number; held: number; state: number; /** Đã xoá nhưng Chrome chưa trả lại chỗ trên đĩa */ slack: number }
+/** Extension chiếm bao nhiêu trên máy này, không tính bản backup. */
+async function onDevice(): Promise<Here> {
+  const [estimate, settings, held, indexed, program] = await Promise.all([
+    navigator.storage.estimate() as Promise<StorageEstimate & { usageDetails?: { indexedDB?: number } }>,
+    chrome.storage.local.getBytesInUse(null), new Outbox().size(), openCache().then((c) => c.find("")),
+    new Promise<FileSystemDirectoryEntry>((ok) => chrome.runtime.getPackageDirectoryEntry((d) => ok(d as unknown as FileSystemDirectoryEntry))).then(sizeOfDir),
+  ]);
+  const all = estimate.usage ?? 0;
+  // Chrome chỉ cho biết tổng của mọi cơ sở dữ liệu. Ngoài phần giữ tạm thì gần như toàn bộ là mục lục.
+  const rest = Math.max(0, (estimate.usageDetails?.indexedDB ?? all) - held), index = indexed.length ? rest : 0, slack = !index && rest > 256 * 1024 ? rest : 0;
+  return { program, index, held, slack, state: settings + Math.max(0, all - index - held - slack) };
+}
+async function sizeOfDir(dir: FileSystemDirectoryEntry): Promise<number> {
+  const reader = dir.createReader();
+  let sum = 0;
+  for (;;) {
+    const some = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no)); // mỗi lần chỉ trả một phần
+    if (!some.length) return sum;
+    for (const e of some) sum += e.isDirectory ? await sizeOfDir(e as FileSystemDirectoryEntry) : (await new Promise<File>((ok, no) => (e as FileSystemFileEntry).file(ok, no))).size;
+  }
+}
+
+const NAMES: Record<UsedKind, string> = { images: "Ảnh", videos: "Video", voices: "Tin nhắn thoại", files: "Tệp", messages: "Tin nhắn", other: "Nhật ký, báo cáo" };
+
+const Line = (p: { name: string; note?: string; count?: string; bytes: number; children?: ReactNode }) => (
+  <tr><th scope="row">{p.name}{p.note && <small>{p.note}</small>}{p.children}</th><td>{p.count}</td><td>{p.bytes ? sizeOf(p.bytes) : "Trống"}</td></tr>
+);
+
+export function UsageView() {
+  const [home, reload] = useHome();
+  const { used, counting, problem, recount } = useUsed(home);
+  const [here, set] = useState<Here | null>(), [said, say] = useState("");
+  const look = useCallback(() => onDevice().then(set, () => set(null)), []);
+  useEffect(() => { void look(); window.addEventListener("focus", look); return () => window.removeEventListener("focus", look); }, [look, used?.at]);
+  if (home === undefined) return null;
+  const clear = () => void openCache().then((c) => c.clear()).then(() => say("Đã xoá mục lục."), () => say("Chưa xoá được, hãy thử lại.")).then(look);
+  return (
+    <div className="usage">
+      <section aria-busy={counting}>
+        <h2>Bản backup</h2>
+        {!home ? <><p>Chưa chọn nơi lưu.</p><button className="main" onClick={() => void openPlace()}>Chọn nơi lưu</button></> : (
+          <>
+            {used && <p className="total">{sizeOf(used.bytes)}<small>{number(used.files)} file trong {home.place.label}</small></p>}
+            {used && used.files > 0 && (
+              <table><tbody>
+                {KINDS.filter((k) => used.kinds[k].files).sort((a, b) => used.kinds[b].bytes - used.kinds[a].bytes).map((k) => <Line key={k} name={NAMES[k]} count={`${number(used.kinds[k].files)} file`} bytes={used.kinds[k].bytes} />)}
+              </tbody></table>
+            )}
+            {problem && <p className="bad" role="alert">{problem}</p>}
+            {home.state !== "granted"
+              ? <div className="row"><button onClick={() => void home.place.allow().then(reload, () => {})}>Cho phép đọc nơi lưu để đếm</button></div>
+              : <div className="row"><button disabled={counting} onClick={recount}>{counting ? "Đang đếm…" : "Đếm lại"}</button>{used && !counting && <span className="hint">Đếm lúc {when(used.at)}</span>}</div>}
+          </>
+        )}
+      </section>
+      <section>
+        <h2>Extension trên máy này</h2>
+        {here === null && <p className="bad" role="alert">Chrome chưa cho biết dung lượng. Hãy tải lại trang này.</p>}
+        {here && (
+          <>
+            <p className="total">{sizeOf(here.program + here.index + here.held + here.slack + here.state)}<small>không tính bản backup</small></p>
+            <table><tbody>
+              <Line name="Mục lục Thư viện" note="Có cả chữ trong tin nhắn, để mở và tìm nhanh. Xoá đi thì lần mở sau đọc lại từ kho, bản backup không bị đụng tới." bytes={here.index}>
+                {here.index > 0 && <button onClick={clear}>Xoá mục lục</button>}<span role="status">{said}</span>
+              </Line>
+              {here.held > 0 && <Line name="Đang giữ tạm" note="Tin và ảnh chờ ghi vào nơi lưu. Ghi xong thì tự xoá." bytes={here.held} />}
+              {here.slack > 0 && <Line name="Chờ Chrome dọn" note="Đã xoá rồi, Chrome sẽ tự trả lại chỗ này sau." bytes={here.slack} />}
+              <Line name="Chương trình" bytes={here.program} />
+              <Line name="Cài đặt và trạng thái" bytes={here.state} />
+            </tbody></table>
+            <p className="hint">Ảnh và video bạn xem trong Thư viện được đọc thẳng từ kho, không lưu thêm bản nào trên máy.</p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

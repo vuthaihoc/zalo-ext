@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { openPlace } from "../app/go.ts";
+import { openPage, openPlace } from "../app/go.ts";
 import { send, type AllState, type Held, type Job, type LastRun, type Roster } from "../app/messages.ts";
 import { convKey } from "../core/naming.ts";
 import type { RunReport } from "../engine/types.ts";
@@ -7,12 +7,15 @@ import { AllCard } from "./AllCard.tsx";
 import { DailyCard } from "./DailyCard.tsx";
 import { Moving } from "./Move.tsx";
 import { Setup } from "./Setup.tsx";
+import { useUsed } from "./Usage.tsx";
+import { sizeOf } from "./library/parts.tsx";
 import { number, startRun, useHome, useJob, useStored } from "./hooks.ts";
 
 const openSettings = () => void openPlace();
 
 export function BackupView({ showZalo, choose }: { showZalo: () => void; choose: () => void }) {
   const [home, reload] = useHome();
+  const { used } = useUsed(home);
   const job = useJob();
   const last = useStored<LastRun>("local", "lastRun");
   const held = useStored<Held>("local", "held");
@@ -30,6 +33,7 @@ export function BackupView({ showZalo, choose }: { showZalo: () => void; choose:
     <div className="backup">
       {job ? job.kind === "move" ? <Moving job={job} /> : <Running job={job} /> : <button className="main big" onClick={start}>Backup hôm nay</button>}
       {!job && <p className="hint">Lưu vào <strong>{home.place.label}</strong>. Chạy lại nhiều lần trong ngày không bị trùng tin.</p>}
+      {!job && used && used.files > 0 && <p className="hint">Đã lưu <strong>{sizeOf(used.bytes)}</strong>, {number(used.files)} file. <button className="link" onClick={() => void openPage("usage")}>Xem dung lượng</button></p>}
       {!job && held && (
         <div className="note" role="status">
           <p><strong>Đang giữ tạm {number(Math.max(1, Math.round(held.bytes / 1048576)))} MB</strong> chưa ghi được vào nơi lưu.</p>

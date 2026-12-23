@@ -2,7 +2,7 @@
 import { addCoverage, addDays } from "../core/day.ts";
 import { AppError, type ErrorCode } from "../core/errors.ts";
 import { toMarkdown } from "../core/markdown.ts";
-import type { ConversationInfo, DayFile, Media, Message, ZaloConversation } from "../core/types.ts";
+import type { ConversationInfo, DayFile, Folders, Media, Message, ZaloConversation } from "../core/types.ts";
 import { exists, readJson, writeJson, type Store } from "../storage/store.ts";
 
 export const TIMEZONE = "Asia/Ho_Chi_Minh";
@@ -57,6 +57,7 @@ export function updateInfo(old: ConversationInfo | null, x: {
     oldest: old?.oldest && (!first || old.oldest.time < first.time) ? old.oldest : first,
     newest: old?.newest && (!last || old.newest.time > last.time) ? old.newest : last,
     ...(history && { history }), days, totals: { messages: sum("messages"), images: sum("images"), files: sum("files"), days: Object.keys(days).length },
+    ...(old?.reactedAt && { reactedAt: old.reactedAt }),
   };
 }
 
@@ -64,6 +65,14 @@ export function updateInfo(old: ConversationInfo | null, x: {
 export async function again<T>(fn: () => Promise<T>, times = 2): Promise<T> {
   for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i > times || !(e instanceof AppError && e.code === "conflict")) throw e; }
 }
+
+export const foldersPath = (root: string) => `${root}folders.json`;
+/** Ghi cách xếp cuộc trò chuyện trong Zalo. Phần nào không đọc được (null) thì giữ như đã lưu. */
+export const saveFolders = (store: Store, root: string, next: Folders) => again(async () => {
+  const old = await readJson<Folders>(store, foldersPath(root)), out = { ...next, other: next.other ?? old?.other ?? null, pinned: next.pinned ?? old?.pinned ?? null, labels: next.labels ?? old?.labels ?? null };
+  if (!old && !out.other?.length && !out.pinned?.length && !out.labels?.length) return;
+  if (JSON.stringify({ ...out, updatedAt: "" }) !== JSON.stringify({ ...old, updatedAt: "" })) await writeJson(store, foldersPath(root), out);
+});
 
 export const updateIndex = (store: Store, root: string, infos: ConversationInfo[], updatedAt: string) => again(async () => {
   const path = `${root}conversations.json`;

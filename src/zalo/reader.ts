@@ -4,7 +4,7 @@
  * Riêng lệnh `older` nhờ hàm có sẵn của Zalo tải tin cũ về máy, như khi người dùng cuộn lên; chỉ chạy khi bấm "Backup tất cả".
  * Riêng lệnh `open` đổi cuộc trò chuyện đang hiện trên màn hình, và chỉ chạy khi người dùng bấm nút.
  */
-import type { Account, ConvType, ZaloConversation, ZaloMessage } from "../core/types.ts";
+import type { Account, ConvType, ZaloConversation, ZaloMessage, ZaloReaction } from "../core/types.ts";
 import type { Mark, Older } from "../engine/types.ts";
 import { Fresh } from "./fresh.ts";
 import type { Command, Commands, Reply } from "./protocol.ts";
@@ -56,6 +56,9 @@ function opener() {
 /** Bộ tải tin của Zalo, và sổ ghi những đoạn đã tải từ máy chủ. */
 const loader = () => find("loader", exported((v) => typeof v.loadOldMessagesFromCloudForConversation === "function" && v.cacheMessageLoader instanceof Map));
 const segments = () => find("segments", exported((v) => typeof v.getSegmentByConvId === "function" && typeof v.checkCloudVerifyExistedMsg === "function"));
+/** Mục "Khác" và danh sách ghim */
+const archived = () => find("archived", exported((v) => typeof v.isArchivedChat === "function" && typeof v.getCurrentListArchivedChat === "function"));
+const pins = () => find("pins", exported((v) => typeof v.getListPinnedConversation === "function" && typeof v.hasPinnedConversation === "function"));
 const maxId = (): string => find("maxId", (e) => Object.values<Any>(e).find((v) => v && typeof v === "object" && typeof v.MAX_MSG_ID === "string")?.MAX_MSG_ID) ?? "9".repeat(20);
 
 // Cùng module còn có hằng số trạng thái (MSG_SENT = 1) và loại phụ, trùng số với loại tin (MSG_TEXT = 1)
@@ -112,6 +115,38 @@ function signedIn(accountId: string) {
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const nameOf = (id: string) => { try { const n = text(profiles()?.getDName(id)); return n && n !== id ? n : ""; } catch { return ""; } };
+
+/** Zalo có lúc thêm chữ u trước mã người */
+const keyOf = (v: unknown) => String((v && typeof v === "object" ? (v as Any).userId : v) ?? "").replace(/^u(?=\d)/, "");
+
+interface Liked { id: string; key: string; cliMsgId: string; at: number; reactions: Omit<ZaloReaction, "name">[] }
+const named = (l: Liked | undefined): ZaloReaction[] | undefined => l?.reactions.map((x) => ({ ...x, name: x.uid === "0" ? "" : nameOf(x.uid) }));
+let liked: { who: string; until: number; byId: Map<string, Liked> | null } | undefined;
+/**
+ * Lượt thích nằm ở bảng riêng, khoá là mã tin. Đọc cả bảng rồi dùng lại một phút, vì một lượt backup hỏi hàng trăm lần.
+ * Không đọc được thì trả về null và mười phút sau mới thử lại: tin nhắn vẫn phải lưu bình thường, không bị kéo chậm.
+ */
+async function likes(accountId: string, anew = false) {
+  if (liked?.who === accountId && performance.now() < liked.until && !(anew && liked.byId)) return liked.byId;
+  try {
+    const db = database()?.getInstance()?.Reaction;
+    if (typeof db?.Reaction?.getAll !== "function") throw changed("lượt thích");
+    const [rows, live] = await Promise.all([within(Promise.resolve(db.Reaction.getAll()), "đọc lượt thích"), within(Promise.resolve(db.LiveEmoji?.getAll?.()), "đọc biểu tượng").catch(() => null)]) as [Any[] | null, Any[] | null];
+    const icons = new Map([...(config()?.reactionMsgInfo ?? []), ...(live ?? [])].map((x: Any) => [String(x?.rType), text(x?.rIcon)]));
+    const byId = new Map<string, Liked>();
+    for (const r of rows ?? []) {
+      const id = String(r?.rMsgId ?? "");
+      if (!isId(id)) continue;
+      const reactions = Object.entries<Any>(r.reactions ?? {}).flatMap(([uid, by]) => Object.entries<Any>(by ?? {})
+        // -1 là dấu đã bỏ thích. Quá nhiều thì Zalo ghi "9k+"
+        .map(([type, n]) => ({ uid, icon: icons.get(type) || `#${type}`, count: typeof n === "string" && n.includes("k") ? parseInt(n) * 1000 : Number(n) || 0, type }))
+        .filter((x) => x.type !== "-1" && x.count > 0).map(({ uid, icon, count }) => ({ uid, icon, count })));
+      byId.set(id, { id, key: String(r.idTo ?? ""), cliMsgId: String(r.rClientMsgId ?? ""), at: Number(r.lastUpdate) || Number(r.ts) || 0, reactions });
+    }
+    liked = { who: accountId, until: performance.now() + 60_000, byId };
+  } catch { liked = { who: accountId, until: performance.now() + 600_000, byId: null }; }
+  return liked.byId;
+}
 
 const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Commands[C]["value"]> } = {
   async health() {
@@ -175,6 +210,7 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     if (c?.MSG_E2EE === undefined) throw changed("trạng thái mã hoá");
     const values = (test: (name: string) => boolean) => new Set(Object.keys(c).filter(test).map((k) => String(c[k])));
     const unsent = values((k) => k === "MSG_FAIL" || k === "MSG_LOCAL" || k === "MSG_CANCEL");
+    const likesOf = await likes(accountId);
     const encrypted = values((k) => k.startsWith("MSG_E2EE")); // tin thường là -1
     return rows.filter((m) => Number(m.sendDttm) >= from && Number(m.sendDttm) < to).map((m) => {
       const sender = String(m.fromUid ?? "");
@@ -182,6 +218,7 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
         id: String(m.msgId ?? ""), cliMsgId: String(m.cliMsgId ?? ""), from: sender, fromName: text(m.dName) || (sender === "0" ? "" : nameOf(sender)),
         ts: Number(m.sendDttm), type: unsent.has(String(m.status)) ? "MSG_LOCAL" : typeName(m.msgType), ttl: Number(m.ttl) || 0, e2ee: encrypted.has(String(m.e2eeStatus)),
         message: m.message, quote: m.quote || undefined, mentions: m.mentions?.length ? m.mentions : undefined,
+        reactions: named(likesOf?.get(String(m.msgId))),
       };
     });
   },
@@ -239,6 +276,41 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     const direct = () => within(Promise.resolve(own.getMoreTopFromCloud(before.id, [before.id])).then((r: Any) => ({ messages: r?.groupMsgs, hasMore: r?.hasMore }), (e: Any) => (e && e.hasMore != null && !e.hasMore ? { messages: [], hasMore: 0, again: !!e.isOld } : null)), "tải tin cũ", 80_000);
     const r = await direct();
     return take(r && "again" in r && r.again ? await direct() : r);
+  },
+
+  async reacted({ accountId }) {
+    signedIn(accountId);
+    const out: Record<string, number> = {};
+    for (const r of (await likes(accountId, true))?.values() ?? []) if (r.at > (out[r.key] ?? 0)) out[r.key] = r.at;
+    return out;
+  },
+
+  async reactions({ accountId, key, after }) {
+    signedIn(accountId);
+    const all = [...((await likes(accountId))?.values() ?? [])].filter((r) => r.key === key && r.at > after).sort((a, b) => a.at - b.at);
+    // Cắt từng phần cho vừa một lần gửi, nhưng không cắt giữa những tin cùng một lúc
+    let end = Math.min(all.length, 1000);
+    while (end && end < all.length && all[end]!.at === all[end - 1]!.at) end++;
+    return { list: all.slice(0, end).map((r) => ({ id: r.id, cliMsgId: r.cliMsgId, reactions: named(r)! })), upTo: all[end - 1]?.at ?? after, more: end < all.length };
+  },
+
+  /** Từng phần hỏng riêng thì phần đó là null, không kéo theo phần khác. */
+  async folders({ accountId }) {
+    signedIn(accountId);
+    const list = (v: unknown) => (Array.isArray(v) ? v.map(keyOf).filter(Boolean) : null);
+    const part = <T,>(read: () => T): T | null => { try { return read(); } catch { return null; } };
+    const other = part(() => {
+      const a = archived();
+      if (!a) return null;
+      if (!a.isEnableArchivedChat()) return [];
+      // Hỏi lại từng cuộc: Zalo bỏ khỏi mục này những cuộc đang ẩn
+      return list(a.getCurrentListArchivedChat()?.map((x: Any) => (String(x?.type) === "1" && !String(x.id).startsWith("g") ? `g${x.id}` : x?.id)))?.filter((k) => a.isArchivedChat(k)) ?? null;
+    });
+    const labels = await all("Label", "đọc nhãn").catch(() => null);
+    return {
+      other, pinned: part(() => list(pins()?.getListPinnedConversation())),
+      labels: labels && [...labels].sort((x, y) => (Number(x.offset) || 0) - (Number(y.offset) || 0)).map((x) => ({ id: String(x.id), name: text(x.text), color: text(x.color), keys: list(x.conversations) ?? [] })).filter((x) => x.name),
+    };
   },
 
   async saved({ key, from, to }) { fresh.drop(key, from, to); return true; },

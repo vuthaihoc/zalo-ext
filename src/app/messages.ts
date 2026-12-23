@@ -30,7 +30,7 @@ export type ToBackground =
 
 /** Gửi tới các trang giao diện */
 /** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true */
-export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "show"; view: "place" | "backup" };
+export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
 
 export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" };
 export type ToPanel = { to: "panel"; cmd: Command; args: unknown };

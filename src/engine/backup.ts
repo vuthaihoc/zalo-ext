@@ -3,12 +3,13 @@ import { addDays, dayOf, fileStamp, isoLocal, startOfDay } from "../core/day.ts"
 import { AppError, messageOf } from "../core/errors.ts";
 import { embed, sniff } from "../core/image/embed.ts";
 import { merge } from "../core/merge.ts";
+import { gather, withReactions } from "../core/reactions.ts";
 import { cleanFileName, convDir, convKey, mediaPath } from "../core/naming.ts";
 import { normalize } from "../core/normalize.ts";
 import { CONTENT, resolveRule, savesNothing, type Rule } from "../core/rules.ts";
-import type { Account, Bytes, ConversationInfo, DayFile, HistoryEnd, Kept, Media, Message, ZaloConversation, ZaloMessage } from "../core/types.ts";
+import type { Account, Bytes, ConversationInfo, DayFile, Folders, HistoryEnd, Kept, Media, Message, ZaloConversation, ZaloMessage, ZaloReacted } from "../core/types.ts";
 import { readJson, StoreError, writeJson } from "../storage/store.ts";
-import { again, conversationDirs, FATAL, hasFailed, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
+import { again, conversationDirs, FATAL, hasFailed, saveFolders, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
 import { Breaker, walkBack } from "./history.ts";
 import { hostOf } from "./log.ts";
 import { MediaError, type Deps, type Only, type Progress, type Reach, type RunKind, type RunReport, type Settings } from "./types.ts";
@@ -50,6 +51,10 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
     /** Lượt dài hàng giờ thì máy khác có thể vừa tạo thư mục cho cuộc này */
     const dirOf = async (key: string) => { if (!dirs.has(key) && now() - listed > 600_000) { dirs = await conversationDirs(store, root); listed = now(); } return dirs.get(key); };
     const all = await zalo.conversations();
+    const extra = <T,>(what: string, p: Promise<T> | undefined) => (p ?? Promise.resolve(undefined)).catch((e) => { deps.log("extra-error", { what, error: messageOf(e) }); return undefined; });
+    await saveOrder(deps, root, all, isoLocal(started, tz), extra);
+    // Lấy mốc trước khi đọc tin: lượt thích tới sau mốc này để lượt sau
+    const reacted = await extra("reacted", zalo.reacted?.());
     // Bấm riêng một cuộc thì lưu kể cả khi nó đang tắt; loại nội dung vẫn theo lựa chọn của cuộc đó
     const ruleOf = (c: ZaloConversation) => ({ ...resolveRule(deps.settings.base, deps.rules[convKey(c.type, c.id)]), ...(only && { on: true }) });
     const asked = only ? all.filter((c) => convKey(c.type, c.id) === only.key)
@@ -68,8 +73,9 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
       try {
         if (conv.blocked) report.skipped.blocked++;
         else {
-          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, counted: false, report, progress };
-          const info = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, since)));
+          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, report, progress };
+          const saved = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, since)));
+          const info = (await again(() => lateReactions(job, reacted?.[conv.key] ?? 0))) ?? saved;
           if (info) infos.push(info);
         }
       } catch (e) {
@@ -103,7 +109,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
 
 interface Job {
   deps: Deps; account: Account; root: string; tz: string; /** Hôm nay */ day: string;
-  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; counted: boolean; report: RunReport; progress: Progress;
+  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; report: RunReport; progress: Progress;
 }
 
 interface Got { raw: number; missing: boolean; newest: number }
@@ -126,11 +132,70 @@ function sweeper(job: Job) {
         if (got.missing) s.gap = true;
         if (got.newest) s.newest ??= dayOf(got.newest, tz);
         s.top = start;
+        if (start < job.low) job.low = start;
         days = got.raw > BATCH.many ? Math.max(1, Math.floor(days / 2)) : got.raw < BATCH.few ? Math.min(366, days * 2) : days;
       }
     },
   };
   return s;
+}
+
+/** Mục Khác, ghim và nhãn Phân loại, để Thư viện xếp được như trong Zalo. Hỏng thì thôi, tin nhắn mới là chính. */
+async function saveOrder(deps: Deps, root: string, all: ZaloConversation[], at: string, extra: <T>(what: string, p: Promise<T> | undefined) => Promise<T | undefined>) {
+  const f = await extra("folders", deps.zalo.folders?.());
+  if (!f) return;
+  const names = new Map(all.map((c) => [c.key, convKey(c.type, c.id)])), keys = (list: string[]) => [...new Set(list.flatMap((k) => names.get(k) ?? []))];
+  const next: Folders = { schema: "khochat/folders@1", updatedAt: at, other: f.other && keys(f.other).sort(), pinned: f.pinned && keys(f.pinned), labels: f.labels && f.labels.map(({ keys: k, ...l }) => ({ ...l, conversations: keys(k).sort() })) };
+  await saveFolders(deps.store, root, next).catch((e) => { if (e instanceof AppError && FATAL.has(e.code)) throw e; deps.log("extra-error", { what: "folders", error: messageOf(e) }); });
+}
+
+const HOUR = 3_600_000;
+/**
+ * Lượt thích tới sau, cho tin của những ngày không đọc lại trong lượt này. `latest`: lượt thích mới nhất Zalo có của cuộc này.
+ * Lần đầu thì ghi cho mọi tin đã lưu mà Zalo còn nhớ lượt thích.
+ */
+async function lateReactions(job: Job, latest: number): Promise<ConversationInfo | null> {
+  const { deps, tz } = job, { store, signal } = deps;
+  if (!deps.zalo.reactions || !job.dir || !job.info || latest <= (job.info.reactedAt ?? 0) || signal.aborted) return null;
+  const path = `${job.root}conversations/${job.dir}`, old = await readJson<ConversationInfo>(store, `${path}/info.json`);
+  if (!old) return null;
+  // Zalo nhận bù lượt thích không theo thứ tự, nên lùi thêm một chút
+  const todo = new Map<string, ZaloReacted[]>(), files: DayFile[] = [];
+  for (let after = Math.max(0, (old.reactedAt ?? 0) - HOUR), more = true; more && !signal.aborted;) {
+    const r = await deps.zalo.reactions(job.conv.key, after).catch((e) => { deps.log("extra-error", { what: "reactions", error: messageOf(e) }); return null; });
+    if (!r) return null; // chưa ghi mốc nên lượt sau thử lại
+    for (const x of r.list) {
+      // Mã phía người gửi là giờ gửi theo máy họ, nên có thể lệch sang ngày bên cạnh
+      const sent = Number(x.cliMsgId), day = sent > 0 && sent < 1e14 ? dayOf(sent, tz) : null;
+      if (day && day < job.low) for (const d of [day, addDays(day, -1), addDays(day, 1)]) if (old.days[d]) { todo.set(d, [...(todo.get(d) ?? []), x]); }
+    }
+    more = r.more && r.upTo > after;
+    after = r.upTo;
+  }
+  const found = new Set<string>();
+  // Ngày đúng xét trước, ngày bên cạnh chỉ phải mở khi còn tin chưa thấy
+  for (const own of [true, false]) for (const [day, list] of [...todo].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (signal.aborted) break;
+    const mine = list.filter((x) => (dayOf(Number(x.cliMsgId), tz) === day) === own && !found.has(x.id));
+    if (!mine.length) continue;
+    const file = `${path}/${day.slice(0, 4)}/${day}`, saved = await readJson<DayFile>(store, `${file}.json`);
+    if (!saved) continue;
+    const by = new Map(mine.map((x) => [x.id, x])), participants = { ...saved.participants };
+    const messages = saved.messages.map((m) => {
+      const x = by.get(m.id);
+      if (!x) return m;
+      found.add(m.id);
+      for (const r of x.reactions) if (r.name && r.uid !== job.account.id) participants[r.uid] = { name: r.name };
+      return withReactions(m, gather(x.reactions, (uid) => (uid === "0" ? job.account.id : uid)));
+    });
+    const next: DayFile = { ...saved, participants, messages, updatedAt: isoLocal(deps.now(), tz) };
+    // Lần trước ghi được file mà chưa kịp ghi info.json thì nay phải ghi bù, để Thư viện biết mà đọc lại
+    if ((await writeDay(store, file, saved, next, deps.settings.markdown)) || old.days[day]!.at !== next.updatedAt) files.push(next);
+  }
+  const info: ConversationInfo = { ...updateInfo(old, { conv: job.conv, name: old.name, dir: old.dir, today: job.day, files: files.sort((a, b) => (a.date < b.date ? -1 : 1)), covered: [] }), ...(!signal.aborted && { reactedAt: latest }) };
+  await writeJson(store, `${path}/info.json`, info);
+  deps.log("reactions", { conv: convKey(job.conv.type, job.conv.id), asked: todo.size, found: found.size, days: files.length });
+  return (job.info = info);
 }
 
 /** Thử lại ảnh, tệp lần trước tải hỏng ở những ngày nằm trước khoảng vừa đọc. */
@@ -302,6 +367,8 @@ async function saveDay(job: Job, x: { day: string; incoming: Message[]; raw: Zal
   const participants: DayFile["participants"] = { ...saved?.participants, [account.id]: { name: account.name, self: true } };
   const senders = new Set(wanted.map((m) => m.from));
   for (const r of x.raw) if (senders.has(r.from) && r.from !== account.id && r.fromName) participants[r.from] = { name: r.fromName };
+  const mine = new Set(wanted.map((m) => m.id));
+  for (const r of x.raw) if (r.reactions && mine.has(r.id)) for (const y of r.reactions) if (y.name && y.uid !== account.id) participants[y.uid] ??= { name: y.name };
 
   messages = await saveMedia(job, messages, name, participants);
   if (signal.aborted) return null;

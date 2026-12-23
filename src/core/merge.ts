@@ -1,3 +1,4 @@
+import { withReactions } from "./reactions.ts";
 import type { Media, Message } from "./types.ts";
 
 export const messageKey = (m: Pick<Message, "id" | "cliMsgId">) => m.id || `c${m.cliMsgId}`;
@@ -17,7 +18,7 @@ export function merge(saved: Message[], incoming: Message[], seenAt: string): Me
   const out = new Map(saved.map((m) => [messageKey(m), m]));
   for (const n of incoming) {
     const old = out.get(messageKey(n));
-    if (!old) { out.set(messageKey(n), n.recalled ? { ...n, recalledAt: n.recalledAt ?? seenAt } : n); continue; }
+    if (!old) { out.set(messageKey(n), n.recalled ? { ...n, recalledAt: n.recalledAt ?? seenAt } : withReactions(n, n.reactions)); continue; }
     if (n.recalled || old.recalled) {
       // Tin thu hồi: Zalo xoá nội dung, ta giữ bản đã lưu và chỉ đánh dấu
       const media = mergeMedia(old.media, n.media?.some((x) => x.status === "saved") ? n.media : old.media);
@@ -28,7 +29,8 @@ export function merge(saved: Message[], incoming: Message[], seenAt: string): Me
     const m: Message = { ...(old.quote && { quote: old.quote }), ...(old.mentions && { mentions: old.mentions }), ...n };
     const media = mergeMedia(old.media, n.media);
     if (media) m.media = media;
-    out.set(messageKey(n), m);
+    // Zalo không biết thì giữ lượt thích đã lưu; biết là đã bỏ hết thì bỏ theo
+    out.set(messageKey(n), withReactions(m, n.reactions ?? old.reactions));
   }
   return [...out.values()].sort(byTime);
 }

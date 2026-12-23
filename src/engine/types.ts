@@ -1,5 +1,5 @@
 import type { ErrorCode } from "../core/errors.ts";
-import type { Account, Bytes, HistoryEnd, ZaloConversation, ZaloMessage } from "../core/types.ts";
+import type { Account, Bytes, HistoryEnd, ZaloConversation, ZaloFolders, ZaloMessage, ZaloReacted } from "../core/types.ts";
 import type { Log } from "./log.ts";
 import { EVERYTHING, type Overrides, type Rule } from "../core/rules.ts";
 import type { Store } from "../storage/store.ts";
@@ -58,6 +58,12 @@ export interface ZaloSource {
   oldest(key: string): Promise<Mark | null>;
   /** Nhờ Zalo tải thêm một trang tin cũ hơn mốc này về máy; null là từ tin mới nhất */
   older(key: string, before: Mark | null): Promise<Older>;
+  /** Lượt thích gần nhất của từng cuộc, ms */
+  reacted?(): Promise<Record<string, number>>;
+  /** Những tin có lượt thích thay đổi sau `after` */
+  reactions?(key: string, after: number): Promise<{ list: ZaloReacted[]; upTo: number; more: boolean }>;
+  /** Mục Khác, ghim, nhãn Phân loại */
+  folders?(): Promise<ZaloFolders>;
   /** Tin trong [from, to) đã nằm yên trong kho, phía Zalo không cần giữ hộ nữa */
   saved?(key: string, from: number, to: number): Promise<unknown>;
 }

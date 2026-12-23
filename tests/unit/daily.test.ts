@@ -147,6 +147,24 @@ describe("Giữ tạm rồi ghi xuống", () => {
     await pour();
     expect((await store.json<DayFile>(`${G}21.json`)).messages[0]).toMatchObject({ recalled: true, media: [{ status: "saved" }] });
   });
+
+  it("lượt thích và folders.json giữ tạm cũng về tới kho, và không đánh dấu là đã ghi đủ cho tin cũ", async () => {
+    await daily(store);
+    const like = (id: number, sent: number, at: number) => ({ id: String(7000000000000 + id), cliMsgId: String(sent), at, reactions: [{ uid: "5", name: "Năm", icon: "/-heart", count: 1 }] });
+    const table = [like(1, at(17, "10:00"), 10), like(5, at(22, "00:01"), 20)];
+    const zalo = { ...deps(store).zalo, messages: async (_k: string, a: number, b: number) => msgs.filter((m) => m.ts >= a && m.ts < b).map((m) => ({ ...m, reactions: table.find((x) => x.id === m.id)?.reactions })),
+      reacted: async () => ({ g1: 20 }), reactions: async (_k: string, after: number) => ({ list: table.filter((x) => x.at > after), upTo: 20, more: false }), folders: async () => ({ other: ["g1"], pinned: null, labels: [] }) };
+    const run = (to: Memory) => backup({ ...deps(to), zalo }, "today", { sinceOf: (today) => today });
+    await run(held);
+    expect(await pour()).toEqual({ done: 1, kept: 0 });
+    const likes = async (d: number) => (await store.json<DayFile>(`${G}${d}.json`)).messages.at(-1)!.reactions;
+    expect(await likes(22)).toEqual([{ icon: "/-heart", by: { 5: 1 } }]);
+    expect(await store.json("999/folders.json")).toMatchObject({ other: ["g_1"], pinned: null });
+    expect(await store.json("999/conversations/g_1__nhom/info.json")).not.toHaveProperty("reactedAt");
+    expect(await likes(17)).toBeUndefined();
+    await run(store);
+    expect(await likes(17)).toEqual([{ icon: "/-heart", by: { 5: 1 } }]);
+  });
 });
 
 describe("Lịch chạy", () => {

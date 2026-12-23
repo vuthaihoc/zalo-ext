@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Bytes, ConversationInfo, DayFile, Message } from "../../src/core/types.ts";
-import { accountsIn, dayState, openArchive, search, senderOf, type Cache, type Saved } from "../../src/library/library.ts";
+import { accountsIn, dayState, openArchive, search, senderOf, type Cache, type Saved, type Want } from "../../src/library/library.ts";
 import { highlight, parseQuery, readDate, snippet } from "../../src/library/query.ts";
 import type { Store } from "../../src/storage/store.ts";
 
@@ -60,7 +60,7 @@ beforeEach(() => {
   });
   put("u_2__do-van-c", "Đỗ Văn C", { "2026-12-10": [msg("5", "2026-12-10", "2", { type: "link", text: "xem thử", link: { url: "https://vi.du/tin", title: "Tin điện lực" } }), msg("6", "2026-12-10", "2", { type: "image", text: "ảnh hoá đơn", media: [{ ...image, path: "media/images/c.jpg" }] })] });
 });
-const ids = (a: Awaited<ReturnType<typeof open>>, want: "messages" | "images" | "files", q: string, only?: string) => search(a, want, parseQuery(q), only).map((h) => h.row.id);
+const ids = (a: Awaited<ReturnType<typeof open>>, want: Want, q: string, only?: string) => search(a, want, parseQuery(q), only).map((h) => h.row.id);
 
 describe("Thư viện", () => {
   it("tìm không dấu, mới nhất trước", async () => {
@@ -81,12 +81,15 @@ describe("Thư viện", () => {
     expect(ids(a, "messages", "hoa don", "g_1")).toEqual(["1"]);
     expect(senderOf(search(a, "messages", parseQuery("duong"))[0]!)).toBe("Tôi");
   });
-  it("ảnh: khớp chú thích thật xếp trước chữ xung quanh; tệp và link gộp một danh sách", async () => {
+  it("ảnh: khớp chú thích thật xếp trước chữ xung quanh; tệp và link là hai danh sách riêng", async () => {
     const a = await open();
     expect(search(a, "images", parseQuery("hoá đơn")).map((h) => [h.item!.path, h.rank])).toEqual([["media/images/c.jpg", 0], ["media/images/a.jpg", 1]]);
     expect(ids(a, "images", "bich")).toEqual(["2"]);
-    expect(ids(a, "files", "")).toEqual(["5", "4"]);
+    expect(ids(a, "files", "")).toEqual(["4"]);
     expect(ids(a, "files", "pdf")).toEqual(["4"]);
+    expect(ids(a, "links", "")).toEqual(["5"]);
+    expect(ids(a, "links", "dien luc")).toEqual(["5"]);
+    expect(ids(a, "links", "khong co")).toEqual([]);
   });
   it("mở lại chỉ đọc ngày có đổi", async () => {
     const a = await open();
@@ -119,4 +122,16 @@ describe("Thư viện", () => {
     expect(n).toBeGreaterThan(0);
     expect(ms).toBeLessThan(500);
   }, 30_000);
+});
+
+describe("Lượt thích và cách xếp trong kho", () => {
+  it("mục lục có số lượt thích; folders.json hỏng thì vẫn mở được", async () => {
+    put("g_1__gia-dinh", "Gia đình", { "2026-12-01": [msg("1", "2026-12-01", "1", { text: "a", reactions: [{ icon: "/-heart", by: { 1: 3, 2: 1 } }, { icon: ":>", by: { 2: 1 } }] })] });
+    expect((await open()).byKey.get("g_1")!.days.get("2026-12-01")![0]).toMatchObject({ r: 5, e: "❤️😆" });
+    expect((await open()).folders).toBeNull();
+    store.files.set("999/folders.json", "{hỏng");
+    expect((await open()).folders).toBeNull();
+    store.files.set("999/folders.json", JSON.stringify({ other: ["g_1"] }));
+    expect((await open()).folders?.other).toEqual(["g_1"]);
+  });
 });

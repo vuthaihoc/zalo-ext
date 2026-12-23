@@ -2,9 +2,9 @@ import { withContext } from "../core/context.ts";
 import { dayOf, isoLocal } from "../core/day.ts";
 import { AppError, messageOf } from "../core/errors.ts";
 import { merge, messageKey } from "../core/merge.ts";
-import type { ConversationInfo, DayFile } from "../core/types.ts";
+import type { ConversationInfo, DayFile, Folders } from "../core/types.ts";
 import { exists, readJson, writeJson, type HeldStore, type Store } from "../storage/store.ts";
-import { again, conversationDirs, FATAL, statsOf, updateIndex, updateInfo, writeDay, TIMEZONE, type ArchiveInfo } from "./archive.ts";
+import { again, conversationDirs, FATAL, foldersPath, saveFolders, statsOf, updateIndex, updateInfo, writeDay, TIMEZONE, type ArchiveInfo } from "./archive.ts";
 import type { Log } from "./log.ts";
 
 interface FlushDeps { held: HeldStore; store: Store; markdown: boolean; now: () => number; signal: AbortSignal; log: Log }
@@ -21,6 +21,8 @@ export async function flush(d: FlushDeps): Promise<{ done: number; kept: number 
     const root = `${account}/`, mine = keys.filter((k) => k.startsWith(root));
     if (mine.includes(`${root}backup.json`) && !(await exists(d.store, `${root}backup.json`))) await d.store.write(`${root}backup.json`, (await d.held.read(`${root}backup.json`))!);
     const tz = (await readJson<ArchiveInfo>(d.store, `${root}backup.json`))?.timezone ?? TIMEZONE;
+    const folders = mine.includes(foldersPath(root)) ? await readJson<Folders>(d.held, foldersPath(root)) : null;
+    if (folders) await saveFolders(d.store, root, folders);
     const dirs = await conversationDirs(d.store, root);
     const infos: ConversationInfo[] = [];
     let kept = 0;

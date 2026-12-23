@@ -1,4 +1,5 @@
 /** Nơi lưu đang dùng: thư mục trên máy, hoặc S3. Đổi nơi lưu không đụng tới dữ liệu ở nơi cũ. */
+import type { Used } from "../core/usage.ts";
 import { LocalStore } from "./local.ts";
 import { S3Store, type S3Config } from "./s3.ts";
 import type { ListedStore } from "./store.ts";
@@ -82,5 +83,9 @@ export const useSpot = (s: Spot) => tx("readwrite", (t) => {
 
 export const loadPlace = async (): Promise<Place | null> => { const s = await loadSpot(); return s && placeOf(s); };
 export const loadS3 = () => get<S3Config>("s3");
+/** Lần đếm dung lượng gần nhất, và của nơi lưu nào. Để ở đây vì mã nơi lưu có địa chỉ máy chủ S3 */
+export type SavedUsed = Used & { place: string; at: number };
+export const loadUsed = async () => (await get<SavedUsed>("used")) ?? null;
+export const saveUsed = (u: SavedUsed) => put("used", u);
 /** Thư mục đã chọn trước khi chuyển sang S3 */
 export const lastFolder = async () => (await get<FileSystemDirectoryHandle>("root")) ?? null;

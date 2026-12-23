@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { joinPages, useHome } from "./hooks.ts";
-import { LibraryPane } from "./library/LibraryPane.tsx";
+import { goHash, LibraryPane } from "./library/LibraryPane.tsx";
 import type { Place } from "./library/Timeline.tsx";
 
 const placeOf = (): Place | null => { const [conv, day, id] = location.hash.slice(1).split("/"); return conv ? { conv, day, id } : null; };
@@ -14,7 +14,7 @@ function Page() {
   useEffect(() => { if (done) void chrome.tabs.update(back, { active: true }).catch(() => {}); }, [done]);
   const [place, set] = useState(placeOf);
   useEffect(() => { const hear = () => set(placeOf()); addEventListener("hashchange", hear); return () => removeEventListener("hashchange", hear); }, []);
-  return <div className="pane books"><LibraryPane first={place} /></div>;
+  return <div className="pane books"><LibraryPane first={place} go={(p) => goHash("", place, p)} /></div>;
 }
 
 joinPages();

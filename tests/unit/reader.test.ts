@@ -14,6 +14,8 @@ const msgs = (n: number) => Array.from({ length: n }, (_, i) => row(say(100_000 
 class Page {
   db: R[] = []; server: R[] = []; page = 50; asked = 0; persist = true; segments = true; enabled = true;
   seg: { low: string; high: string; more: number } | null = null;
+  /** Bảng lượt thích, nhãn, mục Khác, ghim. Bỏ trống là Zalo đổi mã nên không tìm thấy */
+  liked?: () => Promise<unknown[]>; labels?: unknown[]; archived?: { on: boolean; list: unknown[]; broken?: boolean }; pinned?: string[];
   private doc = Object.assign(new EventTarget(), { visibilityState: "visible", scripts: [], querySelector: () => null });
   constructor(x: Partial<Page> = {}) { Object.assign(this, x); }
 
@@ -46,8 +48,12 @@ class Page {
       if (o.direction === "prev") l.reverse();
       return o.limit ? l.slice(0, o.limit) : l;
     };
+    const page = this;
     const mods: Record<string, unknown> = {
-      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll } } }; } } },
+      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
+      conf: { a: { sendToMeId: "888", storageName: "x", reactionMsgInfo: [{ rType: 5, rIcon: "/-heart" }, { rType: 3, rIcon: "/-strong" }] } },
+      ...(this.archived && { arc: { a: { isEnableArchivedChat: () => this.archived!.on, getCurrentListArchivedChat: () => this.archived!.list, isArchivedChat: (k: string) => { if (page.archived!.broken) throw new Error("chưa sẵn sàng"); return k !== "g66"; } } } }),
+      ...(this.pinned && { pin: { a: { getListPinnedConversation: () => this.pinned, hasPinnedConversation: () => true } } }),
       me: { a: { getUserId: () => "999", setDNameAndAvataMe() {}, getDName: (x: string) => x } },
       k: { MSG_PHOTO_2: 2, MSG_FILE: 3, MSG_TEXT: 1, MSG_INFO: 9, MSG_E2EE: 3000, MSG_FAIL: 90, MSG_LOCAL: 91, MSG_CANCEL: 92 },
       max: { a: { MAX_MSG_ID: MAX } },
@@ -158,5 +164,47 @@ describe("lùi về tin cũ qua bộ tải của Zalo", () => {
     expect((await w.run("all", all, { store, zalo: p.source(w) })).errors.length).toBe(1);
     broken = false; await w.run("all", all, { zalo: p.source(w) });
     expect((await w.info()).totals.messages).toBe(120);
+  });
+});
+
+describe("lượt thích và cách xếp cuộc trò chuyện", () => {
+  const m = msgs(3), to = NOW + DAY, read = (p: Page) => p.ask<ZaloMessage[]>("messages", { from: 0, to });
+  const react = (id: string, at: number, reactions: unknown, idTo = "g1") => ({ rMsgId: id, rClientMsgId: 5, idTo, lastUpdate: at, reactions });
+
+  it("đổi loại thành biểu tượng, bỏ dấu đã bỏ thích, kèm vào đúng tin", async () => {
+    const p = await new Page({ db: m, liked: async () => [react(m[0]!.msgId, 9, { 0: { 5: 1 }, 77: { 3: 2, 95: 1, 4: "9k+" }, 78: { "-1": 1 } }), react(m[1]!.msgId, 8, {})] }).start();
+    const got = new Map((await read(p)).map((x) => [x.id, x.reactions]));
+    expect(got.get(m[0]!.msgId)).toEqual([{ uid: "0", name: "", icon: "/-heart", count: 1 }, { uid: "77", name: "", icon: "/-strong", count: 2 }, { uid: "77", name: "", icon: "#4", count: 9000 }, { uid: "77", name: "", icon: "🎁", count: 1 }]);
+    expect(got.get(m[1]!.msgId)).toEqual([]);
+    expect(got.get(m[2]!.msgId)).toBeUndefined();
+  });
+
+  it("chỉ trả lượt thích mới, chia phần mà không cắt giữa những tin cùng lúc", async () => {
+    const rows = Array.from({ length: 1500 }, (_, i) => react(String(5_000_000 + i), i < 990 ? i + 1 : i < 1100 ? 991 : i, { 7: { 5: 1 } })), p = await new Page({ liked: async () => [...rows, react("1", 7, {}, "42")] }).start();
+    expect(await p.ask("reacted", {})).toEqual({ g1: 1499, 42: 7 });
+    const a = await p.ask<{ list: unknown[]; upTo: number; more: boolean }>("reactions", { after: 0 });
+    expect([a.list.length, a.upTo, a.more]).toEqual([1100, 991, true]);
+    expect(await p.ask("reactions", { after: a.upTo })).toMatchObject({ upTo: 1499, more: false, list: { length: 400 } });
+    expect(await p.ask("reactions", { after: 1499 })).toEqual({ list: [], upTo: 1499, more: false });
+  });
+
+  it("bảng lượt thích hỏng thì tin vẫn đọc được, và không hỏi đi hỏi lại", async () => {
+    const liked = vi.fn(async () => { throw new Error("hỏng"); });
+    for (const x of [{ db: m, liked }, { db: m }]) {
+      const p = await new Page(x).start();
+      expect((await read(p)).every((x) => x.reactions === undefined)).toBe(true);
+      expect(await read(p)).toHaveLength(3);
+      expect(await p.ask("reacted", {})).toEqual({});
+    }
+    expect(liked).toHaveBeenCalledTimes(1);
+  });
+
+  it("đọc mục Khác, ghim, nhãn; thiếu phần nào thì phần đó là null", async () => {
+    const p = await new Page({ archived: { on: true, list: [{ id: "55", type: 1 }, { id: "42", type: 0 }, { id: "66", type: 1 }] }, pinned: ["u42", "g55"], labels: [{ id: 2, text: "Sau", color: "#111", offset: 1, conversations: ["42"] }, { id: 1, text: "Trước", color: "#222", offset: 0, conversations: [{ userId: "g55", isGroup: true }] }, { id: 3, text: "", conversations: [] }] }).start();
+    expect(await p.ask("folders", {})).toEqual({ other: ["g55", "42"], pinned: ["42", "g55"], labels: [{ id: "1", name: "Trước", color: "#222", keys: ["g55"] }, { id: "2", name: "Sau", color: "#111", keys: ["42"] }] });
+    expect(await (await new Page({ archived: { on: false, list: [{ id: "55", type: 1 }] } }).start()).ask("folders", {})).toEqual({ other: [], pinned: null, labels: null });
+    expect(await (await new Page().start()).ask("folders", {})).toEqual({ other: null, pinned: null, labels: null });
+    // Zalo chưa mở xong nên mục Khác báo lỗi: ghim và nhãn vẫn phải đọc được
+    expect(await (await new Page({ archived: { on: true, list: [{ id: "55", type: 1 }], broken: true }, pinned: ["g55"], labels: [] }).start()).ask("folders", {})).toEqual({ other: null, pinned: ["g55"], labels: [] });
   });
 });

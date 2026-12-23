@@ -97,6 +97,9 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
       messages: (key, from, to) => call(target, "messages", { accountId, key, from, to }),
       oldest: (key) => call(target, "oldest", { accountId, key }),
       older: (key: string, before: Mark | null) => call(target, "older", { accountId, key, before }),
+      reacted: () => call(target, "reacted", { accountId }),
+      reactions: (key, after) => call(target, "reactions", { accountId, key, after }),
+      folders: () => call(target, "folders", { accountId }),
       saved: (key, from, to) => call(target, "saved", { accountId, key, from, to }),
     };
     const limits = kind === "daily" ? { ...settings, maxMB: { ...settings.maxMB, video: Math.min(settings.maxMB.video, settings.daily.videoMB) } } : settings;

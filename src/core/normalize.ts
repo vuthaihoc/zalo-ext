@@ -1,4 +1,5 @@
 import { isoLocal } from "./day.ts";
+import { gather } from "./reactions.ts";
 import type { Media, MediaKind, Message, MessageType, ZaloMessage } from "./types.ts";
 
 export type SkipReason = "e2ee" | "self-destruct" | "local";
@@ -96,5 +97,6 @@ export function normalize(raw: ZaloMessage, selfId: string, tz: string): Message
     out.quote = { id: str(q.globalMsgId) || str(q.cliMsgId), from: uid(q.ownerId), text: str(q.msg) || QUOTE_LABEL[str(q.cliMsgType)] || "[Tin nhắn]" };
     if (str(q.fromD)) out.quote.fromName = str(q.fromD);
   }
+  if (raw.reactions) out.reactions = gather(raw.reactions, uid);
   return out;
 }

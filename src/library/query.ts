@@ -2,14 +2,14 @@
 import { addDays } from "../core/day.ts";
 import { fold } from "../core/naming.ts";
 
-export type Has = "image" | "video" | "voice" | "file" | "link";
-export interface Query { words: string[]; from: string[]; in: string[]; has: Has[]; /** Từ ngày, tới hết ngày */ since?: string; until?: string }
+export type Has = "image" | "video" | "voice" | "file" | "link" | "like";
+export interface Query { words: string[]; from: string[]; in: string[]; has: Has[]; /** Từ ngày, tới hết ngày */ since?: string; until?: string; /** Đúng một người, chọn từ danh sách */ uid?: string }
 
 const NAMES: Record<string, "from" | "in" | "has" | "after" | "before" | "on"> = {
   from: "from", nguoi: "from", gui: "from", in: "in", nhom: "in", trong: "in", has: "has", co: "has",
   after: "after", tu: "after", sau: "after", before: "before", truoc: "before", on: "on", ngay: "on",
 };
-const HAS: Record<string, Has> = { image: "image", photo: "image", anh: "image", hinh: "image", video: "video", voice: "voice", thoai: "voice", file: "file", tep: "file", link: "link", lienket: "link" };
+const HAS: Record<string, Has> = { image: "image", photo: "image", anh: "image", hinh: "image", video: "video", voice: "voice", thoai: "voice", file: "file", tep: "file", link: "link", lienket: "link", like: "like", thich: "like", tim: "like" };
 
 /** 2026-12-22, 22/12/2026, 2026-12 hoặc 12/2026. Trả về ngày đầu và ngày cuối của khoảng đó. */
 export function readDate(text: string): [string, string] | null {
