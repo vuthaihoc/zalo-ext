@@ -32,7 +32,7 @@ const run = (over: Partial<MoveDeps> = {}) => move({ from, to, ledger, log: () =
 beforeEach(() => { from = new Disk(KHO); to = new Disk(); ledger = new Book(); stop = new AbortController(); });
 
 describe("Chuyển kho", () => {
-  it("chép đủ, không đụng nơi cũ, bỏ qua thứ không phải của Kho Chat", async () => {
+  it("chép đủ, không đụng nơi cũ, bỏ qua thứ không phải của ZaloKeep Pro", async () => {
     const more = { "2024/anh-cuoi.jpg": "ảnh riêng", "ghi-chu.txt": "riêng", "_khochat.json": "dấu" };
     for (const [k, v] of Object.entries({ ...more, "999/.DS_Store": "rác", [`${A}2026/2026-12-22.json.crswap`]: "tạm", "999/rong.json": "" })) from.set(k, v);
     const before = from.all(), seen: number[] = [];

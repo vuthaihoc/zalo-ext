@@ -66,7 +66,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
   let result: LastRun;
   try {
     // Chạy tiếp với service worker cũ thì có thể lưu cả nhóm đã tắt
-    if (version !== VERSION || !rules || !closed) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở Kho Chat rồi chạy lại.");
+    if (version !== VERSION || !rules || !closed) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở ZaloKeep Pro rồi chạy lại.");
     const place = await loadPlace();
     if (!place) throw new AppError("no-folder", "Chưa chọn nơi lưu backup.");
     const main = place.open(abort.signal), calm = place.open(); // calm: vẫn ghi được sau khi bấm Dừng
@@ -125,7 +125,7 @@ async function runMove({ log: logged, version }: Extract<ToOffscreen, { type: "m
   current = { job, abort };
   let timer: ReturnType<typeof setTimeout> | undefined, report: MoveReport, place: Extract<ToBackground, { type: "moved" }>["place"], logger: ReturnType<typeof createLog> | undefined;
   try {
-    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở Kho Chat rồi chép tiếp.");
+    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở ZaloKeep Pro rồi chép tiếp.");
     const old = await loadPlace(), next = await loadNext(), ledger = openLedger();
     if (!old || !next) throw new AppError("no-folder", "Chưa chọn nơi lưu mới.");
     const target = placeOf(next);

@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.7.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.7.1:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -41,12 +41,17 @@
 
 Khoá phiên bản thư viện khi tạo dự án, chọn bản ổn định mới nhất lúc đó.
 
+### Tên gọi
+
+Tên hiển thị là **ZaloKeep Pro** từ 0.7.1, trước đó là Kho Chat. Các mã `khochat/…@1`, `khochat:` trong ảnh, `_khochat.json` và tên cơ sở dữ liệu `kho-chat*` **giữ nguyên**, vì đổi thì extension không nhận ra bản backup và cài đặt đã có.
+
 ### Cấu trúc mã nguồn
 
 ```
 zalo-ext/
 ├── build.mjs                      # esbuild, ra thư mục dist/
 ├── public/                        # manifest, trang HTML, biểu tượng
+├── docs/icon/                     # biểu tượng gốc (SVG); bản cỡ nhỏ dùng cho 16 và 32 px
 ├── src/
 │   ├── core/                      # thuần TypeScript, không phụ thuộc Chrome
 │   │   ├── types.ts  normalize.ts  merge.ts  day.ts

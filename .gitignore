@@ -27,6 +27,7 @@ secrets/
 /backup*/
 /ZaloBackup*/
 /KhoChat*/
+/ZaloKeep*/
 # Kho backup nằm trong thư mục mang id tài khoản; tránh chặn theo tên chung như "conversations" vì sẽ mất cả mã nguồn
 [0-9][0-9][0-9][0-9][0-9][0-9]*/
 [ug]_[0-9]*__*/

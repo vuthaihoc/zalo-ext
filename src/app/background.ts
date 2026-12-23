@@ -196,7 +196,7 @@ async function moved({ report, place }: Extract<ToBackground, { type: "moved" }>
   if (move) await chrome.storage.local.set({ move: { ...move, report } satisfies MoveState });
   if (place) await chrome.storage.local.set({ placeName: place.name, folderAlways: place.always });
   // Chép lâu thì người dùng đã sang việc khác
-  if (move && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(place ? "Đã chuyển xong bản backup" : "Chưa chuyển xong bản backup", place ? `Từ giờ Kho Chat lưu vào ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
+  if (move && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(place ? "Đã chuyển xong bản backup" : "Chưa chuyển xong bản backup", place ? `Từ giờ ZaloKeep Pro lưu vào ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
   await wrapUp(!place && report.outcome !== "stopped");
 }
 

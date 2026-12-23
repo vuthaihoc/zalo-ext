@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- ZaloKeep Pro, cỡ 48 và 128 -->
+  <defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#12806f"/><stop offset="1" stop-color="#0a5449"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#g)"/>
+  <path fill="#fff" d="M34 28h60a14 14 0 0 1 14 14v36a14 14 0 0 1-14 14H60L42.200 107.600A3 3 0 0 1 37 105.500V92h-3a14 14 0 0 1-14-14V42a14 14 0 0 1 14-14z"/>
+  <path fill="none" stroke="#0b6355" stroke-linecap="round" stroke-linejoin="round" stroke-width="11" d="M39 47h29L39 74h29"/>
+  <path fill="#f8b936" stroke="#f8b936" stroke-width="3" stroke-linejoin="round" d="M81.500 18.500h17V54l-8.500-7-8.500 7z"/>
+</svg>

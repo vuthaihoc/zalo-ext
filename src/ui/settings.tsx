@@ -36,12 +36,12 @@ function Page() {
   const [{ view, place }, set] = useState(where);
   useEffect(() => { const hear = () => set(where()); addEventListener("hashchange", hear); return () => removeEventListener("hashchange", hear); }, []);
   const [title] = VIEWS[view];
-  useEffect(() => { document.title = `${title} · Kho Chat`; }, [title]);
+  useEffect(() => { document.title = `${title} · ZaloKeep Pro`; }, [title]);
   const inSettings = GROUPS[1]![1].includes(view);
   return (
     <>
-      <nav className="side" aria-label="Các mục của Kho Chat">
-        <p className="brand"><img src="icons/icon-48.png" alt="" width="24" height="24" />Kho Chat</p>
+      <nav className="side" aria-label="Các mục của ZaloKeep Pro">
+        <p className="brand"><img src="icons/icon-48.png" alt="" width="24" height="24" />ZaloKeep Pro</p>
         {GROUPS.map(([name, views], i) => (
           <div key={name} role="group" aria-label={name}>
             <p aria-hidden="true">{name}</p>
@@ -60,7 +60,7 @@ function Page() {
             {view === "choose" && <ConversationsView showZalo={() => void openZalo()} read={(key) => { location.hash = `library/${key}`; }} />}
             {view === "place" && <PlaceSection />}
             {inSettings && view !== "place" && <SettingsForm part={view as Exclude<View, "backup" | "choose" | "library" | "place">} />}
-            {inSettings && <footer>Kho Chat không phải sản phẩm của Zalo. Backup chứa cả tin của người khác, hãy giữ nơi lưu này riêng tư.</footer>}
+            {inSettings && <footer>ZaloKeep Pro không phải sản phẩm của Zalo. Backup chứa cả tin của người khác, hãy giữ nơi lưu này riêng tư.</footer>}
           </main>
         )}
     </>

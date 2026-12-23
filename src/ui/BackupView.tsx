@@ -61,7 +61,7 @@ function Running({ job }: { job: Job }) {
         <button disabled={job.stopping} onClick={() => send({ to: "bg", type: "stop" })}>Dừng</button>
         {job.kind === "all" && !job.only && p?.back && <button disabled={job.stopping} onClick={() => send({ to: "bg", type: "skip" })}>Bỏ qua cuộc này</button>}
       </div>
-      <p className="hint">{job.kind === "all" ? "Giữ Zalo mở. Có thể làm việc khác; dừng hay tắt máy thì lần sau chạy tiếp từ chỗ dở." : job.kind === "daily" ? "Backup đang tự chạy. Giữ Zalo mở cho tới khi xong." : "Giữ Kho Chat và Zalo mở cho tới khi xong."}</p>
+      <p className="hint">{job.kind === "all" ? "Giữ Zalo mở. Có thể làm việc khác; dừng hay tắt máy thì lần sau chạy tiếp từ chỗ dở." : job.kind === "daily" ? "Backup đang tự chạy. Giữ Zalo mở cho tới khi xong." : "Giữ ZaloKeep Pro và Zalo mở cho tới khi xong."}</p>
     </section>
   );
 }

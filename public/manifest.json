@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Kho Chat: sao lưu Zalo Web",
-  "short_name": "Kho Chat",
-  "version": "0.7.0",
-  "description": "Lưu tin nhắn, ảnh và file từ Zalo Web vào thư mục trên máy bạn. Không phải sản phẩm của Zalo.",
+  "name": "ZaloKeep Pro",
+  "short_name": "ZaloKeep Pro",
+  "version": "0.7.1",
+  "description": "Sao lưu tin nhắn, ảnh và file từ Zalo Web vào thư mục trên máy bạn hoặc kho S3. Không phải sản phẩm của Zalo.",
   "minimum_chrome_version": "122",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "permissions": ["sidePanel", "storage", "unlimitedStorage", "offscreen", "scripting", "alarms", "notifications", "contextMenus"],
@@ -20,5 +20,5 @@
   "web_accessible_resources": [{ "resources": ["old.html"], "matches": ["https://chat.zalo.me/*"] }],
   "side_panel": { "default_path": "panel.html" },
   "options_ui": { "page": "settings.html", "open_in_tab": true },
-  "action": { "default_title": "Mở Kho Chat" }
+  "action": { "default_title": "Mở ZaloKeep Pro" }
 }

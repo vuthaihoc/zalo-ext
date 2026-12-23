@@ -44,7 +44,7 @@ function App() {
 
   const look = async (m: Look) => {
     latest.current = m.n;
-    const r = await find(m).catch((e) => { console.warn("Kho Chat: không đọc được bản backup", messageOf(e)); return { view: null, count: 0, from: "" }; });
+    const r = await find(m).catch((e) => { console.warn("ZaloKeep Pro: không đọc được bản backup", messageOf(e)); return { view: null, count: 0, from: "" }; });
     if (latest.current !== m.n) return;
     setPhoto(null);
     setView(r.view);

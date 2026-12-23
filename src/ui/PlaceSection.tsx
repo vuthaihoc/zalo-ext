@@ -102,7 +102,7 @@ function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
   const granted = home?.state === "granted";
   return (
     <>
-      {!home && !before && <p>Chọn một thư mục trên máy, ví dụ <strong>Documents/KhoChat</strong>.</p>}
+      {!home && !before && <p>Chọn một thư mục trên máy, ví dụ <strong>Documents/ZaloKeep</strong>.</p>}
       <div className="row">
         {home && !granted && <button className="main" onClick={allow}>Cho phép ghi lại</button>}
         {!home && before && <button className="main" onClick={() => void choose({ kind: "local", folder: before }, { text: `Đã quay về thư mục "${before.name}".` })}>Dùng lại thư mục {before.name}</button>}

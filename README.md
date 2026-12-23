@@ -1,8 +1,8 @@
-# Kho Chat
+# ZaloKeep Pro
 
 Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
 
-**Đang có (0.7.0):**
+**Đang có (0.7.1):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -25,8 +25,8 @@ npm run build
 ```
 
 1. Mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked**, chọn thư mục `dist`.
-2. Bấm biểu tượng Kho Chat trên thanh công cụ để mở side panel.
-3. Bấm **Chọn nơi lưu**. Với thư mục trên máy, tạo một thư mục như `Documents/KhoChat` rồi chọn nó; Chrome không cho chọn thẳng Documents, Downloads hay Desktop. Với S3, xem [docs/s3.md](docs/s3.md).
+2. Bấm biểu tượng ZaloKeep Pro trên thanh công cụ để mở side panel.
+3. Bấm **Chọn nơi lưu**. Với thư mục trên máy, tạo một thư mục như `Documents/ZaloKeep` rồi chọn nó; Chrome không cho chọn thẳng Documents, Downloads hay Desktop. Với S3, xem [docs/s3.md](docs/s3.md).
 4. Mở Zalo Web và đăng nhập, ở tab hoặc trong mục **Zalo** của side panel.
 5. Bấm **Backup hôm nay**.
 

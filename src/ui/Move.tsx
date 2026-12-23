@@ -101,7 +101,7 @@ export function MoveResult({ move, busy, close, adopt }: { move: MoveState; busy
   return (
     <section className="daily">
       <h2>{partial ? `Còn ${number(r.failed.length)} file chưa chép được` : `Đang chuyển dở sang ${move.to}`}</h2>
-      <p>{r?.totalFiles ? `Đã chép ${number(r.files)}/${number(r.totalFiles)} file. ` : ""}Kho Chat vẫn đang lưu vào {move.from}.</p>
+      <p>{r?.totalFiles ? `Đã chép ${number(r.files)}/${number(r.totalFiles)} file. ` : ""}ZaloKeep Pro vẫn đang lưu vào {move.from}.</p>
       {(said || r?.error) && <p className="bad" role="alert">{said || r!.error!.message}</p>}
       {partial && <details><summary>Xem các file này</summary><ul>{r.failed.map((f) => <li key={f.path}>{f.path.split("/").slice(-1)[0]}<small>{f.reason}</small></li>)}</ul></details>}
       <div className="row">

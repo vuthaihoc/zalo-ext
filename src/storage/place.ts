@@ -8,7 +8,7 @@ export interface Place {
   kind: Kind;
   /** Đổi nghĩa là một kho khác */
   id: string;
-  /** Tên ngắn để ghép vào câu, ví dụ: thư mục KhoChat */
+  /** Tên ngắn để ghép vào câu, ví dụ: thư mục ZaloKeep */
   label: string;
   /** Đường dẫn đầy đủ để chỉ cho người dùng xem */
   path: string;

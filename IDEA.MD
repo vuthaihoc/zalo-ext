@@ -1,4 +1,4 @@
-# Kho Chat: sao lưu và tra cứu tin nhắn Zalo Web
+# ZaloKeep Pro: sao lưu và tra cứu tin nhắn Zalo Web
 
 > Tên tạm. Khi lên Chrome Web Store không nên đặt tên bắt đầu bằng "Zalo", để tránh bị hiểu là sản phẩm chính thức.
 > Cập nhật: 22/12/2026. Kế hoạch triển khai nằm ở [PLAN.MD](PLAN.MD).
@@ -83,7 +83,7 @@ Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh ră
 - Phím tắt mở panel, badge trên icon hiện trạng thái (đang chạy / lỗi / xong).
 
 ```
-┌ Kho Chat ──────────────────────────┐
+┌ ZaloKeep Pro ──────────────────────┐
 │ Zalo [Backup] Chọn nhóm Thư viện  ⚙│
 ├────────────────────────────────────┤
 │ Kho: S3 · my-bucket/ca-nhan/zalo  ✓│

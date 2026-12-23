@@ -178,7 +178,7 @@ export class S3Store implements ListedStore {
 /** Thử liệt kê, ghi rồi đọc lại một file nhỏ. File này ở lại trong kho làm dấu, vì khoá không cần có quyền xoá. */
 export async function checkS3(input: S3Config, now = new Date()): Promise<{ config: S3Config; accounts: number }> {
   const config = cleanConfig(input), store = new S3Store(config, undefined, () => sleep(300));
-  const names = await store.list(""), text = JSON.stringify({ app: "Kho Chat", checked: now.toISOString() });
+  const names = await store.list(""), text = JSON.stringify({ app: "ZaloKeep Pro", checked: now.toISOString() });
   await store.write("_khochat.json", text);
   if ((await (await store.read("_khochat.json"))?.text()) !== text) throw new StoreError("other", "Ghi được nhưng đọc lại không khớp. Có thể máy chủ đang trả bản cũ, hãy thử lại.");
   return { config: { ...config, region: store.region }, accounts: names.filter((n) => /^\d+$/.test(n)).length };

@@ -64,7 +64,7 @@ export function SettingsForm({ part }: { part: Part }) {
     ),
     zalo: (
       <section>
-        <Check label="Hiện Kho Chat trong Zalo" note="Nút bản backup ở đầu mỗi cuộc trò chuyện, và lời mời xem tiếp khi cuộn tới chỗ Zalo hết tin. Không ghi gì vào Zalo." on={s.inZalo} set={set("inZalo")} />
+        <Check label="Hiện ZaloKeep Pro trong Zalo" note="Nút bản backup ở đầu mỗi cuộc trò chuyện, và lời mời xem tiếp khi cuộn tới chỗ Zalo hết tin. Không ghi gì vào Zalo." on={s.inZalo} set={set("inZalo")} />
       </section>
     ),
     photos: (
