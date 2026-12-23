@@ -74,14 +74,12 @@ export function PlaceSection() {
 interface FormProps { home: Home | null; held: boolean; setNote: (n: Note) => void; choose: (s: Spot, said: Note) => Promise<void>; reload: () => Promise<void> }
 
 function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
-  const always = useStored<boolean>("local", "folderAlways");
-  /** Vừa cho phép xong: phải đợi trang này đóng mới biết là "lần này" hay "mỗi lần" */
-  const [allowed, setAllowed] = useState(false);
+  /** "maybe": vừa cho phép xong, phải đợi mọi trang đóng mới biết là "lần này" hay "mỗi lần" */
+  const always = useStored<boolean | "maybe">("local", "folderAlways");
   const [before, setBefore] = useState<FileSystemDirectoryHandle | null>(null);
   const pick = async () => {
     try {
       const handle = await window.showDirectoryPicker({ id: "khochat", mode: "readwrite" });
-      setAllowed(false);
       await choose({ kind: "local", folder: handle }, { text: `Backup sẽ được lưu vào "${handle.name}". Giờ có thể vào mục Backup để chạy lần đầu.` });
     } catch (e) {
       setNote((e as Error).name === "AbortError"
@@ -91,8 +89,8 @@ function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
   };
   const allow = async () => {
     const ok = home && (await home.place.allow()) === "granted";
-    if (ok) { setAllowed(true); if (held) void send({ to: "bg", type: "start", kind: "today" }); }
-    setNote(ok ? { text: `Đã có quyền ghi.${held ? " Đang ghi phần giữ tạm vào thư mục." : ""} Nếu bạn vừa chọn "Cho phép mỗi lần truy cập" thì đã xong, có thể đóng trang này.` } : { text: "Chrome chưa cho phép ghi. Bấm lại nút để thử lần nữa, hoặc chọn thư mục khác.", bad: true });
+    if (ok) { await chrome.storage.local.set({ folderAlways: "maybe" }); if (held) void send({ to: "bg", type: "start", kind: "today" }); }
+    setNote(ok ? held ? { text: "Đã có quyền ghi. Đang ghi phần giữ tạm vào thư mục." } : null : { text: "Chrome chưa cho phép ghi. Bấm lại nút để thử lần nữa, hoặc chọn thư mục khác.", bad: true });
     await reload();
   };
   useEffect(() => { if (!home) void lastFolder().then(setBefore); }, [home]);
@@ -109,8 +107,14 @@ function FolderForm({ home, held, setNote, choose, reload }: FormProps) {
         <button className={home || before ? "" : "main"} onClick={pick}>{home ? "Đổi thư mục" : before ? "Chọn thư mục khác" : "Chọn thư mục"}</button>
       </div>
       {home && !granted && <p><strong>Khi Chrome hỏi, chọn "Cho phép mỗi lần truy cập"</strong> (Allow on every visit) để tự động backup ghi được.</p>}
-      {granted && always && <p className="hint">Chrome đã cho extension tự ghi, kể cả khi không mở trang nào.</p>}
-      {granted && !always && !allowed && (
+      {granted && always === true && <p className="good">✓ Chrome đã cho extension tự ghi, kể cả khi không mở trang nào.</p>}
+      {granted && always === "maybe" && (
+        <div className="note">
+          <p><strong>Đã có quyền ghi.</strong> Chrome chỉ cho biết quyền này có lâu dài không khi mọi trang của extension đã đóng. Bấm nút để đóng, kiểm tra rồi tự mở lại, mất khoảng 10 giây.</p>
+          <button onClick={() => void send({ to: "bg", type: "reopen" })}>Kiểm tra</button>
+        </div>
+      )}
+      {granted && !always && (
         <div className="note">
           <p><strong>Để tự động backup ghi được, cần thêm một bước.</strong> Hiện Chrome chỉ cho ghi khi trang này hoặc bảng bên cạnh còn mở. Bấm nút dưới, extension sẽ đóng cả hai rồi mở lại trang này. Khi đó bấm "Cho phép ghi lại" và chọn "Cho phép mỗi lần truy cập".</p>
           <button onClick={() => void send({ to: "bg", type: "reopen" })}>Bắt đầu</button>

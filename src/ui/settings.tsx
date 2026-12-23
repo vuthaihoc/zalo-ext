@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { openPlace, openZalo } from "../app/go.ts";
+import { openZalo } from "../app/go.ts";
 import { VERSION, type ToPages } from "../app/messages.ts";
 import { BackupView } from "./BackupView.tsx";
 import { ConversationsView } from "./ConversationsView.tsx";
@@ -56,7 +56,7 @@ function Page() {
         : (
           <main key={view} className="pane">
             <h1>{title}</h1>
-            {view === "backup" && <BackupView showZalo={() => void openZalo()} />}
+            {view === "backup" && <BackupView showZalo={() => void openZalo()} choose={() => { location.hash = "choose"; }} />}
             {view === "choose" && <ConversationsView showZalo={() => void openZalo()} read={(key) => { location.hash = `library/${key}`; }} />}
             {view === "place" && <PlaceSection />}
             {inSettings && view !== "place" && <SettingsForm part={view as Exclude<View, "backup" | "choose" | "library" | "place">} />}
@@ -68,5 +68,5 @@ function Page() {
 }
 
 joinPages();
-chrome.runtime.onMessage.addListener((m: ToPages) => { if (m?.to === "pages" && m.type === "place") void openPlace(); });
+chrome.runtime.onMessage.addListener((m: ToPages, _sender, reply) => { if (m?.to === "pages" && m.type === "show") { location.hash = m.view; reply(true); } });
 createRoot(document.getElementById("root")!).render(<StrictMode><Page /></StrictMode>);

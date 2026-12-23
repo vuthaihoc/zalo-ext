@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import type { Settings } from "../engine/types.ts";
 import { openCache } from "../library/cache.ts";
+import { openZalo } from "../app/go.ts";
 import { DailyCard } from "./DailyCard.tsx";
+import { Setup } from "./Setup.tsx";
 import { useSettings } from "./hooks.ts";
 
 function Check(p: { label: string; note?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
@@ -54,6 +56,7 @@ export function SettingsForm({ part }: { part: Part }) {
     ),
     auto: (
       <section>
+        <Setup showZalo={() => void openZalo()} choose={() => { location.hash = "choose"; }} />
         <DailyCard title="Bật tự động backup" />
         <Limit what="video" note={`Chỉ tính khi tự chạy, cho đỡ tốn mạng và dung lượng. Khi bạn tự bấm backup thì giới hạn là ${s.maxMB.video} MB, đặt ở phần Nội dung lưu.`} value={s.daily.videoMB} set={(videoMB) => set("daily")({ ...s.daily, videoMB })} />
         <label className="over">
@@ -64,7 +67,7 @@ export function SettingsForm({ part }: { part: Part }) {
     ),
     zalo: (
       <section>
-        <Check label="Hiện ZaloKeep Pro trong Zalo" note="Nút bản backup ở đầu mỗi cuộc trò chuyện, và lời mời xem tiếp khi cuộn tới chỗ Zalo hết tin. Không ghi gì vào Zalo." on={s.inZalo} set={set("inZalo")} />
+        <Check label="Hiện ZaloKeep Pro trong Zalo" note="Hai nút ở đầu mỗi cuộc trò chuyện: xem bản backup và backup ngay. Thêm lời mời xem tiếp khi cuộn tới chỗ Zalo hết tin. Không ghi gì vào Zalo." on={s.inZalo} set={set("inZalo")} />
       </section>
     ),
     photos: (

@@ -2,12 +2,14 @@
 import type { ToPages } from "./messages.ts";
 import { ZALO_URL } from "../zalo/protocol.ts";
 
-/** Mở mục Nơi lưu. Trang Cài đặt có thể đang mở sẵn ở mục khác, nên phải báo nó chuyển mục. */
-export async function openPlace() {
-  if (location.pathname === "/settings.html") return void (location.hash = "place");
-  void chrome.runtime.sendMessage<ToPages>({ to: "pages", type: "place" }).catch(() => {});
-  await chrome.runtime.openOptionsPage();
+/** Mở một mục của trang Cài đặt. Trang có thể đang mở sẵn ở mục khác, nên phải báo nó chuyển mục. */
+export async function openPage(view: "place" | "backup") {
+  if (location.pathname === "/settings.html") return void (location.hash = view);
+  const there = await chrome.runtime.sendMessage<ToPages, true>({ to: "pages", type: "show", view }).catch(() => null);
+  if (there || view === "place") await chrome.runtime.openOptionsPage();
+  else await chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html#${view}`) });
 }
+export const openPlace = () => openPage("place");
 
 /** Tới tab Zalo đang mở, kể cả trang đăng nhập; chưa có thì mở tab mới. */
 export async function openZalo() {

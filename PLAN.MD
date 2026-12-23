@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.7.1:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.8.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Còn lại: kho Google Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -51,17 +51,19 @@ Tên hiển thị là **ZaloKeep Pro** từ 0.7.1, trước đó là Kho Chat. C
 zalo-ext/
 ├── build.mjs                      # esbuild, ra thư mục dist/
 ├── public/                        # manifest, trang HTML, biểu tượng
-├── docs/icon/                     # biểu tượng gốc (SVG); bản cỡ nhỏ dùng cho 16 và 32 px
+├── docs/icon/                     # biểu tượng gốc (SVG); bản cỡ nhỏ dùng cho 16 và 32 px, -dot là bản có chấm đỏ
 ├── src/
 │   ├── core/                      # thuần TypeScript, không phụ thuộc Chrome
 │   │   ├── types.ts  normalize.ts  merge.ts  day.ts
 │   │   ├── naming.ts  context.ts  markdown.ts
-│   │   ├── rules.ts  schedule.ts  errors.ts
+│   │   ├── rules.ts  schedule.ts  ready.ts  errors.ts
 │   │   └── image/                 # EXIF/XMP cho JPEG, PNG, WebP, JXL
 │   ├── zalo/                      # MỌI thứ phụ thuộc Zalo nằm ở đây
 │   │   ├── reader.ts  fresh.ts    # MAIN world: đọc tin, nhờ Zalo tải tin cũ
 │   │   ├── bridge.ts  protocol.ts # nối trang Zalo với extension
-│   │   └── beyond.ts              # lời mời và khung tin cũ trong vùng chat
+│   │   ├── beyond.ts              # lời mời và khung tin cũ trong vùng chat
+│   │   ├── opener.ts  card.ts     # nút Bản backup và nút backup ở đầu cuộc trò chuyện
+│   │   └── alive.ts               # gọi chrome.* an toàn khi extension vừa được tải lại
 │   ├── storage/                   # store (giao diện chung), local, s3, sigv4, outbox, place
 │   ├── engine/                    # backup, history (lùi về tin cũ), archive, fetch, flush, log
 │   ├── library/                   # library, query, cache, shelf
@@ -246,6 +248,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Lặp lại sau 30 phút đến 12 giờ (0.6.0). Lịch ở `src/core/schedule.ts`.
 - [x] Trang Cài đặt có cột điều hướng, mở được cả Backup, Chọn nhóm và Thư viện (0.6.0). `src/ui/settings.tsx`.
 - [x] Nút bánh răng ở bảng bên cạnh mở trang Cài đặt đầy đủ (0.7.0).
+- [x] Chấm đỏ trên icon khi tự động backup chưa sẵn sàng, danh sách việc còn thiếu và tick xanh khi đủ (0.8.0). Luật ở `src/core/ready.ts`, dùng chung cho icon và giao diện (`src/ui/Setup.tsx`).
 
 **Chờ tài khoản thật:** để máy tự chạy vài ngày liền, rồi so số ngày trong kho.
 
@@ -282,6 +285,8 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Cuộn hết xuống, bấm Esc, hoặc "Về Zalo" thì quay lại đúng chỗ nối. Đổi cuộc trò chuyện thì tự đóng.
 - [x] Lịch, tìm, xem ảnh; theo giao diện sáng hoặc tối của Zalo; tắt được trong Cài đặt.
 - [x] Nút ở đầu cuộc trò chuyện (23/12/2026): xem đã lưu gì, backup ngay, xem cả bản backup. `src/zalo/card.ts`, `src/ui/Card.tsx`.
+- [x] Nút "Bản backup" cạnh Phân loại, mở thẳng bản backup không cần cuộn (0.8.0). `src/zalo/opener.ts`.
+- [x] Hết lỗi "Extension context invalidated" trong tab Zalo sau khi extension được tải lại (0.8.0). `src/zalo/alive.ts`.
 - [ ] Dấu hiệu đã backup và menu ở danh sách chat. Để sau, vì Zalo vẽ lại danh sách liên tục khi cuộn.
 - [x] Nội dung nằm trong khung của extension, trang Zalo không đọc được. Không ghi gì vào dữ liệu của Zalo.
 

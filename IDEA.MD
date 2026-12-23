@@ -117,6 +117,15 @@ Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh ră
 - Lịch mỗi ngày mặc định 09:00, đổi được. Chrome tắt đúng giờ đó thì chạy bù khi mở lại.
 - Zalo chưa mở: tự mở một tab nền (mặc định) hoặc chỉ gửi thông báo nhắc.
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
+- **Chưa sẵn sàng thì báo rõ.** Icon trên thanh công cụ có chấm đỏ; mục Backup liệt kê từng việc, việc nào xong có tick xanh, việc nào thiếu có cách làm và nút bấm:
+  1. Đã chọn nơi lưu.
+  2. Ghi được khi không mở trang nào của extension. Với thư mục, phải là "Cho phép mỗi lần truy cập". Với S3, Chrome phải cho kết nối tới máy chủ của kho.
+  3. Đã kết nối được với Zalo, và Zalo không bị đăng xuất. Zalo chỉ đang đóng thì không tính là thiếu, vì lượt tự động tự mở được.
+  4. Còn ít nhất một cuộc trò chuyện được bật.
+  5. Đã bật lịch.
+  6. Lượt tự động gần nhất không bị lỗi (chỉ hiện khi có lỗi, kèm lý do và nút chạy lại).
+- Đủ hết thì hiện "✓ Tự động backup đã sẵn sàng" và giờ chạy tới. Nếu lúc đó không mở giao diện nào thì báo bằng thông báo của Chrome.
+- Người chỉ muốn backup tay bấm "Tôi không cần tự động backup" thì thôi nhắc. Bật lịch lại thì xét như thường.
 - Kho chưa ghi được (mất quyền thư mục, mất mạng): dữ liệu nằm ở **hàng chờ** trong extension, ghi tiếp khi kho sẵn sàng. Nhờ vậy tin và ảnh vẫn được lấy về trước khi hết hạn.
 
 ### 4.4 Backup tất cả
@@ -177,7 +186,8 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 
 - Cuộn tới tin cũ nhất Zalo có thì hiện lời mời: "Còn 5.420 tin cũ hơn trong bản backup, từ 02/07/2026. Xem tiếp".
 - Cuộn thêm lên, hoặc bấm, thì tin từ bản backup hiện ngay trong vùng chat, nối đúng từ tin cũ nhất đang có trong Zalo. Cuộn hết xuống, Esc hoặc "Về Zalo" để quay lại.
-- **Nút ở đầu cuộc trò chuyện**, đứng đầu hàng nút của Zalo. Bấm thì mở một bảng nhỏ: đã lưu bao nhiêu, từ ngày nào tới ngày nào, cập nhật lúc nào; **Backup ngay** (hôm nay và bảy ngày trước), **Lấy toàn bộ tin cũ**, **Xem bản backup** ngay trong vùng chat, **Tìm trong Thư viện**. Nhờ nút này, lúc nào cũng mở được bản backup, không phải cuộn tới hết tin.
+- **Nút "Bản backup" dưới tên cuộc trò chuyện**, ngay trước icon Phân loại. Bấm thì mở thẳng bản backup trong vùng chat, có Lịch và Tìm; bấm lần nữa để về Zalo. Khung chat hẹp thì chỉ còn icon. Cuộc chưa lưu gì thì mở bảng nhỏ bên dưới.
+- **Nút backup ở đầu cuộc trò chuyện**, đứng đầu hàng nút của Zalo. Bấm thì mở một bảng nhỏ: đã lưu bao nhiêu, từ ngày nào tới ngày nào, cập nhật lúc nào; **Backup ngay** (hôm nay và bảy ngày trước), **Lấy toàn bộ tin cũ**, **Xem bản backup** ngay trong vùng chat, **Tìm trong Thư viện**.
 - Đang có lượt backup khác thì không bấm chồng được. Cuộc bật Chặn chia sẻ thì không backup, nhưng vẫn xem được phần đã lưu trước đó.
 - **Chỉ để xem.** Không ghi gì vào dữ liệu của Zalo, vì kho đó được Zalo mã hoá, tự dọn và tự đồng bộ. Do đó không trả lời hay chuyển tiếp được các tin này.
 - Tin hiện trong một khung của extension, mã của trang Zalo không đọc được.

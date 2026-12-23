@@ -27,7 +27,7 @@ function Panel() {
       </nav>
       {/* Luôn giữ khung Zalo, vì gỡ ra là Zalo phải tải lại từ đầu */}
       <div className="pane zalo" hidden={view !== "zalo"}><ZaloView /></div>
-      {view === "backup" && <div className="pane"><BackupView showZalo={() => setView("zalo")} /></div>}
+      {view === "backup" && <div className="pane"><BackupView showZalo={() => setView("zalo")} choose={() => setView("choose")} /></div>}
       {view === "choose" && <div className="pane"><ConversationsView showZalo={() => setView("zalo")} read={(key) => { setPlace({ conv: key }); setView("library"); }} /></div>}
       {view === "library" && <div className="pane books"><LibraryPane first={place} expand={(p) => void chrome.tabs.create({ url: `library.html${p ? `#${[p.conv, p.day, p.id].filter(Boolean).join("/")}` : ""}` })} /></div>}
     </>

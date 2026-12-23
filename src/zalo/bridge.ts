@@ -16,13 +16,10 @@ const parents = [...location.ancestorOrigins];
 if (!parents.length) {
   chrome.runtime.onMessage.addListener((m, _sender, reply) => {
     if (m?.to !== "zalo") return;
-    ask(m.cmd, m.args).then(reply);
+    ask(m.cmd, m.args).then(reply).catch(() => {}); // extension tải lại trong lúc đợi thì không còn ai nghe
     return true;
   });
-  // Nạp lần hai vào cùng một trang thì chỉ giữ một bản
-  const g = globalThis as { __khochatOld?: () => void };
-  g.__khochatOld?.();
-  g.__khochatOld = beyond(ask);
+  beyond(ask);
 } else if (parents.length === 1 && chrome.runtime.getURL("").startsWith(`${parents[0]}/`)) {
   // Khung trong side panel không thuộc tab nào nên phải tự nối ra
   const port = chrome.runtime.connect({ name: PANEL_PORT });

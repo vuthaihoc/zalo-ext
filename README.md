@@ -2,13 +2,13 @@
 
 Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
 
-**Đang có (0.7.1):**
+**Đang có (0.8.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
 - Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…).
 - **Thư viện**: tìm tin nhắn, ảnh, tệp, link; xem theo dòng thời gian và lịch.
-- **Xem tiếp tin cũ ngay trong Zalo**: cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
+- **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
 **Chưa có:** Google Drive. Xem [PLAN.MD](PLAN.MD).
 
@@ -30,7 +30,7 @@ npm run build
 4. Mở Zalo Web và đăng nhập, ở tab hoặc trong mục **Zalo** của side panel.
 5. Bấm **Backup hôm nay**.
 
-Sau khi build lại, bấm nút tải lại của extension trong `chrome://extensions`.
+Sau khi build lại, bấm nút tải lại của extension trong `chrome://extensions`, rồi tải lại tab Zalo đang mở.
 
 ## Chọn nhóm cần lưu
 
@@ -48,7 +48,9 @@ Tắt một cuộc không xoá gì đã lưu trong kho. Tắt riêng "Tin nhắn
 
 Bật ở mục **Backup**, rồi chọn mỗi ngày vào một giờ, hoặc lặp lại sau 30 phút, 1, 2, 3, 6 hay 12 giờ. Mỗi lượt lấy hôm nay và đọc lại bảy ngày trước, vì tin có thể về máy muộn; máy tắt lâu hơn thì tự lấy bù cả quãng đó. Chrome phải đang mở; lỡ giờ thì chạy bù khi mở lại. Zalo chưa mở thì extension mở một tab ở nền rồi tự đóng; khi chạy lặp lại thì chỉ lượt đầu trong ngày làm vậy, các lượt sau đợi tới khi bạn mở Zalo.
 
-Lưu vào thư mục trên máy thì cần chọn **Cho phép mỗi lần truy cập** khi Chrome hỏi, extension sẽ chỉ cách làm. Nếu lúc chạy chưa ghi được, tin và ảnh được giữ tạm trong extension và ghi bù sau.
+Icon trên thanh công cụ có **chấm đỏ** nghĩa là tự động backup chưa chạy được, hoặc lượt gần nhất bị lỗi. Mở mục **Backup** sẽ thấy còn thiếu việc gì, cách làm và nút để làm luôn. Đủ hết thì hiện tick xanh "Tự động backup đã sẵn sàng". Không cần tự động backup thì bấm **Tôi không cần tự động backup**, chấm đỏ sẽ tắt.
+
+Lưu vào thư mục trên máy thì cần chọn **Cho phép mỗi lần truy cập** khi Chrome hỏi. Nếu lúc chạy chưa ghi được, tin và ảnh được giữ tạm trong extension và ghi bù sau.
 
 ## Backup tất cả
 

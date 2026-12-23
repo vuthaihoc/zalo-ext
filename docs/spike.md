@@ -128,6 +128,8 @@ Tìm được khi đọc mã Zalo Web và thử trong trang thật với phiên 
 
 - `#messageView` bao ngoài, `#messageViewContainer` là khung cuộn tự vẽ, phần tử con đầu của nó mới là nơi cuộn thật, bên trong là `#messageViewScroll`.
 - `header#header` gồm `.threadChat` (ảnh, tên) và `#headerBtns` (hàng nút, mỗi nút bọc trong `.rel.margin-right-4`). Cửa sổ rất hẹp thì không có `#headerBtns`, chỉ còn nút thông tin nằm cuối `#header`. Màu nút lấy từ biến `--button-tertiary-neutral-*`.
+- Dòng dưới tên là `.threadChat__title > div.flx > div.flx.flx-al-c.w100`, các mục cách nhau bằng `div.new-separator`. Mục Phân loại là `div.flx.flx-al-c.flx-1`, bên trong có `i.label-ico-header` (chưa gắn nhãn) hoặc `.subtitle__label` (đã gắn). Mục này giãn hết phần còn lại của dòng, nên nút thêm vào phải đứng **trước** nó.
+- Extension được tải lại thì mã cũ còn nằm trong tab Zalo và mất kết nối: `chrome.runtime.id` là `undefined`, mọi lệnh gọi `chrome.*` ném lỗi "Extension context invalidated." **ngay lập tức**, không qua Promise, kể cả `port.disconnect()`. `onDisconnect` không chạy. Vì vậy mọi lệnh gọi từ trang Zalo đi qua `src/zalo/alive.ts`.
 - Khung nhúng cao 0 pixel hoặc bị ẩn thì Chrome ngưng vẽ bên trong, `ResizeObserver` không chạy. Muốn đo trước khi hiện thì để trong suốt.
 - `#messageViewScroll` được tạo mới mỗi khi đổi cuộc trò chuyện, dùng để biết đã đổi.
 - Lúc đang tải thêm có phần tử `.chat-list-delayed-loading-spinner`.

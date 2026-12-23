@@ -20,6 +20,8 @@ export interface Settings {
 }
 export interface Daily {
   on: boolean;
+  /** Đã chủ động tắt hoặc nói không cần, nên không nhắc nữa */
+  skip: boolean;
   /** Giờ của máy, "09:00". Chỉ dùng khi every là 0 */
   time: string;
   /** Số phút giữa hai lượt. 0: mỗi ngày một lần */
@@ -29,7 +31,7 @@ export interface Daily {
   /** Báo cả khi lưu được gì mới; lỗi thì luôn báo */
   notifyDone: boolean;
 }
-export const DEFAULTS: Settings = { base: EVERYTHING, maxMB: { video: 100, file: 50 }, markdown: true, exif: true, exifContext: true, log: true, daily: { on: false, time: "09:00", every: 0, videoMB: 20, notifyDone: false }, inZalo: true };
+export const DEFAULTS: Settings = { base: EVERYTHING, maxMB: { video: 100, file: 50 }, markdown: true, exif: true, exifContext: true, log: true, daily: { on: false, skip: false, time: "09:00", every: 0, videoMB: 20, notifyDone: false }, inZalo: true };
 
 /** Ghép với mặc định; hiểu cả cách lưu của bản 0.1, khi video và file còn là { on, maxMB }. */
 export function readSettings(stored: unknown): Settings {

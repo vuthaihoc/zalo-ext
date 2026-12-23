@@ -70,7 +70,7 @@ export function useJob() {
   const job = useStored<Job>("session", "job"), running = !!job;
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => void send({ to: "bg", type: "sync" }), 3000);
+    const t = setInterval(() => void send({ to: "bg", type: "sync" }).catch(() => {}), 3000);
     return () => clearInterval(t);
   }, [running]);
   return job;
@@ -83,3 +83,10 @@ export function joinPages() {
 }
 
 export const number = (n: number) => n.toLocaleString("vi-VN");
+/** "09:00 ngày mai" */
+export function when(ts: number) {
+  const d = new Date(ts), day = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toDateString(); };
+  const time = d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  const name = d.toDateString() === day(0) ? "hôm nay" : d.toDateString() === day(1) ? "ngày mai" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  return `${time} ${name}`;
+}

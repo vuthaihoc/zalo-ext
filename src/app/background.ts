@@ -2,7 +2,8 @@ import { closeDay, localDay, mayOpen, nextRun } from "../core/schedule.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { loadNext, loadPlace, placeOf } from "../storage/place.ts";
 import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
-import { openPlace, openZalo } from "./go.ts";
+import { openPage, openPlace, openZalo } from "./go.ts";
+import { readReady, READY_KEYS } from "./ready.ts";
 import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
 
 const ZALO_TABS = `${ZALO_URL}*`;
@@ -40,8 +41,16 @@ async function ask(target: Target, cmd: Command, args: unknown): Promise<Reply> 
   return Promise.race([call.catch(() => undefined).then((r): Reply => r ?? { ok: false, code: "no-zalo", error: "Mất kết nối với Zalo. Trang Zalo đã đóng hoặc vừa tải lại." }), limit]);
 }
 
-/** Tìm nơi Zalo đang mở và đã đăng nhập. Tab bị Chrome cho ngủ thì đánh thức. */
+/** Kết nối, và nhớ kết quả cho danh sách việc còn thiếu. Zalo chỉ đang đóng thì không đổi gì. */
 async function connect(): Promise<Connected> {
+  const c = await findZalo();
+  // Trang đang tải cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
+  const ok = c.ok || (c.code === "login" && (await signedOut()) ? false : null);
+  if (ok !== null && (await chrome.storage.local.get("zaloOk")).zaloOk !== ok) await chrome.storage.local.set({ zaloOk: ok });
+  return c;
+}
+/** Tìm nơi Zalo đang mở và đã đăng nhập. Tab bị Chrome cho ngủ thì đánh thức. */
+async function findZalo(): Promise<Connected> {
   let reply: Reply = { ok: false, code: "no-zalo", error: "Zalo chưa mở. Hãy mở Zalo ở tab hoặc trong bảng này rồi chạy lại." };
   for (let i = 0; i < 10; i++) {
     const tabs = (await chrome.tabs.query({ url: ZALO_TABS })).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
@@ -127,6 +136,33 @@ async function open(accountId: string, key: string): Promise<Opened> {
   return r.ok ? { ok: true, value: target } : r;
 }
 
+// ---- Icon trên thanh công cụ ----
+
+/** Lượt gần nhất hỏng, hoặc đang giữ tạm vì chưa ghi được. Service worker thức dậy lần sau thì tính lại. */
+let trouble = false;
+let painting: Promise<unknown> = Promise.resolve();
+/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu …: đang chạy. Dấu !: lượt vừa rồi có lỗi. */
+const paint = (t = trouble) => {
+  trouble = t;
+  return (painting = painting.catch(() => {}).then(draw));
+};
+async function draw() {
+  const { dot, set, daily } = await readReady(), { job } = await chrome.storage.session.get("job"), tail = dot ? "-dot" : "";
+  await chrome.action.setIcon({ path: { 16: `icons/icon-16${tail}.png`, 32: `icons/icon-32${tail}.png` } });
+  await chrome.action.setTitle({ title: !dot ? "Mở ZaloKeep Pro" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì" });
+  await chrome.action.setBadgeText({ text: job ? "…" : trouble && !dot ? "!" : "" });
+  // Vừa đủ hết mà bảng bên cạnh và trang Cài đặt đều đóng thì người dùng không thấy tick xanh, nên báo ra ngoài
+  const { autoReady } = await chrome.storage.local.get<{ autoReady?: boolean }>("autoReady");
+  if (autoReady === set) return;
+  await chrome.storage.local.set({ autoReady: set });
+  if (set && autoReady === false && !(await pages()).some((p) => /\/(panel|settings)\.html/.test(p.documentUrl ?? ""))) tell("✓ Tự động backup đã sẵn sàng", daily?.next ? `Lần tới: ${new Date(daily.next).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.` : "Từ giờ tin mới được lưu theo lịch.", "backup");
+}
+const repaint = () => void paint().catch(console.error);
+chrome.storage.local.onChanged.addListener((c) => { if (READY_KEYS.some((k) => k in c)) repaint(); });
+// Quyền kết nối tới kho S3
+chrome.permissions.onAdded.addListener(repaint);
+chrome.permissions.onRemoved.addListener(repaint);
+
 // ---- Lượt backup chạy trong offscreen document ----
 
 const hasOffscreen = async () => (await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT" as chrome.runtime.ContextType] })).length > 0;
@@ -144,7 +180,7 @@ async function busy() {
 }
 async function launch(job: Job, message: ToOffscreen) {
   await setJob(job);
-  await chrome.action.setBadgeText({ text: "…" });
+  await paint(false);
   await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS" as chrome.offscreen.Reason], justification: "Tải ảnh và ghi file backup vào thư mục đã chọn" });
   await toOffscreen(message);
 }
@@ -174,7 +210,7 @@ async function finished(run: LastRun, held: Held | null) {
 }
 async function wrapUp(trouble: boolean) {
   await setJob(null);
-  await chrome.action.setBadgeText({ text: trouble ? "!" : "" });
+  await paint(trouble);
   await chrome.offscreen.closeDocument().catch(() => {});
   await releaseZalo().catch(console.error);
   if (starting) await starting;
@@ -212,8 +248,7 @@ async function sync() {
   if (starting) await starting;
   if (!(await hasOffscreen())) { await setJob(null); await releaseZalo().catch(console.error); }
   if ((await chrome.storage.session.get("job")).job) return;
-  const { held } = await chrome.storage.local.get<{ held?: Held | null }>("held");
-  await chrome.action.setBadgeText({ text: held ? "!" : "" });
+  await paint(!!(await chrome.storage.local.get<{ held?: Held | null }>("held")).held);
 }
 
 // ---- Tự động backup ----
@@ -260,10 +295,10 @@ async function finishedDaily(run: LastRun) {
 }
 
 /** Bấm vào thông báo thì mở đúng nơi cần xử lý. */
-const tell = (title: string, message: string, go: "zalo" | "settings") => void chrome.notifications.create(`khochat-${go}`, { type: "basic", iconUrl: chrome.runtime.getURL("icons/icon-128.png"), title, message });
+const tell = (title: string, message: string, go: "zalo" | "settings" | "backup") => void chrome.notifications.create(`khochat-${go}`, { type: "basic", iconUrl: chrome.runtime.getURL("icons/icon-128.png"), title, message });
 chrome.notifications.onClicked.addListener(async (id) => {
   void chrome.notifications.clear(id);
-  await (id === "khochat-settings" ? openPlace() : openZalo());
+  await (id === "khochat-settings" ? openPlace() : id === "khochat-backup" ? openPage("backup") : openZalo());
 });
 
 async function fire() {
@@ -306,7 +341,7 @@ async function reopen() {
   let ok = await writable();
   for (let i = 0; i < 20 && (ok || (await pages()).length); i++) { await sleep(500); ok = await writable(); }
   if (ok !== null) await chrome.storage.local.set({ folderAlways: ok });
-  await chrome.runtime.openOptionsPage();
+  await openPage(ok ? "backup" : "place"); // được rồi thì cho thấy tick xanh
 }
 
 chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {

@@ -3,6 +3,8 @@
  * của vùng tin nhắn, nên trang Zalo không đọc được. Nút chỉ là một phần tử thêm vào hàng nút, không sửa nút nào của Zalo.
  */
 import type { ZaloConversation } from "../core/types.ts";
+import { alive, drop, say } from "./alive.ts";
+import { icon } from "./icon.ts";
 import { OLD_PORT, type Command, type Commands, type FromFrame, type Reply, type ToFrame } from "./protocol.ts";
 
 const WIDTH = 320, EDGE = 8, NAME = "Bản backup của cuộc này";
@@ -32,10 +34,8 @@ export function card(ask: (cmd: Command, args: unknown) => Promise<Reply>, read:
   function make() {
     spot = document.createElement("div");
     spot.id = "khochat-card";
-    const inside = spot.attachShadow({ mode: "closed" }), style = document.createElement("style"), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    const inside = spot.attachShadow({ mode: "closed" }), style = document.createElement("style");
     style.textContent = CSS;
-    for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
-    for (const d of ICON) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
     button = document.createElement("button");
     button.type = "button";
     button.title = NAME;
@@ -43,7 +43,7 @@ export function card(ask: (cmd: Command, args: unknown) => Promise<Reply>, read:
     button.setAttribute("aria-haspopup", "dialog");
     button.setAttribute("aria-expanded", "false");
     button.onclick = () => (frame ? hide(true) : void show());
-    button.append(svg);
+    button.append(icon(ICON, 20));
     inside.append(style, button);
   }
 
@@ -58,9 +58,9 @@ export function card(ask: (cmd: Command, args: unknown) => Promise<Reply>, read:
   }
   function remove() { hide(false); spot?.remove(); spot = null; }
 
-  const post = (m: ToFrame) => { if (port) port.postMessage(m); else pending = m; };
+  const post = (m: ToFrame) => { if (port) say(port, m); else pending = m; };
   async function show() {
-    if (!root) return;
+    if (!root || !spot || frame || !alive()) return;
     const mine = frame = document.createElement("iframe"), box = root.host.getBoundingClientRect(), width = Math.min(WIDTH, box.width - 2 * EDGE), dark = isDark(root.host.parentElement!);
     nonce = crypto.randomUUID();
     frame.className = `card ${dark ? "dark" : ""}`;
@@ -80,9 +80,10 @@ export function card(ask: (cmd: Command, args: unknown) => Promise<Reply>, read:
   }
   function hide(focus: boolean) {
     if (!frame) return;
-    frame.remove();
-    port?.disconnect();
-    frame = port = pending = at = null;
+    const [f, p] = [frame, port];
+    frame = port = pending = at = null; // quên trước rồi mới gỡ, để gỡ hỏng cũng không kẹt lại
+    f.remove();
+    drop(p);
     button.setAttribute("aria-expanded", "false");
     if (focus) button.focus({ preventScroll: true });
   }
@@ -93,7 +94,7 @@ export function card(ask: (cmd: Command, args: unknown) => Promise<Reply>, read:
     p.onDisconnect.addListener(() => { if (port === p) hide(false); });
     p.onMessage.addListener((m: FromFrame) => {
       if (port !== p || !frame) return;
-      if (m.t === "ready" && pending) { p.postMessage(pending); pending = null; }
+      if (m.t === "ready" && pending) { say(p, pending); pending = null; }
       if (m.t === "size") {
         const first = frame.style.opacity === "0";
         frame.style.height = `${Math.min(Math.ceil(m.height), root!.host.clientHeight - 2 * EDGE)}px`;
@@ -114,7 +115,7 @@ export function card(ask: (cmd: Command, args: unknown) => Promise<Reply>, read:
   document.addEventListener("pointerdown", press, { capture: true, passive: true });
   document.addEventListener("keydown", key, { capture: true });
   return {
-    mount, remove, hide,
+    mount, remove, hide, show,
     stop() {
       remove();
       document.removeEventListener("pointerdown", press, { capture: true });

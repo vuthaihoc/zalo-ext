@@ -6,11 +6,12 @@ import type { RunReport } from "../engine/types.ts";
 import { AllCard } from "./AllCard.tsx";
 import { DailyCard } from "./DailyCard.tsx";
 import { Moving } from "./Move.tsx";
+import { Setup } from "./Setup.tsx";
 import { number, startRun, useHome, useJob, useStored } from "./hooks.ts";
 
 const openSettings = () => void openPlace();
 
-export function BackupView({ showZalo }: { showZalo: () => void }) {
+export function BackupView({ showZalo, choose }: { showZalo: () => void; choose: () => void }) {
   const [home, reload] = useHome();
   const job = useJob();
   const last = useStored<LastRun>("local", "lastRun");
@@ -20,13 +21,7 @@ export function BackupView({ showZalo }: { showZalo: () => void }) {
   useEffect(() => { void send({ to: "bg", type: "sync" }); }, []);
 
   if (home === undefined || job === undefined || last === undefined) return null;
-  if (!home) return (
-    <div className="gate">
-      <h1>Chọn nơi lưu trước</h1>
-      <p>Tin nhắn và ảnh được ghi vào một thư mục trên máy bạn, hoặc kho S3 của bạn. Chỉ cần chọn một lần.</p>
-      <button className="main" onClick={openSettings}>Chọn nơi lưu</button>
-    </div>
-  );
+  if (!home) return <div className="backup"><Setup showZalo={showZalo} choose={choose} /></div>;
 
   const start = () => void startRun(home, reload, "today");
   const again = () => (last?.kind === "all" ? void startRun(home, reload, "all", last.only, last.only ? { since: null, scope: "all" } : all?.reach ?? { since: null, scope: "all" }) : last?.only ? void startRun(home, reload, "one", last.only) : start());
@@ -41,6 +36,7 @@ export function BackupView({ showZalo }: { showZalo: () => void }) {
           <button onClick={start}>Ghi ngay</button>
         </div>
       )}
+      {job?.kind !== "move" && <Setup showZalo={showZalo} choose={choose} />}
       <DailyCard />
       {!job && <AllCard start={(reach) => void startRun(home, reload, "all", undefined, reach)} />}
       {!job && last && <Result run={last} only={only} retry={again} showZalo={showZalo} />}

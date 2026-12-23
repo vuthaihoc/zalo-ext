@@ -29,8 +29,8 @@ export type ToBackground =
   | { to: "bg"; type: "finished"; run: LastRun; held: Held | null };
 
 /** Gửi tới các trang giao diện */
-/** close: đóng trang. place: trang Cài đặt chuyển sang mục Nơi lưu */
-export type ToPages = { to: "pages"; type: "close" | "place" };
+/** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true */
+export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "show"; view: "place" | "backup" };
 
 export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" };
 export type ToPanel = { to: "panel"; cmd: Command; args: unknown };
@@ -72,4 +72,5 @@ export interface MoveState { from: string; to: string; startedAt: number; report
 /** Lượt gần nhất, nằm trong storage.local */
 export type LastRun = RunReport | { kind: RunKind; only?: Only; outcome: "failed"; startedAt: string; finishedAt: string; error: { code: ErrorCode; message: string } };
 
-export const send = <T = unknown>(m: ToBackground) => chrome.runtime.sendMessage<ToBackground, T>(m);
+/** async để lỗi luôn rơi vào .catch: extension vừa tải lại thì sendMessage ném lỗi ngay chứ không trả về Promise hỏng */
+export const send = async <T = unknown>(m: ToBackground): Promise<T> => chrome.runtime.sendMessage<ToBackground, T>(m);
