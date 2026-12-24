@@ -5,7 +5,7 @@ import { Marked } from "marked";
 
 const URL_ = "https://vuthaihoc.github.io/zalo-ext/", REPO = "https://github.com/vuthaihoc/zalo-ext", OUT = "_site";
 /** Địa chỉ trên Chrome Web Store. Có rồi thì điền vào đây, nút Cài đặt tự đổi theo. */
-const STORE = "";
+const STORE = "https://chromewebstore.google.com/detail/zalokeep-pro/bgmelgmihbmnpfejejahjhfhpobnnkjk";
 const CAI = STORE
   ? `<p class="cai"><a class="nut" href="${STORE}">Cài từ Chrome Web Store</a><a href="${REPO}">Xem mã nguồn</a></p>`
   : `<p class="cai"><a class="nut" href="${REPO}#c%C3%A0i">Cài từ mã nguồn</a><a href="${REPO}">Xem trên GitHub</a></p>\n  <p class="phu">Bản trên Chrome Web Store đang được chuẩn bị.</p>`;

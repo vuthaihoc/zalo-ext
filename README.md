@@ -2,17 +2,19 @@
 
 [![CI](https://github.com/vuthaihoc/zalo-ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vuthaihoc/zalo-ext/actions/workflows/ci.yml)
 
-Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
+**[Cài từ Chrome Web Store](https://chromewebstore.google.com/detail/zalokeep-pro/bgmelgmihbmnpfejejahjhfhpobnnkjk)**
+
+Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một thư mục trên máy bạn, Google Drive hoặc một kho S3, rồi tìm và xem lại từ đó. Không phải sản phẩm của Zalo.
 
 ![Đọc lại trò chuyện cũ trong Thư viện, dữ liệu minh hoạ](docs/store/1-doc-lai.png)
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.15.0):**
+**Đang có (0.16.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
-- Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…). Đổi nơi lưu thì chép được bản đang có sang.
+- Lưu vào thư mục trên máy, Google Drive, hoặc S3 và các kho tương thích (R2, MinIO…). Đổi nơi lưu thì chép được bản đang có sang.
 - **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
 - **Ảnh đại diện** của người và nhóm, để Thư viện nhìn như trong Zalo mà không cần mở Zalo.
 - **Nhãn dán**: lưu hình và chữ của từng nhãn, tìm được theo chữ đó.
@@ -20,13 +22,15 @@ Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc g�
 - **Live mode**: Thư viện đang mở thì tin mới bên Zalo tự được lưu và hiện ra sau vài giây.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
-**Đang tạm tắt:** kho Google Drive. Mã đã viết xong nhưng không có trong bản build, đợi OAuth client của extension sau khi lên Chrome Web Store. Muốn thử thì build bằng `node build.mjs --drive` rồi làm theo [docs/drive.md](docs/drive.md).
-
 Việc còn lại: xem [PLAN.MD](PLAN.MD).
 
 ## Cài
 
-Cần Chrome 122 trở lên và Node 22.
+Cần Chrome 122 trở lên trên máy tính.
+
+Cách dễ nhất là cài từ [Chrome Web Store](https://chromewebstore.google.com/detail/zalokeep-pro/bgmelgmihbmnpfejejahjhfhpobnnkjk). Bản ở đó có thể cũ hơn mã trong kho này vài phiên bản.
+
+Muốn dùng bản mới nhất thì tự build, cần Node 22:
 
 ```bash
 npm ci
@@ -36,11 +40,14 @@ npm ci
 npm run build
 ```
 
-1. Mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked**, chọn thư mục `dist`.
-2. Bấm biểu tượng ZaloKeep Pro trên thanh công cụ để mở side panel. Đọc phần extension sẽ đọc gì, rồi bấm **Đồng ý và tiếp tục**; chưa đồng ý thì extension không đọc gì từ Zalo.
-3. Bấm **Chọn nơi lưu**. Với thư mục trên máy, tạo một thư mục như `Documents/ZaloKeep` rồi chọn nó; Chrome không cho chọn thẳng Documents, Downloads hay Desktop. Với S3, xem [docs/s3.md](docs/s3.md).
-4. Mở Zalo Web và đăng nhập, ở tab hoặc trong mục **Zalo** của side panel.
-5. Bấm **Backup hôm nay**.
+Rồi mở `chrome://extensions`, bật **Developer mode**, bấm **Load unpacked**, chọn thư mục `dist`. Bản này và bản trên Web Store là hai extension riêng, mỗi bản có cài đặt riêng, nên chỉ bật một bản.
+
+## Bắt đầu
+
+1. Bấm biểu tượng ZaloKeep Pro trên thanh công cụ để mở side panel. Đọc phần extension sẽ đọc gì, rồi bấm **Đồng ý và tiếp tục**; chưa đồng ý thì extension không đọc gì từ Zalo.
+2. Bấm **Chọn nơi lưu**. Với thư mục trên máy, tạo một thư mục như `Documents/ZaloKeep` rồi chọn nó; Chrome không cho chọn thẳng Documents, Downloads hay Desktop. Với Google Drive, xem [docs/drive.md](docs/drive.md); với S3, xem [docs/s3.md](docs/s3.md).
+3. Mở Zalo Web và đăng nhập, ở tab hoặc trong mục **Zalo** của side panel.
+4. Bấm **Backup hôm nay**.
 
 Sau khi build lại, bấm nút tải lại của extension trong `chrome://extensions`, rồi tải lại tab Zalo đang mở.
 
@@ -51,6 +58,15 @@ npm run pack
 ```
 
 Lệnh này build lại `dist/` rồi nén thành `release/zalokeep-pro-<phiên bản>.zip` để đưa lên Chrome Web Store. Mỗi lần đưa lên phải tăng số phiên bản trong `package.json` và `public/manifest.json`.
+
+**Đăng nhập Google Drive bằng một nút** cần OAuth client loại Chrome Extension. Tải file JSON của client từ Google Cloud rồi để ngay ở thư mục gốc của kho mã này; git bỏ qua file đó, còn `build` và `pack` tự đọc. Google gắn mỗi client với đúng một mã extension, nên có thể cần hai file:
+
+| File | Dùng cho | Item ID của client |
+|---|---|---|
+| `client_secret_….json`, giữ nguyên tên lúc tải | Bản trên Web Store, và cả `dist/` nếu chỉ có file này | `bgmelgmihbmnpfejejahjhfhpobnnkjk` |
+| `client_secret_dist.json` | Riêng bản cài từ `dist/` | Mã của ZaloKeep Pro trong `chrome://extensions` |
+
+Không có file nào thì vẫn build được, chỉ còn cách tự điền Client ID. `node build.mjs --no-drive` thì bỏ hẳn Google Drive.
 
 GitHub Actions chạy kiểm tra kiểu, test và đóng gói cho mỗi lần push lên `main` và mỗi pull request; file zip tải được ở trang của lượt chạy. Ảnh cho trang giới thiệu nằm ở [docs/store](docs/store), chụp bằng dữ liệu tự nghĩ ra.
 
@@ -94,7 +110,7 @@ Bấm nút bánh răng ở bảng bên cạnh, hoặc bấm chuột phải vào 
 
 ## Đổi nơi lưu
 
-Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác hoặc S3. Extension hỏi có chép bản backup đang có sang không:
+Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác, Google Drive hoặc S3. Extension hỏi có chép bản backup đang có sang không:
 
 - **Chép sang rồi chuyển:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
 - **Chuyển luôn, không chép:** từ giờ lưu vào nơi mới, tin cũ ở lại nơi cũ.
@@ -169,7 +185,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 - Không lưu: cuộc trò chuyện bật "Chặn chia sẻ", tin mã hoá đầu cuối, tin tự xoá.
 - Tin bị thu hồi sau khi đã backup vẫn còn nội dung trong kho, có đánh dấu.
 - Backup không đánh dấu đã xem, không gửi tin, và không bao giờ xoá file trong kho. Dữ liệu chỉ đi tới nơi lưu bạn chọn.
-- File trong kho không mã hoá. Khoá S3 nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
+- File trong kho không mã hoá. Khoá S3, Client secret và refresh token của Google nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
 - Thư viện giữ một bản mục lục có chữ của tin nhắn trong trình duyệt để mở nhanh; xoá được ở mục **Dung lượng**.
 - Extension dựa vào cách Zalo viết trang web của họ. Zalo đổi thì có thể phải cập nhật; khi đó extension báo rõ chứ không lưu sai.
 
@@ -179,7 +195,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 |---|---|
 | `npm run dev` | Build lại mỗi khi sửa |
 | `npm run check` | Kiểm tra kiểu |
-| `npm test` | Test phần lõi, luồng backup, tìm kiếm và S3 |
+| `npm test` | Test phần lõi, luồng backup, tìm kiếm, S3 và Google Drive |
 
 Mọi thứ phụ thuộc vào cách Zalo viết trang nằm trong `src/zalo/`. Không đưa tin nhắn thật vào repo.
 

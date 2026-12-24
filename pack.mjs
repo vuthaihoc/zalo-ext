@@ -1,10 +1,17 @@
 /** Nén dist/ thành file zip để đưa lên Chrome Web Store. Cùng mã nguồn thì ra đúng cùng một file. */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { crc32, deflateRawSync } from "node:zlib";
+import { clients } from "./oauth.mjs";
 
 const pkg = JSON.parse(await readFile("package.json", "utf8")), m = JSON.parse(await readFile("dist/manifest.json", "utf8"));
 const names = (await readdir("dist", { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => `${e.parentPath}/${e.name}`.replaceAll("\\", "/").replace(/^dist\//, "")).sort();
 const files = await Promise.all(names.map(async (name) => ({ name, data: await readFile(`dist/${name}`) })));
+// dist/ có thể đang dùng client riêng của nó; bản đưa lên Web Store phải dùng client của Web Store
+const { store } = await clients();
+if (m.permissions.includes("identity")) {
+  if (store) m.oauth2 = { ...m.oauth2, client_id: store, scopes: ["https://www.googleapis.com/auth/drive.file"] }; else delete m.oauth2;
+  files.find((f) => f.name === "manifest.json").data = Buffer.from(JSON.stringify(m, null, 2));
+}
 
 const wrong = [];
 if (m.version !== pkg.version) wrong.push(`Phiên bản lệch: manifest ${m.version}, package ${pkg.version}`);
@@ -31,4 +38,4 @@ end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeU
 const zip = Buffer.concat([...parts, list, end]), out = `release/${pkg.name}-${pkg.version}.zip`;
 await mkdir("release", { recursive: true });
 await writeFile(out, zip);
-console.log(`${out}: ${files.length} file, ${Math.round(zip.length / 1024)} KB`);
+console.log(`${out}: ${files.length} file, ${Math.round(zip.length / 1024)} KB. Google Drive: ${m.oauth2 ? "đăng nhập bằng một nút" : m.permissions.includes("identity") ? "chỉ tự điền Client ID, vì không thấy OAuth client của extension" : "không có"}`);

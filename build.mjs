@@ -1,16 +1,20 @@
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import { context } from "esbuild";
+import { clients } from "./oauth.mjs";
 
 const watching = process.argv.includes("--watch");
-/** Kho Google Drive đang tắt, đợi có OAuth client của extension trên Web Store. Thêm --drive để build có Drive mà thử. */
-const drive = process.argv.includes("--drive");
+/** Thêm --no-drive để build không có kho Google Drive, và không xin quyền identity. */
+const drive = !process.argv.includes("--no-drive");
+const clientId = drive ? (await clients()).dist : undefined;
 await rm("dist", { recursive: true, force: true });
 const copy = async () => {
   await cp("public", "dist", { recursive: true });
   if (!drive) return;
   const m = JSON.parse(await readFile("public/manifest.json", "utf8"));
-  m.permissions.push("identity"); // cửa sổ đăng nhập Google
+  m.permissions.push("identity"); // đăng nhập Google
+  m.description = m.description.replace("trên máy bạn hoặc", "trên máy bạn, Google Drive hoặc");
+  if (clientId) m.oauth2 = { client_id: clientId, scopes: ["https://www.googleapis.com/auth/drive.file"] };
   await writeFile("dist/manifest.json", JSON.stringify(m, null, 2));
 };
 await copy();

@@ -1,5 +1,6 @@
 import { closeDay, localDay, mayOpen, nextRun } from "../core/schedule.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
+import { answerToken } from "../storage/google.ts";
 import { loadNext, loadPlace, placeOf } from "../storage/place.ts";
 import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
 import { agreed, NOT_AGREED } from "./consent.ts";
@@ -437,6 +438,7 @@ chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
       case "reopen": return reopen();
       case "zalo": return ask(m.target, m.cmd, m.args);
       case "open": return open(m.accountId, m.key);
+      case "google": return __DRIVE__ ? answerToken(m.old) : Promise.resolve(null);
       case "progress": return setJob(m.job).then(() => keepPlace(m.job));
       case "finished": return finished(m.run, m.held);
     }

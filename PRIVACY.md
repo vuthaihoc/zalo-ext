@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.14.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.16.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -32,7 +32,7 @@ Tin bị thu hồi sau khi đã sao lưu thì bản đã lưu vẫn còn, có đ
 
 ## Dữ liệu được lưu ở đâu
 
-**1. Nơi lưu do bạn chọn**: một thư mục trên máy, hoặc kho S3 của bạn. Ở đây có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
+**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Ở đây có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
 
 Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên cuộc trò chuyện và đoạn chat liên quan, để tìm lại dễ hơn. Ai nhận được file ảnh đó cũng đọc được các thông tin này. Bạn tắt được trong mục **Thông tin trong ảnh**.
 
@@ -41,15 +41,17 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - cài đặt, danh sách cuộc trò chuyện và kết quả lượt chạy gần nhất;
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
-- khoá S3, nếu bạn dùng S3.
+- khoá S3, nếu bạn dùng S3;
+- địa chỉ email Google đang dùng, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
 
-Extension **không mã hoá thêm** những dữ liệu này. Ai dùng được máy, hồ sơ Chrome hoặc kho S3 của bạn thì đọc được.
+Extension **không mã hoá thêm** những dữ liệu này. Ai dùng được máy, hồ sơ Chrome, Google Drive hoặc kho S3 của bạn thì đọc được.
 
 ## Dữ liệu được gửi đi đâu
 
 Extension chỉ kết nối tới:
 
 - **Máy chủ của Zalo**, để tải ảnh, video, tệp, nhãn dán, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
+- **Google**, nếu bạn chọn lưu lên Google Drive: để đăng nhập, và để ghi, đọc bản sao lưu trong Drive của chính bạn. Extension chỉ xin quyền `drive.file`, tức là chỉ thấy những thư mục và file do nó tạo ra. Google xử lý dữ liệu theo chính sách của họ.
 - **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
 
 Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
@@ -60,6 +62,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 |---|---|
 | `chat.zalo.me` và các máy chủ của Zalo | Đọc trò chuyện, tải ảnh và tệp |
 | Kết nối tới một địa chỉ khác (tuỳ chọn) | Chỉ hỏi khi bạn dùng S3, và chỉ cho đúng địa chỉ bạn điền |
+| `identity` | Đăng nhập Google, chỉ khi bạn chọn lưu lên Google Drive |
 | `storage`, `unlimitedStorage` | Cài đặt, mục lục, phần giữ tạm |
 | `sidePanel` | Hiện extension ở bảng bên cạnh |
 | `offscreen` | Chạy sao lưu ở nền, và lưu tin mới khi Thư viện đang mở |
@@ -73,26 +76,27 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 - **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
 - **Tắt theo dõi** bằng công tắc ở đầu Thư viện.
 - **Xoá mục lục** trong mục **Dung lượng**.
-- **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3.
-- **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục hoặc kho S3.
+- **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3 và đăng nhập Google.
+- **Ngừng cho dùng Google Drive** ở trang [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google. Các file đã lưu trên Drive vẫn còn.
+- **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục, Google Drive hoặc kho S3.
 
 Bản sao lưu có cả tin nhắn của người khác. Hãy giữ nơi lưu ở chế độ riêng tư và tôn trọng họ khi dùng.
 
 ## Cam kết về dữ liệu người dùng
 
-Việc dùng thông tin nhận từ các API của Google tuân theo [Chính sách dữ liệu người dùng của Chrome Web Store](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), gồm cả yêu cầu về Sử dụng giới hạn (Limited Use).
+Việc dùng thông tin nhận từ các API của Google tuân theo [Chính sách dữ liệu người dùng của Chrome Web Store](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) và [Chính sách dữ liệu người dùng của các dịch vụ API của Google](https://developers.google.com/terms/api-services-user-data-policy), gồm cả yêu cầu về Sử dụng giới hạn (Limited Use).
 
 ## Thay đổi và liên hệ
 
-Bản hiện tại chưa lưu lên Google Drive. Trước khi thêm nơi lưu này, hoặc đổi cách dùng dữ liệu, chính sách sẽ được cập nhật tại đây. Mọi thay đổi xem được trong [lịch sử của file này](https://github.com/vuthaihoc/zalo-ext/commits/main/PRIVACY.md).
+Trước khi thêm nơi lưu mới hoặc đổi cách dùng dữ liệu, chính sách sẽ được cập nhật tại đây. Mọi thay đổi xem được trong [lịch sử của file này](https://github.com/vuthaihoc/zalo-ext/commits/main/PRIVACY.md).
 
-Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-ext/issues). Trang đó công khai, nên đừng gửi tin nhắn, ảnh chụp trò chuyện hay khoá S3 vào đó.
+Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-ext/issues). Trang đó công khai, nên đừng gửi tin nhắn, ảnh chụp trò chuyện, khoá S3 hay thông tin đăng nhập Google vào đó.
 
 ---
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.14.0.
+Last updated: 24 December 2026. Applies from version 0.16.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -122,7 +126,7 @@ If a message is recalled after it was backed up, the saved copy stays and is mar
 
 ## Where data is stored
 
-**1. The place you choose**: a folder on your computer, or your own S3 storage. It holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
+**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. It holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
 
 By default, photos are tagged with the sender, time, conversation name and related chat text, so they are easier to find later. Anyone who receives such a photo file can read those details. You can turn this off under **Thông tin trong ảnh** (Photo details).
 
@@ -131,15 +135,17 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - settings, the conversation list and the result of the latest run;
 - the Library index, which includes message text;
 - messages and photos held temporarily while your chosen place cannot be written to;
-- your S3 keys, if you use S3.
+- your S3 keys, if you use S3;
+- the email address of the Google account in use, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
-The extension adds **no extra encryption** to this data. Anyone who can use your computer, your Chrome profile or your S3 storage can read it.
+The extension adds **no extra encryption** to this data. Anyone who can use your computer, your Chrome profile, your Google Drive or your S3 storage can read it.
 
 ## Where data is sent
 
 The extension connects only to:
 
 - **Zalo's servers**, to download your own photos, videos, files, stickers, profile pictures and older messages, as Zalo Web does.
+- **Google**, if you choose to store backups on Google Drive: to sign you in, and to write and read the backup in your own Drive. The extension requests only the `drive.file` scope, so it can see only the folders and files it creates. Google handles that data under its own policy.
 - **The S3 server you enter**, if you choose to store backups there. Your storage provider handles that data under its own policy.
 
 Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.
@@ -150,6 +156,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 |---|---|
 | `chat.zalo.me` and Zalo's servers | Reading chats, downloading photos and files |
 | Access to another address (optional) | Requested only if you use S3, and only for the address you enter |
+| `identity` | Signing in to Google, only if you choose to store backups on Google Drive |
 | `storage`, `unlimitedStorage` | Settings, index, temporarily held data |
 | `sidePanel` | Showing the extension in the side panel |
 | `offscreen` | Running backups in the background, and saving new messages while the Library is open |
@@ -163,17 +170,18 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 - **Switch off** single conversations or content types under **Chọn nhóm**.
 - **Turn off tracking** with the switch at the top of the Library.
 - **Delete the index** under **Dung lượng** (Storage).
-- **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys.
-- **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder or S3 storage.
+- **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys and Google sign-in details.
+- **Stop Google Drive access** on the [third-party connections](https://myaccount.google.com/connections) page of your Google Account. Files already saved on Drive stay there.
+- **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder, Google Drive or S3 storage.
 
 Backups contain other people's messages. Keep them private and treat those people with respect.
 
 ## User data commitment
 
-The use of information received from Google APIs will adhere to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements.
+The use of information received from Google APIs will adhere to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) and the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
 
 ## Changes and contact
 
-The current version does not store data on Google Drive. This policy will be updated here before that option is added or the use of data changes. All changes are visible in [this file's history](https://github.com/vuthaihoc/zalo-ext/commits/main/PRIVACY.md).
+This policy will be updated here before a new storage option is added or the use of data changes. All changes are visible in [this file's history](https://github.com/vuthaihoc/zalo-ext/commits/main/PRIVACY.md).
 
-Questions or problems: [GitHub Issues](https://github.com/vuthaihoc/zalo-ext/issues). That page is public, so please do not post messages, chat screenshots or S3 keys there.
+Questions or problems: [GitHub Issues](https://github.com/vuthaihoc/zalo-ext/issues). That page is public, so please do not post messages, chat screenshots, S3 keys or Google sign-in details there.

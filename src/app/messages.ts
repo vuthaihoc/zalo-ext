@@ -26,6 +26,8 @@ export type ToBackground =
   | { to: "bg"; type: "reopen" }
   | { to: "bg"; type: "zalo"; target: Target; cmd: Command; args: unknown }
   | { to: "bg"; type: "open"; accountId: string; key: string }
+  /** Trang chạy ngầm nhờ lấy quyền Google của Chrome. old: quyền vừa bị từ chối. Trả lời TokenAnswer */
+  | { to: "bg"; type: "google"; old?: string }
   | { to: "bg"; type: "progress"; job: Job }
   | { to: "bg"; type: "finished"; run: LastRun; held: Held | null };
 

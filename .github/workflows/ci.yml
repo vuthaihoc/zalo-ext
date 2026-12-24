@@ -34,9 +34,12 @@ jobs:
         run: npm test
       - name: Dựng thử trang giới thiệu
         run: npm run site
+      # Chưa đặt biến này trong Settings → Secrets and variables → Actions → Variables thì gói không có nút đăng nhập Google, chỉ tự điền Client ID được
       - name: Đóng gói cho Web Store
         run: npm run pack
-      # File zip này tải về là đưa thẳng lên Web Store được
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      # Có biến ở trên thì file zip này tải về là đưa thẳng lên Web Store được
       - uses: actions/upload-artifact@v7
         with:
           path: release/*.zip

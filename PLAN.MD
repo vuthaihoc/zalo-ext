@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.15.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.16.0:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Bản đầu tiên (0.12.0) đã lên Chrome Web Store. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -194,15 +194,17 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - Chỉ dùng địa chỉ dạng đường dẫn (`máy-chủ/bucket/...`), AWS và các dịch vụ tương thích đều nhận.
 - **Chưa thử:** AWS và R2 thật.
 
-**Google Drive** — đang tắt (23/12/2026)
+**Google Drive** — bật lại ở 0.16.0 (24/12/2026)
 
-Bản đưa lên Web Store không có mã Drive và không xin quyền `identity`. Công tắc là `__DRIVE__` trong `build.mjs`, bật bằng `node build.mjs --drive`. Thứ tự bật lại:
-
-- [ ] Đưa extension lên Web Store để có mã extension cố định.
-- [ ] Trong Google Cloud: bật Drive API, tạo OAuth client loại **Chrome Extension** với mã đó, bấm Publish app.
-- [ ] Thêm `oauth2` (`client_id`, `scopes: drive.file`) và quyền `identity` vào manifest; đăng nhập bằng `getAuthToken`. Hàm này không gọi được trong offscreen document, nên service worker phải lấy quyền rồi đưa sang.
-- [ ] Bỏ hai ô Client ID, Client secret khỏi mẫu; chỉ giữ cách tự điền cho trình duyệt không có `getAuthToken`.
-- [ ] Thử với Google thật.
+- [x] Đưa extension lên Web Store để có mã extension cố định.
+- [x] Đăng nhập bằng tài khoản Google trong Chrome: `oauth2` và quyền `identity` trong manifest, `getAuthToken`. Hàm này không gọi được trong offscreen document, nên service worker lấy quyền rồi đưa sang (`quietToken`, `answerToken` trong `src/storage/google.ts`).
+- [x] Vẫn cho tự điền Client ID và Client secret, thêm ô refresh token: có token thì không mở cửa sổ nào.
+- [x] Chrome mất đăng nhập rồi có lại thì extension tự nhận ra, hỏi lại mỗi phút một lần, không bắt bấm.
+- [x] Client ID không nằm trong git: `oauth.mjs` đọc từ file `client_secret*.json` hoặc biến `GOOGLE_CLIENT_ID` lúc build. Web Store và `dist/` có mã extension khác nhau nên dùng được hai client. `node build.mjs --no-drive` bỏ hẳn Drive.
+- Đã thử trên Chrome thử với máy chủ Google giả: chép 150 file sang, backup, mất quyền, đăng nhập lại, dán token đúng và sai. `getAuthToken` thật mở đúng trang đăng nhập của Google.
+- [x] Đăng nhập bằng OAuth client thật, trên bản cài từ `dist/` (24/12/2026).
+- [ ] **Chờ tài khoản thật:** tốc độ ghi, tải file lớn, chép cả bản backup sang.
+- [ ] Trong Google Cloud: bật Drive API, bấm Publish app.
 
 Đã làm ở 0.12.0:
 
@@ -213,7 +215,7 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 - [x] Quyền bị thu hay hết hạn: tin mới vào hàng chờ, icon có chấm đỏ, có nút đăng nhập lại.
 - [x] Hướng dẫn tạo Client ID: [docs/drive.md](docs/drive.md).
 - Drive không có kiểu ghi có điều kiện. Extension xem lại ngay trước và sau khi ghi, còn hở một khoảng dưới một giây giữa hai lần gọi nếu hai máy ghi đúng cùng một file.
-- **Chưa thử:** Google thật (đăng nhập, tốc độ ghi, đọc phần đầu trả lời khi tải file lớn); Edge, Brave, Cốc Cốc.
+- **Chưa thử:** Google thật (đọc phần đầu trả lời khi tải file lớn); Edge, Brave, Cốc Cốc.
 
 **Chung**
 - [x] (giai đoạn 5) Hàng chờ (`outbox.ts`) lưu trong bộ nhớ riêng của extension trên đĩa: giữ dữ liệu khi kho chưa ghi được, giới hạn dung lượng, ghi tiếp đúng thứ tự khi kho sẵn sàng.
@@ -340,9 +342,9 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 - [x] Đóng gói: `npm run pack` ra file zip cho Web Store, có kiểm tra manifest (0.12.0). `pack.mjs`.
 - [x] CI trên GitHub: kiểm tra kiểu, test, đóng gói. `.github/workflows/ci.yml`. Năm test S3 thật không chạy ở đây vì cần máy chủ MinIO.
 - [x] Chính sách riêng tư, cam kết Limited Use, giải trình từng quyền: [PRIVACY.md](PRIVACY.md). Ảnh cho trang giới thiệu: [docs/store](docs/store).
-- [x] Trang giới thiệu và trang chính sách trên GitHub Pages: `site/`, `site.mjs`, `.github/workflows/pages.yml`. Đăng Web Store xong thì điền link vào `STORE` trong `site.mjs`.
+- [x] Trang giới thiệu và trang chính sách trên GitHub Pages: `site/`, `site.mjs`, `.github/workflows/pages.yml`. Nút Cài đặt lấy link Web Store từ `STORE` trong `site.mjs`.
 - [x] Nội dung từng ô của Web Store: [docs/store/ho-so.md](docs/store/ho-so.md).
-- [x] Màn hình xin đồng ý ở lần mở đầu, nói rõ đọc gì, để làm gì và lưu ở đâu (0.12.1). Chính sách Web Store bắt buộc, và không chấp nhận chỉ ghi trong mô tả hay chính sách riêng tư. Chưa đồng ý thì `src/zalo/bridge.ts` chặn mọi câu hỏi tới trang Zalo. `src/app/consent.ts`, `src/ui/Agree.tsx`. Đọc thêm loại dữ liệu mới hay gửi tới nơi mới, như khi bật lại Google Drive, thì sửa nội dung và tăng `CONSENT` để hỏi lại.
+- [x] Màn hình xin đồng ý ở lần mở đầu, nói rõ đọc gì, để làm gì và lưu ở đâu (0.12.1). Chính sách Web Store bắt buộc, và không chấp nhận chỉ ghi trong mô tả hay chính sách riêng tư. Chưa đồng ý thì `src/zalo/bridge.ts` chặn mọi câu hỏi tới trang Zalo. `src/app/consent.ts`, `src/ui/Agree.tsx`. Đọc thêm loại dữ liệu mới hay gửi tới nơi mới thì sửa nội dung và tăng `CONSENT` để hỏi lại; lần gần nhất là khi bật Google Drive (0.16.0).
 - [ ] Tên và biểu tượng không gây nhầm với Zalo.
 - [ ] Google OAuth: xác minh thương hiệu cho màn hình đồng ý.
 
@@ -400,4 +402,4 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
-4. Đưa bản đóng gói lên Web Store, rồi tạo OAuth client loại Chrome Extension để bật kho Drive (giai đoạn 8).
+4. Backup thử lên Google Drive bằng tài khoản thật, rồi đưa bản mới lên Web Store.

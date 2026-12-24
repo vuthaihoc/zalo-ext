@@ -1,7 +1,7 @@
 /** Nơi lưu đang dùng: thư mục trên máy, S3, hoặc Google Drive. Đổi nơi lưu không đụng tới dữ liệu ở nơi cũ. */
 import type { Used } from "../core/usage.ts";
 import { checkDrive, cleanPath, DriveStore, newKnown } from "./drive.ts";
-import { cleanClient, LostLogin, renew, signIn, type Access, type Client, type Login } from "./google.ts";
+import { chromeSignIn, cleanClient, LostLogin, quietToken, renew, signIn, usePasted, type Access, type Client, type Login } from "./google.ts";
 import { LocalStore } from "./local.ts";
 import { S3Store, type S3Config } from "./s3.ts";
 import { StoreError, type ListedStore } from "./store.ts";
@@ -65,24 +65,40 @@ const s3 = (c: S3Config): Place => {
   };
 };
 
-/** Thư mục trên Drive. Quyền đăng nhập cất riêng, theo tài khoản, vì nó đổi mỗi lần đăng nhập lại. */
+/** Thư mục trên Drive. Quyền đăng nhập cất riêng, theo tài khoản, vì nó đổi mỗi lần đăng nhập lại. clientId là CHROME khi đăng nhập bằng tài khoản Google của Chrome. */
 export interface DriveConfig { clientId: string; email: string; rootId: string; path: string }
+export const CHROME = "chrome";
+/** Chrome giữ quyền thay cho extension, nên chỉ cần nhớ là đang đăng nhập hay đã mất */
+interface ChromeLogin { lost?: true }
 const loginKey = (c: Pick<DriveConfig, "clientId" | "email">) => `google:${c.clientId}:${c.email}`;
 /** Quyền ngắn hạn, chỉ giữ trong bộ nhớ của trang này */
 const access = new Map<string, Access>(), renewing = new Map<string, Promise<Access>>();
-async function renewed(key: string): Promise<Access> {
-  const login = await get<Login>(key);
+const byChrome = (key: string) => key.startsWith(`google:${CHROME}:`);
+/** old: quyền vừa bị Google từ chối */
+async function renewed(key: string, old?: string): Promise<Access> {
+  const login = await get<Login | ChromeLogin>(key);
   if (!login) throw new StoreError("key", "Chưa đăng nhập Google. Hãy mở Nơi lưu và đăng nhập.");
-  try { return await renew(login); } catch (e) {
-    if (e instanceof LostLogin) await put(key, { ...login, lost: true } satisfies Login);
+  try {
+    const got = await (byChrome(key) ? quietToken(old) : renew(login as Login));
+    if (login.lost) await put(key, { ...login, lost: undefined });
+    return got;
+  } catch (e) {
+    if (e instanceof LostLogin && !login.lost) await put(key, { ...login, lost: true });
     throw e;
   }
+}
+/** Chrome vừa mở có thể chưa kịp nạp tài khoản, hoặc người dùng đã tự đăng nhập lại vào Chrome: lâu lâu hỏi lại, khỏi bắt họ bấm. */
+const triedAgain = new Map<string, number>();
+async function stillLost(key: string) {
+  if (!byChrome(key) || Date.now() - (triedAgain.get(key) ?? 0) < 60_000) return true;
+  triedAgain.set(key, Date.now());
+  return tokenOf(key)(true).then(() => false, () => true);
 }
 const tokenOf = (key: string) => async (fresh: boolean) => {
   const have = access.get(key);
   if (have && !fresh && Date.now() < have.until) return have.token;
   // Nhiều file tải cùng lúc thì chỉ hỏi Google một lần
-  const task = renewing.get(key) ?? renewed(key).finally(() => renewing.delete(key));
+  const task = renewing.get(key) ?? renewed(key, fresh ? have?.token : undefined).finally(() => renewing.delete(key));
   renewing.set(key, task);
   const next = await task;
   access.set(key, next);
@@ -92,36 +108,42 @@ const drive = (c: DriveConfig): Place => {
   const key = loginKey(c), known = newKnown();
   return {
     kind: "drive", id: `drive:${c.rootId}`, label: `Google Drive (${c.path})`, path: `Google Drive/${c.path}`, need: "Google cần bạn đăng nhập lại để dùng Google Drive.",
-    allowed: async () => { const l = await get<Login>(key); return l && !l.lost ? "granted" : "prompt"; },
+    allowed: async () => { const l = await get<Login | ChromeLogin>(key); return l && !(l.lost && (await stillLost(key))) ? "granted" : "prompt"; },
     allow: () => signInAgain(c).then(() => "granted" as const, () => "denied" as const),
     open: (stop) => new DriveStore(c.rootId, tokenOf(key), stop, undefined, known),
   };
 };
-async function keep(client: Client, hint?: string) {
-  const { login, access: now, email } = await signIn(client, hint), key = loginKey({ clientId: client.clientId, email });
-  return { email, key, save: async () => { await put(key, login); access.set(key, now); } };
+/** Cách đăng nhập người dùng chọn. refreshToken để trống thì mở cửa sổ đăng nhập. */
+export type SignIn = { by: "chrome" } | ({ by: "own"; refreshToken: string } & Client);
+async function keep(how: SignIn, hint?: string) {
+  const got: { login: Login | ChromeLogin; access: Access; email: string } = how.by === "chrome" ? { login: {}, ...(await chromeSignIn()) } : how.refreshToken ? await usePasted(how, how.refreshToken) : await signIn(how, hint);
+  const clientId = how.by === "chrome" ? CHROME : how.clientId, key = loginKey({ clientId, email: got.email });
+  return { clientId, email: got.email, key, save: async () => { await put(key, got.login); access.set(key, got.access); } };
 }
 /** Đăng nhập lại đúng tài khoản cũ, vì tài khoản khác không thấy thư mục này. */
 export async function signInAgain(c: DriveConfig) {
-  const old = await get<Login>(loginKey(c));
-  if (!old) throw new StoreError("key", "Hãy điền lại Client ID và Client secret.");
-  const got = await keep(old, c.email);
+  const old = c.clientId === CHROME ? null : await get<Login>(loginKey(c));
+  if (old === undefined) throw new StoreError("key", "Hãy điền lại Client ID và Client secret.");
+  if (old?.pasted) throw new StoreError("key", "Hãy dán refresh token mới vào mẫu bên dưới, hoặc xoá ô đó để đăng nhập bằng cửa sổ Google.");
+  const got = await keep(old ? { by: "own", clientId: old.clientId, clientSecret: old.clientSecret, refreshToken: "" } : { by: "chrome" }, c.email);
   if (got.email !== c.email) throw new StoreError("key", `Bạn vừa đăng nhập ${got.email || "một tài khoản khác"}, còn thư mục backup nằm ở ${c.email}.`);
   await got.save();
   // Để biểu tượng và các trang khác xét lại
   await chrome.storage.local.set({ placeAt: Date.now() });
 }
 /** Đăng nhập, tạo thư mục (hoặc tìm lại thư mục cũ), rồi thử ghi và đọc. */
-export async function connectDrive(input: Client & { path: string }): Promise<{ config: DriveConfig; accounts: number }> {
-  const client = cleanClient(input), path = cleanPath(input.path), { email, key, save } = await keep(client);
+export async function connectDrive(how: SignIn, folder: string): Promise<{ config: DriveConfig; accounts: number }> {
+  const path = cleanPath(folder), { clientId, email, key, save } = await keep(how.by === "own" ? { by: "own", ...cleanClient(how), refreshToken: how.refreshToken.trim() } : how);
   await save();
   const { rootId, accounts } = await checkDrive(tokenOf(key), path);
-  return { config: { clientId: client.clientId, email, rootId, path }, accounts };
+  return { config: { clientId, email, rootId, path }, accounts };
 }
 /** Để điền sẵn vào mẫu */
 export async function loadDrive() {
   const config = await get<DriveConfig>("drive");
-  return config ? { config, clientSecret: (await get<Login>(loginKey(config)))?.clientSecret ?? "" } : null;
+  if (!config) return null;
+  const own = config.clientId === CHROME ? undefined : await get<Login>(loginKey(config));
+  return { config, clientSecret: own?.clientSecret ?? "", refreshToken: own?.pasted ? own.refreshToken : "" };
 }
 
 /** Một nơi lưu chưa chắc đang dùng: vừa chọn xong, hoặc đang được chép sang */

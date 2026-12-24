@@ -250,7 +250,7 @@ a { color: var(--accent); }
 .wide .flow > * { width: 100%; max-width: 960px; margin-inline: auto; } .wide .flow h3 { margin: 0; }
 
 .kinds { display: flex; flex-direction: column; gap: 8px; } .kinds em { font-style: normal; color: var(--accent); font-size: 12px; } input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
-.s3 { display: grid; gap: 12px; width: 100%; max-width: 460px; } .s3 label { display: grid; gap: 3px; } .s3 input { font: inherit; width: 100%; padding: 7px 10px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; } .s3 .warn { color: var(--warn); }
+.s3 { display: grid; gap: 12px; width: 100%; max-width: 460px; } .s3 label:not(.check) { display: grid; gap: 3px; } .s3 .by { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; } .s3 .by > p { margin: 0; font-weight: 600; } .s3 input:not([type="radio"]) { font: inherit; width: 100%; padding: 7px 10px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; } .s3 .warn { color: var(--warn); }
 
 .old .library { height: 100%; } .old .flow:focus-visible { outline: none; } .old .flow > * { max-width: 860px; margin-inline: auto; } .old .flow h3 { margin: 0; }
 .tail { display: block; width: 100%; margin: 20px auto 4px; padding: 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--dim); font-size: 13px; text-align: center; } .tail:hover:not(:disabled) { color: var(--accent); }

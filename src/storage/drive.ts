@@ -306,7 +306,7 @@ function explain(status: number, why: string, later: boolean): StoreError {
   const no = (c: ErrorCode, m: string) => new StoreError(c, m), has = (...l: string[]) => l.some((x) => why.includes(x));
   if (has("storageQuotaExceeded")) return no("full", "Google Drive của bạn đã đầy.");
   if (has("numChildrenInNonRootLimitExceeded", "activeItemCreationLimitExceeded")) return no("full", "Google Drive không nhận thêm file: đã chạm giới hạn số file.");
-  if (has("accessNotConfigured", "SERVICE_DISABLED")) return no("key", "Dự án Google của bạn chưa bật Google Drive API. Bật xong thì đợi vài phút rồi thử lại.");
+  if (has("accessNotConfigured", "SERVICE_DISABLED")) return no("key", "Dự án Google của Client ID đang dùng chưa bật Google Drive API. Bật xong thì đợi vài phút rồi thử lại.");
   if (has("domainPolicy")) return no("key", "Quản trị viên Google Workspace của bạn không cho ứng dụng này dùng Drive.");
   if (later || has("dailyLimitExceeded")) return no("network", status >= 500 ? `Google Drive đang gặp sự cố (${status}). Hãy thử lại sau.` : "Google Drive đang giới hạn tốc độ. Lần chạy sau sẽ làm tiếp.");
   if (status === 401) return no("key", "Google không nhận lần đăng nhập này. Hãy mở Nơi lưu và đăng nhập lại.");

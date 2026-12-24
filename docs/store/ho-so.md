@@ -11,7 +11,7 @@ File: `release/zalokeep-pro-<phiên bản>.zip`, tạo bằng `npm run pack`. T�
 **Description**
 
 ```text
-ZaloKeep Pro sao lưu tin nhắn, ảnh, video và tệp từ Zalo Web vào một thư mục trên máy bạn hoặc kho S3 của bạn. Sau đó bạn tìm và đọc lại từ chính kho đó.
+ZaloKeep Pro sao lưu tin nhắn, ảnh, video và tệp từ Zalo Web vào một thư mục trên máy, Google Drive hoặc kho S3 của bạn. Sau đó bạn tìm và đọc lại từ chính kho đó.
 
 SAO LƯU
 • Backup hôm nay: một nút để lưu tin trong ngày.
@@ -59,7 +59,7 @@ ZaloKeep Pro là dự án độc lập, không phải sản phẩm của Zalo ha
 **Single purpose description**
 
 ```text
-ZaloKeep Pro has one purpose: to back up the user's own Zalo Web (chat.zalo.me) conversations to a storage location the user chooses, and to let the user search and read that backup. The storage location is a folder on the user's computer or the user's own S3-compatible bucket. The extension has no server of its own.
+ZaloKeep Pro has one purpose: to back up the user's own Zalo Web (chat.zalo.me) conversations to a storage location the user chooses, and to let the user search and read that backup. The storage location is a folder on the user's computer, the user's own Google Drive, or the user's own S3-compatible bucket. The extension has no server of its own.
 ```
 
 **Permission justification**
@@ -112,6 +112,12 @@ Tells the user when a backup needs attention or has finished, for example when Z
 Adds one item to the right-click menu of the toolbar icon that shows the installed version number, which users need when reporting a problem.
 ```
 
+`identity`
+
+```text
+Used only if the user chooses Google Drive as the storage location. Clicking the sign-in button opens Google's sign-in, and the extension requests a single scope, drive.file, which gives access only to the files and folders the extension itself creates. Users can instead enter their own OAuth client; the extension then opens Google's sign-in with that client.
+```
+
 **Host permission justification**
 
 ```text
@@ -128,10 +134,10 @@ Optional https://*/* and http://*/*: never requested at install. S3-compatible s
 
 | Loại | Đánh dấu | Vì sao |
 |---|---|---|
-| Personally identifiable information | Có | Tên, mã tài khoản, ảnh đại diện, danh thiếp trong tin nhắn |
+| Personally identifiable information | Có | Tên, mã tài khoản, ảnh đại diện, danh thiếp trong tin nhắn; email Google nếu dùng Google Drive |
 | Health information | Không | |
 | Financial and payment information | Không | |
-| Authentication information | Có | Khoá S3 do người dùng nhập, chỉ lưu trên máy |
+| Authentication information | Có | Khoá S3, Client secret và refresh token Google do người dùng nhập, chỉ lưu trên máy |
 | Personal communications | Có | Tin nhắn |
 | Location | Có | Tin chia sẻ vị trí nằm trong bản sao lưu |
 | Web history | Không | |

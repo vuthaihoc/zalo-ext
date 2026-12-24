@@ -280,7 +280,9 @@ Mỗi lần dùng một kho. Ba loại chung một cấu trúc file, nên đổi
 ### 5.2 Google Drive
 
 - Quyền `drive.file`: chỉ thấy file do extension tạo. Google xếp loại **không nhạy cảm**, nên không phải xin Google xác minh.
-- **Đăng nhập** bằng Client ID và Client secret do người dùng tự tạo trên Google Cloud, cất trong extension trên máy đó. Đổi lại, quyền dùng được lâu dài và không đi qua máy chủ nào của tác giả. Hướng dẫn: [docs/drive.md](docs/drive.md).
+- **Đăng nhập** có hai cách, hướng dẫn ở [docs/drive.md](docs/drive.md). Cả hai đều không đi qua máy chủ nào của tác giả:
+  - bằng tài khoản Google trong Chrome (`getAuthToken`), một nút là xong. Cần OAuth client loại Chrome Extension gắn với đúng mã của extension, và chỉ chạy trên Chrome;
+  - bằng Client ID và Client secret của chính người dùng, mở cửa sổ đăng nhập hoặc dán sẵn refresh token. Dùng được với tài khoản khác và trình duyệt khác.
 - **Thư mục gốc**: nhập đường dẫn, ví dụ `Backup/Zalo`, extension tự tạo. Nó không thấy thư mục cùng tên đã có, nên sẽ tạo thư mục mới. Tạo xong, người dùng kéo đi chỗ khác hay đổi tên đều được: extension nhận ra bằng dấu gắn trên thư mục (`appProperties.zalokeep`), không bằng tên.
 - Drive cho phép hai file cùng tên. Để không tạo trùng: mã file xin trước nên gửi lại không thành hai file, và tạo xong thì xem lại; có hai file cùng tên thì file tạo trước là file thật.
 - Tìm ảnh ngay trong Drive dựa vào tên file, vì tên đã có người gửi, nhóm và chú thích.
@@ -721,7 +723,7 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 | `offscreen` | Xử lý ảnh, tải lên |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | Host `*.zalo.me`, `*.zaloapp.com`, `*.zdn.vn`, `*.zadn.vn` và các CDN file của Zalo | Đọc trang, tải media |
-| `identity` | Chỉ có khi bật kho Drive (đang tắt). Cửa sổ đăng nhập Google, chỉ mở khi người dùng bấm. Không cần quyền host: Google cho extension gọi thẳng |
+| `identity` | Đăng nhập Google khi người dùng chọn kho Drive. Không cần quyền host: Google cho extension gọi thẳng |
 | Host tuỳ chọn, xin khi cấu hình | Endpoint S3 |
 | Thư mục trên máy | Không cần khai báo trong manifest; Chrome hỏi khi chọn thư mục |
 
