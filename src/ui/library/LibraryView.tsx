@@ -98,7 +98,7 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
   const sight = JSON.stringify([mode, slow, f, chosen, kind, tab, label, sort, rows, order]), list = useRef<HTMLDivElement>(null);
   const mark = useHold(list, ".conv, .name, .file, .photos button", archive, sight, !!archive && (room > 0 || !place || !archive.byKey.has(place.conv)));
 
-  const faces = useMemo(() => archive && { store, root: archive.root, avatars: archive.avatars }, [archive, store]);
+  const faces = useMemo(() => archive && { store, root: archive.root, avatars: archive.avatars, stickers: archive.stickers }, [archive, store]);
   if (lib.problem) return <div className="gate"><p className="bad" role="alert">{lib.problem}</p><button onClick={lib.reload}>Thử lại</button></div>;
   if (!archive) return <div className="gate">{lib.loading ? <><p>Đang đọc kho lần đầu, {number(lib.loading.done)}/{number(lib.loading.total)} cuộc trò chuyện…</p><progress max={lib.loading.total} value={lib.loading.done} /></> : <p>{lib.accounts.length ? "Đang đọc kho…" : "Kho chưa có gì. Hãy chạy Backup hôm nay trước."}</p>}</div>;
 

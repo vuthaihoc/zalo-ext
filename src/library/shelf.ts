@@ -1,15 +1,16 @@
 /** Mở riêng một cuộc trò chuyện trong kho, không đọc mục lục cả kho. Dùng để xem tiếp tin cũ ngay trong Zalo. Chỉ đọc. */
 import { dayOf } from "../core/day.ts";
-import type { Avatars, ConversationInfo, DayFile } from "../core/types.ts";
+import type { Avatars, ConversationInfo, DayFile, Stickers } from "../core/types.ts";
 import { conversationDirs, TIMEZONE, type ArchiveInfo } from "../engine/archive.ts";
 import { avatarsPath } from "../engine/faces.ts";
+import { stickersPath } from "../engine/stickers.ts";
 import type { Mark } from "../engine/types.ts";
 import { readJson, type Store } from "../storage/store.ts";
 import type { Saved } from "./library.ts";
 
 /** Đủ để vẽ dòng thời gian và lịch */
 export interface Shelf { dir: string; key: string; info: ConversationInfo; name: string; days: Map<string, { length: number }> }
-export interface Older { shelf: Shelf; root: string; timezone: string; count: number; /** Ngày cũ nhất */ from: string; avatars: Avatars | null }
+export interface Older { shelf: Shelf; root: string; timezone: string; count: number; /** Ngày cũ nhất */ from: string; avatars: Avatars | null; stickers: Stickers | null }
 
 /** Zalo gọi nhóm là g123, còn người, Cloud của tôi và OA đều chỉ là số. */
 export const keysOf = (zalo: string) => (/^g\d+$/.test(zalo) ? [`g_${zalo.slice(1)}`] : ["u", "me", "oa"].map((p) => `${p}_${zalo}`));
@@ -25,7 +26,7 @@ export async function openOlder(store: Store, account: string, zaloKey: string, 
   const key = keysOf(zaloKey).find((k) => dirs.has(k));
   if (!key) return null;
   const dir = dirs.get(key)!, path = `${root}conversations/${dir}`;
-  const [info, archive, avatars] = await Promise.all([readJson<ConversationInfo>(store, `${path}/info.json`), readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Avatars>(store, avatarsPath(root)).catch(() => null)]);
+  const [info, archive, avatars, stickers] = await Promise.all([readJson<ConversationInfo>(store, `${path}/info.json`), readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Avatars>(store, avatarsPath(root)).catch(() => null), readJson<Stickers>(store, stickersPath(root)).catch(() => null)]);
   if (!info) return null;
   const timezone = archive?.timezone ?? TIMEZONE, edge = until ? dayOf(until.ts, timezone) : null;
   const days = new Map<string, { length: number }>();
@@ -37,7 +38,7 @@ export async function openOlder(store: Store, account: string, zaloKey: string, 
     if (n) days.set(day, { length: n });
   }
   const from = days.keys().next().value;
-  return from ? { shelf: { dir, key, info, name: info.name, days }, root, timezone, count: [...days.values()].reduce((a, d) => a + d.length, 0), from, avatars } : null;
+  return from ? { shelf: { dir, key, info, name: info.name, days }, root, timezone, count: [...days.values()].reduce((a, d) => a + d.length, 0), from, avatars, stickers } : null;
 }
 
 /** Chưa được phép đọc thư mục thì nhìn mục lục Thư viện đã cất trong trình duyệt, để biết có đáng hỏi hay không. */

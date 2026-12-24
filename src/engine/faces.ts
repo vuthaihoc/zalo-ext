@@ -7,7 +7,8 @@ import { again, FATAL } from "./archive.ts";
 import type { Deps } from "./types.ts";
 
 export const avatarsPath = (root: string) => `${root}avatars.json`;
-const LIMIT = 2 * 1024 * 1024, PARALLEL = 4, IMAGES = new Set(["jpg", "png", "webp", "gif", "avif"]);
+const LIMIT = 2 * 1024 * 1024, PARALLEL = 4;
+export const IMAGES = new Set(["jpg", "png", "webp", "gif", "avif"]);
 /** Hỏng liền chừng này ảnh vì mạng thì thôi, để lượt sau */
 const GIVE_UP = 6;
 
@@ -22,7 +23,7 @@ function sourceOf(address: string): { url: string; src: string } | null {
   } catch { return null; }
 }
 
-const nameOf = async (b: Bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].slice(0, 6).map((x) => x.toString(16).padStart(2, "0")).join("");
+export const hashOf = async (b: Bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].slice(0, 6).map((x) => x.toString(16).padStart(2, "0")).join("");
 
 /** Mỗi lượt backup dùng một bộ này: gọi bao nhiêu lần cũng được, mỗi người và nhóm chỉ xét một lần. met: những ai các lượt trước đã xét rồi, để khỏi xét lại */
 export function faceSaver(deps: Deps, root: string, today: string, at: () => string, met?: Set<string>) {
@@ -67,7 +68,7 @@ export function faceSaver(deps: Deps, root: string, today: string, at: () => str
           }
           if (!ext || !IMAGES.has(ext)) { failed++; found[kind][id] = { ...(old?.path && { path: old.path }), src, tried: today }; continue; }
           // Tên theo nội dung nên đổi ảnh là ra file mới, không bao giờ ghi đè
-          const path = `media/avatars/${kind === "groups" ? "g" : "u"}_${id}__${await nameOf(bytes)}.${ext}`;
+          const path = `media/avatars/${kind === "groups" ? "g" : "u"}_${id}__${await hashOf(bytes)}.${ext}`;
           if (!(await exists(store, root + path))) await store.write(root + path, bytes);
           found[kind][id] = { path, src };
           saved++;

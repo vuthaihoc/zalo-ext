@@ -1,5 +1,6 @@
 import type { ErrorCode } from "../core/errors.ts";
 import type { Account, Bytes, HistoryEnd, Media, ZaloConversation, ZaloFolders, ZaloMessage, ZaloReacted } from "../core/types.ts";
+import type { StickerId } from "../core/stickers.ts";
 import type { Log } from "./log.ts";
 import { EVERYTHING, type Overrides, type Rule } from "../core/rules.ts";
 import type { Store } from "../storage/store.ts";
@@ -66,6 +67,8 @@ export interface ZaloSource {
   folders?(): Promise<ZaloFolders>;
   /** Đường dẫn ảnh đại diện mà Zalo đang nhớ, theo mã. Ai không có thì không có trong kết quả */
   avatars?(people: string[], groups: string[]): Promise<{ people: Record<string, string>; groups: Record<string, string> }>;
+  /** Chữ, tên bộ và địa chỉ hình của nhãn dán, khoá là <mã bộ>_<mã nhãn>. Nhãn nào Zalo không trả lời thì không có trong kết quả */
+  stickers?(list: StickerId[]): Promise<Record<string, { text: string; pack?: string; urls?: string[] }>>;
   /** Tin trong [from, to) đã nằm yên trong kho, phía Zalo không cần giữ hộ nữa */
   saved?(key: string, from: number, to: number): Promise<unknown>;
 }
@@ -85,7 +88,7 @@ export interface Part {
   since: Record<string, string>;
   /** Ghi cả mục Khác, ghim, nhãn */
   order?: boolean;
-  /** Những người và nhóm đã xét ảnh đại diện trong lần mở Thư viện này. Dùng chung giữa các gói */
+  /** Những người, nhóm và nhãn dán đã xét hình trong lần mở Thư viện này. Dùng chung giữa các gói */
   met: Set<string>;
   /** Xong một cuộc. dir: thư mục của nó nếu có gì vừa được ghi. again: Zalo chưa ghi xong tin mới nhất xuống máy, hoặc cuộc này bị lỗi. blocked: bật Chặn chia sẻ nên không lưu */
   note: (key: string, r: { dir?: string; again?: boolean; blocked?: boolean }) => void;
@@ -132,6 +135,8 @@ export interface Deps {
   fetchMedia: FetchMedia;
   /** Mã những người có tin trong kho, theo mục lục Thư viện. Rỗng khi chưa mở Thư viện lần nào */
   known?: () => Promise<string[]>;
+  /** Mọi nhãn dán trong các tin đã lưu. null khi chưa có mục lục Thư viện để tra */
+  stickers?: () => Promise<string[] | null>;
   settings: Settings;
   /** Luật riêng của từng cuộc trong tài khoản này, khoá là g_123, u_456 */
   rules: Overrides;

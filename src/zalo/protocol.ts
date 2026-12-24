@@ -26,6 +26,8 @@ export interface Commands {
   folders: { args: { accountId: string }; value: ZaloFolders };
   /** Đường dẫn ảnh đại diện, lấy từ những gì Zalo đã nhớ trên máy. Không hỏi máy chủ Zalo. */
   avatars: { args: { accountId: string; people: string[]; groups: string[] }; value: { people: Record<string, string>; groups: Record<string, string> } };
+  /** Chữ, tên bộ và địa chỉ hình của nhãn dán. pack "": Zalo không có tên bộ đó; thiếu pack: lúc này chưa đọc được tên bộ nào. Nhãn nào máy này chưa có thì nhờ Zalo hỏi, y như khi nó hiện nhãn đó trên màn hình */
+  stickers: { args: { accountId: string; list: { id: number; catId: number }[] }; value: Record<string, { text: string; pack?: string; urls?: string[] }> };
   /** Tin trong [from, to) đã lưu xong, bộ đọc thôi giữ hộ */
   saved: { args: { accountId: string; key: string; from: number; to: number }; value: true };
   /** Mở cuộc trò chuyện trên màn hình Zalo, y như tự bấm vào nó: Zalo sẽ báo đã xem. Chỉ gọi khi người dùng bấm nút. */

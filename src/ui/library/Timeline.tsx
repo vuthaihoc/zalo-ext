@@ -9,12 +9,12 @@ import { isBefore, type Shelf } from "../../library/shelf.ts";
 import { readJson, type Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
 import { Calendar } from "./Calendar.tsx";
-import { Face } from "./Face.tsx";
+import { Face, StickerPicture } from "./Face.tsx";
 import { download, Linked, longDay, MISSING, Picture, sizeOf, useFile, useNear, vn, when } from "./parts.tsx";
 import type { Photo } from "./Viewer.tsx";
 
 export interface Place { conv: string; day?: string; id?: string }
-const LABEL: Partial<Record<Message["type"], string>> = { sticker: "Nhãn dán", call: "Cuộc gọi", contact: "Danh thiếp", location: "Vị trí", poll: "Bình chọn", unknown: "Tin chưa nhận diện" };
+const LABEL: Partial<Record<Message["type"], string>> = { call: "Cuộc gọi", contact: "Danh thiếp", location: "Vị trí", poll: "Bình chọn", unknown: "Tin chưa nhận diện" };
 
 /** Dùng trong Zalo: chỉ hiện tin trước `until`, và cuối dòng thời gian là lối về Zalo */
 export interface Before { until: Mark | null; title: string; note: string; tools: React.ReactNode; tail: React.ReactNode }
@@ -143,6 +143,7 @@ function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Messag
   const label = LABEL[m.type];
   const parts = [
     m.quote && <blockquote key="q"><b>{file.participants[m.quote.from]?.name ?? m.quote.fromName}</b> {m.quote.text}</blockquote>,
+    m.sticker && <StickerPicture key="s" sticker={m.sticker} title={when(m.ts, tz)} />,
     (m.text || label) && <p key="t" title={when(m.ts, tz)}>{label && <em>{label} </em>}<Linked text={m.text} words={words} /></p>,
     m.link && <p key="l" className="card">{m.link.title && <b>{m.link.title}</b>} {m.link.description}{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</p>,
     ...(m.media ?? []).map((x, i) => <Attached key={i} x={x} root={root} store={store} view={() => view(x)} />),

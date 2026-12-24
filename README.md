@@ -8,13 +8,14 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.14.0):**
+**Đang có (0.15.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
 - Lưu vào thư mục trên máy, hoặc S3 và các kho tương thích (R2, MinIO…). Đổi nơi lưu thì chép được bản đang có sang.
 - **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
 - **Ảnh đại diện** của người và nhóm, để Thư viện nhìn như trong Zalo mà không cần mở Zalo.
+- **Nhãn dán**: lưu hình và chữ của từng nhãn, tìm được theo chữ đó.
 - **Thư viện**: tìm tin nhắn, ảnh và video, tệp, link; lọc theo cuộc trò chuyện, người gửi, thời gian, lượt thích; xếp cuộc trò chuyện theo Ưu tiên, Khác và nhãn như trong Zalo; đọc theo dòng thời gian và lịch.
 - **Live mode**: Thư viện đang mở thì tin mới bên Zalo tự được lưu và hiện ra sau vài giây.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
@@ -131,6 +132,8 @@ Khi Thư viện đang mở, extension xem Zalo có gì mới khoảng 5 giây m�
 
 **Ảnh đại diện** được lưu trong mỗi lượt backup, chỉ tải lại khi ai đó đổi ảnh; ảnh cũ vẫn giữ trong kho. Ai chưa có ảnh thì hiện chữ đầu của tên.
 
+**Nhãn dán** hiện bằng hình. Mỗi nhãn chỉ lưu một lần, dùng chung cho mọi cuộc trò chuyện. Nếu Zalo có ghi chữ cho nhãn thì tìm được theo chữ đó, còn không thì theo tên bộ nhãn; Markdown cũng ghi rõ, như `[Nhãn dán: Xin chào]`. Nhãn trong những tin lưu từ trước bản 0.15.0 được thêm hình ở lượt backup kế tiếp, miễn là đã mở Thư viện ít nhất một lần; file Markdown cũ thì giữ nguyên. Nhãn động chỉ lưu một hình tĩnh.
+
 **Lượt thích:** ở góc dưới mỗi tin có các biểu tượng và số lượt, bấm vào để xem ai đã thả. Nút **Nhiều lượt thích** xếp những tin được thích nhiều nhất lên đầu; gõ `có:thích` cũng lọc được. Mỗi lượt backup xem lại cả tin cũ vừa có thêm lượt thích, và ai bỏ thích thì bản backup cũng bỏ theo. Zalo chỉ cho biết lượt thích mà máy này đã nhận, nên tin rất cũ lấy về bằng "Backup tất cả" có thể không có.
 
 **Ưu tiên, Khác và nhãn:** danh sách cuộc trò chuyện lọc được theo mục Ưu tiên, Khác và các nhãn Phân loại như trong Zalo, cuộc đã ghim nằm trên cùng. Cách xếp được cập nhật theo mỗi lượt backup; muốn đổi thì đổi trong Zalo.
@@ -146,11 +149,13 @@ Khi Thư viện đang mở, extension xem Zalo có gì mới khoảng 5 giây m�
 ├── conversations.json                        danh sách cuộc trò chuyện
 ├── folders.json                              mục Khác, ghim và nhãn như trong Zalo
 ├── avatars.json                              ai đang dùng ảnh đại diện nào
+├── stickers.json                             chữ, tên bộ và hình của từng nhãn dán
 ├── conversations/g_<id>__<ten-nhom>/
 │   ├── info.json
 │   └── 2026/2026-12-22.json, 2026-12-22.md   tin nhắn mỗi ngày
 ├── media/images, videos, voices, files       dùng chung cho mọi cuộc trò chuyện
 ├── media/avatars/                            ảnh đại diện của người và nhóm
+├── media/stickers/                           hình nhãn dán, mỗi nhãn một file
 └── _runs/                                    báo cáo từng lần chạy
 _logs/                                        nhật ký chi tiết để tìm lỗi
 ```

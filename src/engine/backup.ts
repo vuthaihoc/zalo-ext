@@ -11,6 +11,7 @@ import type { Account, Bytes, ConversationInfo, DayFile, Folders, HistoryEnd, Ke
 import { readJson, StoreError, writeJson } from "../storage/store.ts";
 import { again, conversationDirs, FATAL, hasFailed, saveFolders, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
 import { faceSaver } from "./faces.ts";
+import { stickerSaver } from "./stickers.ts";
 import { Breaker, walkBack } from "./history.ts";
 import { hostOf } from "./log.ts";
 import { MediaError, type Deps, type Only, type Part, type Progress, type Reach, type RunKind, type RunReport, type Settings } from "./types.ts";
@@ -65,7 +66,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
     const list = asked.filter((c) => !savesNothing(ruleOf(c)));
     report.skipped.off = asked.length - list.length;
     deps.log("conversations", { total: all.length, off: report.skipped.off, blocked: list.filter((c) => c.blocked).length, unnamed: list.filter((c) => !c.name).length });
-    const faces = faceSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), shown = list.filter((c) => !c.blocked), seen = new Set<string>();
+    const faces = faceSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), stickers = stickerSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), shown = list.filter((c) => !c.blocked), seen = new Set<string>();
     await faces({ people: [account.id, ...shown.filter((c) => c.type !== "group").map((c) => c.id)], groups: shown.filter((c) => c.type === "group").map((c) => c.id) }, !only && !part);
     const progress: Progress = { done: 0, total: list.length, current: "", messages: 0, images: 0, files: 0 };
 
@@ -76,13 +77,13 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
       try {
         if (conv.blocked) { report.skipped.blocked++; part?.note(conv.key, { blocked: true }); }
         else {
-          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, report, progress };
+          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, stickers, report, progress };
           const saved = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, part?.since[conv.key] ?? since, !part)));
           const info = (await again(() => lateReactions(job, reacted?.[conv.key] ?? 0))) ?? saved;
           if (info && (!part || part.order || job.wrote)) infos.push(info);
           if (!signal.aborted) part?.note(conv.key, { ...(job.wrote && { dir: job.info?.dir ?? job.dir }), ...(report.incomplete.some((x) => x.id === conv.id) && { again: true }) });
           // Lùi về tin cũ có khi chạy nhiều giờ rồi bị dừng, nên lưu dần
-          if (reach || seen.size >= 200) { await faces({ people: seen, groups: [] }); seen.clear(); }
+          if (reach || seen.size >= 200) { await faces({ people: seen, groups: [] }); seen.clear(); await stickers.save(); }
         }
       } catch (e) {
         if (e instanceof AppError && FATAL.has(e.code)) throw e;
@@ -93,6 +94,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
       delete progress.back;
     }
     await faces({ people: seen, groups: [] });
+    await stickers.save(!only && !part);
     if (signal.aborted) report.outcome = "stopped";
     deps.onProgress({ ...progress, current: "" });
   } catch (e) {
@@ -116,7 +118,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
 
 interface Job {
   deps: Deps; account: Account; root: string; tz: string; /** Hôm nay */ day: string;
-  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; report: RunReport; progress: Progress;
+  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; report: RunReport; progress: Progress;
 }
 
 interface Got { raw: number; missing: boolean; newest: number }
@@ -200,7 +202,8 @@ async function lateReactions(job: Job, latest: number): Promise<ConversationInfo
     });
     const next: DayFile = { ...saved, participants, messages, updatedAt: isoLocal(deps.now(), tz) };
     // Lần trước ghi được file mà chưa kịp ghi info.json thì nay phải ghi bù, để Thư viện biết mà đọc lại
-    if ((await writeDay(store, file, saved, next, deps.settings.markdown)) || old.days[day]!.at !== next.updatedAt) files.push(next);
+    await job.stickers.learn(messages);
+    if ((await writeDay(store, file, saved, next, deps.settings.markdown, job.stickers.label)) || old.days[day]!.at !== next.updatedAt) files.push(next);
   }
   const info: ConversationInfo = { ...updateInfo(old, { conv: job.conv, name: old.name, dir: old.dir, today: job.day, files: files.sort((a, b) => (a.date < b.date ? -1 : 1)), covered: [] }), ...(!signal.aborted && { reactedAt: latest }) };
   await saveInfo(job, info);
@@ -384,11 +387,12 @@ async function saveDay(job: Job, x: { day: string; incoming: Message[]; raw: Zal
   messages = await saveMedia(job, messages, name, participants);
   if (signal.aborted) return null;
 
+  await job.stickers.learn(messages);
   const file: DayFile = {
     schema: "khochat/day@1", accountId: account.id, conversation: { id: conv.id, type: conv.type, name }, date: day, timezone: tz,
     closed: past, updatedAt: seenAt, stats: statsOf(messages), participants, messages,
   };
-  const changed = await writeDay(store, path, saved, file, deps.settings.markdown);
+  const changed = await writeDay(store, path, saved, file, deps.settings.markdown, job.stickers.label);
 
   const added = messages.length - (saved?.messages.length ?? 0);
   report.totals.messages += messages.length;

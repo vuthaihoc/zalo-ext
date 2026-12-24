@@ -186,3 +186,36 @@ describe("Đọc lại đúng cuộc vừa đổi (Live mode)", () => {
     expect(store.reads).toContain(day);
   });
 });
+
+describe("Nhãn dán trong Thư viện", () => {
+  const days = { "2026-12-10": [msg("20", "2026-12-10", "1", { type: "sticker", text: "", sticker: { id: 501, catId: 10 } })], "2026-12-11": [msg("21", "2026-12-11", "1", { text: "không có nhãn" })] };
+  const names = (text: string) => store.files.set("999/stickers.json", JSON.stringify({ schema: "khochat/stickers@1", updatedAt: "", stickers: { "10_501": { text, pack: "Mèo", path: "media/stickers/a.png" } } }));
+  const ids = (a: Awaited<ReturnType<typeof open>>, q: string) => search(a, "messages", parseQuery(q)).map((h) => h.row.id);
+
+  it("tìm được theo chữ của nhãn hoặc tên bộ, kể cả tin lưu từ trước khi biết chữ đó", async () => {
+    put("g_5__nhan", "Nhãn", days);
+    const before = await open();
+    expect(ids(before, "chào")).toEqual([]);
+    names("Xin chào");
+    const a = await refreshArchive(before, [], true);
+    expect(a).not.toBe(before);
+    expect(ids(a, "xin chao")).toEqual(["20"]);
+    expect(await refreshArchive(a, [], true)).toBe(a);
+    names("");
+    expect(ids(await open(), "mèo")).toEqual(["20"]);
+  });
+
+  it("mục lục của bản cũ: chỉ đọc lại những ngày có nhãn dán", async () => {
+    put("g_5__nhan", "Nhãn", days);
+    await open();
+    for (const [key, v] of cache.m) {
+      for (const d of Object.values(v.days)) for (const r of d.rows) delete r.n;
+      cache.m.set(key, { ...v, v: 1 } as unknown as Saved);
+    }
+    store.reads = [];
+    const a = await open();
+    expect(store.reads.filter((p) => /\d{4}-\d\d-\d\d\.json$/.test(p))).toEqual(["999/conversations/g_5__nhan/2026/2026-12-10.json"]);
+    expect(a.byKey.get("g_5")!.days.get("2026-12-10")![0]!.n).toBe("10_501");
+    expect(a.byKey.get("g_5")!.days.get("2026-12-11")).toHaveLength(1);
+  });
+});

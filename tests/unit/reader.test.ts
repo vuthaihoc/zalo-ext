@@ -16,6 +16,8 @@ class Page {
   seg: { low: string; high: string; more: number } | null = null;
   /** Bảng lượt thích, nhãn, mục Khác, ghim. Bỏ trống là Zalo đổi mã nên không tìm thấy */
   liked?: () => Promise<unknown[]>; labels?: unknown[]; faces?: { live?: Record<string, string>; friends?: unknown[]; groups?: unknown[] }; archived?: { on: boolean; list: unknown[]; broken?: boolean }; pinned?: string[];
+  /** Bảng nhãn dán, và hàm của Zalo hỏi nhãn chưa có trong bảng */
+  stickers?: { rows: { id: number; cateId: number; text?: string; stickerUrl?: string }[]; ask?: (cat: number, id: number) => Promise<unknown> };
   /** Bảng tin cuối và danh sách cuộc. asks: những lần đọc hai bảng này */
   previews: { convId: string; msgId: string; messageType: number; messageTime: string | number; status?: number }[] = []; rows: { userId: string }[] = []; asks: string[] = [];
   private table = (name: string, key: string, list: () => Record<string, unknown>[]) => ({
@@ -56,9 +58,10 @@ class Page {
     };
     const page = this;
     const mods: Record<string, unknown> = {
-      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, PreviewMsg: page.table("PreviewMsg", "convId", () => page.previews), Conversation: page.table("Conversation", "userId", () => page.rows), Friend: { getAll: async () => page.faces?.friends ?? [] }, Group: { getAll: async () => page.faces?.groups ?? [] }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
+      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, PreviewMsg: page.table("PreviewMsg", "convId", () => page.previews), Conversation: page.table("Conversation", "userId", () => page.rows), Sticker: { get: async ([c, id]: number[]) => page.stickers?.rows.find((x) => x.cateId === c && x.id === id) }, Friend: { getAll: async () => page.faces?.friends ?? [] }, Group: { getAll: async () => page.faces?.groups ?? [] }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
       conf: { a: { sendToMeId: "888", storageName: "x", reactionMsgInfo: [{ rType: 5, rIcon: "/-heart" }, { rType: 3, rIcon: "/-strong" }] } },
       ...(this.archived && { arc: { a: { isEnableArchivedChat: () => this.archived!.on, getCurrentListArchivedChat: () => this.archived!.list, isArchivedChat: (k: string) => { if (page.archived!.broken) throw new Error("chưa sẵn sàng"); return k !== "g66"; } } } }),
+      ...(this.stickers?.ask && { sti: { default: { getStickerDataById: this.stickers.ask, getStickerCategoriesV2: async () => [{ id: 10, name: " Mèo " }, { id: 0, name: "Củ hành" }] } } }),
       ...(this.pinned && { pin: { a: { getListPinnedConversation: () => this.pinned, hasPinnedConversation: () => true } } }),
       me: { a: { getUserId: () => "999", setDNameAndAvataMe() {}, getDName: (x: string) => x, getInfo: (x: string) => { if (x === "13") throw new Error("hỏng"); return page.faces?.live?.[x] ? { avatar: page.faces.live[x] } : null; } } },
       priv: { ConversationPrivacy: { GetModule: () => ({ a: { isConversationContentProtectedAsync() {}, hydrate_: async () => {}, state_: { map: { g2: true } } } }) } },
@@ -220,6 +223,26 @@ describe("lượt thích và cách xếp cuộc trò chuyện", () => {
     expect(await p.ask("avatars", { people: ["7", "13", "5", "6"], groups: ["1", "2", "3"] })).toEqual({ people: { 7: "https://moi/7", 13: "https://ban/13" }, groups: { 1: "https://nhom/1" } });
     expect(await p.ask("avatars", { people: [], groups: [] })).toEqual({ people: {}, groups: {} });
     await expect(p.ask("avatars", { accountId: "khác", people: ["7"], groups: [] })).rejects.toThrow("account");
+  });
+});
+
+describe("nhãn dán", () => {
+  const list = [{ id: 1, catId: 10 }, { id: 2, catId: 10 }, { id: 3, catId: 77 }, { id: 4, catId: 10 }, { id: 5, catId: 10 }];
+  it("đọc trong máy trước, thiếu mới nhờ Zalo hỏi; nhãn hỏng không kéo theo nhãn khác", async () => {
+    const calls: number[] = [];
+    const p = await new Page({ stickers: { rows: [{ id: 1, cateId: 10, text: " Xin \n chào ", stickerUrl: "https://h/1" }], ask: async (cat, id) => {
+      calls.push(id);
+      if (id === 4) throw new Error("hỏng");
+      if (id === 5) return new Error("không có"); // hàm của Zalo trả lỗi về như một kết quả
+      return { id, cateId: cat, text: "", stickerUrl: `https://h/${id}` };
+    } } }).start();
+    expect(await p.ask("stickers", { list })).toEqual({ "10_1": { text: "Xin chào", pack: "Mèo", urls: ["https://h/1"] }, "10_2": { text: "", pack: "Mèo", urls: ["https://h/2"] }, "77_3": { text: "", pack: "", urls: ["https://h/3"] } });
+    expect(calls.sort()).toEqual([2, 3, 4, 5]);
+    await expect(p.ask("stickers", { accountId: "khác", list })).rejects.toThrow("account");
+  });
+  it("Zalo đổi mã phần nhãn dán thì trả về phần đọc được, không báo lỗi", async () => {
+    const p = await new Page({ stickers: { rows: [{ id: 1, cateId: 10, text: "a", stickerUrl: "" }] } }).start();
+    expect(await p.ask("stickers", { list })).toEqual({ "10_1": { text: "a", urls: [] } });
   });
 });
 

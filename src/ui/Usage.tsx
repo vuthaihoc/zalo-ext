@@ -64,7 +64,7 @@ async function sizeOfDir(dir: FileSystemDirectoryEntry): Promise<number> {
   }
 }
 
-const NAMES: Record<UsedKind, string> = { images: "Ảnh", videos: "Video", voices: "Tin nhắn thoại", files: "Tệp", messages: "Tin nhắn", other: "Ảnh đại diện, nhật ký, báo cáo" };
+const NAMES: Record<UsedKind, string> = { images: "Ảnh", videos: "Video", voices: "Tin nhắn thoại", files: "Tệp", messages: "Tin nhắn", other: "Ảnh đại diện, nhãn dán, nhật ký, báo cáo" };
 
 const Line = (p: { name: string; note?: string; count?: string; bytes: number; children?: ReactNode }) => (
   <tr><th scope="row">{p.name}{p.note && <small>{p.note}</small>}{p.children}</th><td>{p.count}</td><td>{p.bytes ? sizeOf(p.bytes) : "Trống"}</td></tr>

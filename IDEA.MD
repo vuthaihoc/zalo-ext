@@ -182,6 +182,7 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
 - Bộ lọc gõ nhanh: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `trước:12/2026`, `từ:01/11/2026`, `ngày:22/12/2026`. Gõ không dấu, hoặc `from: in: has: before: after: on:` cũng được.
 - **Ảnh và video có hai dạng**: lưới có ảnh thu nhỏ, và danh sách chỉ ghi loại tệp, không đọc file ảnh nào. Danh sách xếp theo ngày, dung lượng, người gửi, loại tệp, lượt thích; dạng đang chọn được nhớ lại.
 - **Ảnh đại diện** cạnh tin đầu tiên của mỗi người, ở danh sách cuộc trò chuyện và cột thông tin, đọc từ kho. Không có thì hiện chữ đầu của tên.
+- **Nhãn dán** hiện bằng hình, tìm được theo chữ Zalo ghi cho nhãn hoặc tên bộ. Chưa có hình thì ghi "Nhãn dán".
 - **Lượt thích** đè lên góc dưới của tin như Zalo, không chiếm riêng một dòng; bấm để xem ai đã thả. Nút "Nhiều lượt thích" lọc và xếp theo số lượt, gõ `có:thích` cũng được.
 - **Ưu tiên, Khác, nhãn Phân loại**: danh sách cuộc trò chuyện lọc được như trong Zalo, cuộc đã ghim đứng đầu khi xếp theo mới nhất. Chỉ hiện mục và nhãn nào có cuộc nằm trong kho.
 - Tìm ảnh theo **chữ đi kèm**: chú thích, tin nhắn ngay trước/sau, tên người gửi, tên nhóm.
@@ -350,6 +351,7 @@ Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi 
     ├── conversations.json                     ← mục lục mọi cuộc trò chuyện
     ├── folders.json                           ← mục Khác, ghim, nhãn như trong Zalo
     ├── avatars.json                           ← ảnh đại diện nào của ai
+    ├── stickers.json                          ← chữ, tên bộ và hình của từng nhãn dán
     ├── conversations/
     │   ├── u_2233445566778899001__nguyen-van-an/
     │   │   ├── info.json
@@ -368,7 +370,8 @@ Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi 
     │   ├── videos/
     │   ├── voices/
     │   ├── files/
-    │   └── avatars/                           ← ảnh đại diện, u_<id>__<mã nội dung>.jpg và g_<id>__….jpg
+    │   ├── avatars/                           ← ảnh đại diện, u_<id>__<mã nội dung>.jpg và g_<id>__….jpg
+    │   └── stickers/                          ← nhãn dán, <mã bộ>_<mã nhãn>__<mã nội dung>.png
     │   ├── messages-2026-12.ndjson.gz
     │   └── media-2026-12.ndjson.gz
     └── _runs/
@@ -549,11 +552,12 @@ Ok để tối chuyển khoản
 
 `end`: `end` (hết tin trên máy chủ), `limit` (tới mốc ngày đã chọn), `local` (chỉ có tin trên máy này, như chat cá nhân), `stuck` (Zalo không trả thêm hoặc chưa nối liền).
 
-### 7.4 `conversations.json`, `folders.json`, `avatars.json` và `backup.json`
+### 7.4 `conversations.json`, `folders.json`, `avatars.json`, `stickers.json` và `backup.json`
 
 - `conversations.json`: mảng rút gọn của mọi `info.json` (id, loại, tên, thư mục, tin cuối, khoảng đã lưu, tổng số). Mở Thư viện chỉ cần tải một file.
 - `folders.json`: `other` (mục Khác), `pinned` (đã ghim), `labels` (nhãn: `id`, `name`, `color`, `conversations`), đều theo mã `g_…`, `u_…`. Ghi lại khi có thay đổi. Phần nào Zalo không cho đọc thì giữ như lần trước.
 - `avatars.json`: `people` theo mã người, `groups` theo mã nhóm; mỗi mục có `path` (file trong `media/avatars/`), `src` (đường dẫn ở máy chủ Zalo, bỏ phần chữ ký sau dấu `?` vì Zalo đổi nó liên tục) và `tried` (ngày thử tải mà không được, mai mới thử lại). Tên file theo nội dung ảnh, nên đổi ảnh là thêm file mới, không ghi đè. `swept`: đã xét những người có tin trong kho từ trước.
+- `stickers.json`: `stickers` theo khoá `<mã bộ>_<mã nhãn>`; mỗi mục có `text` (chữ Zalo ghi cho nhãn, `""` là không ghi gì), `pack` (tên bộ), `path` (file trong `media/stickers/`) và `tried` như trên. Tin nhắn chỉ ghi `sticker: { id, catId }`, còn chữ và hình tra ở đây, nên tin lưu từ trước cũng có mà không phải ghi lại file ngày. `swept`: đã xét những tin đó.
 - `backup.json`: `schemaVersion`, `timezone`, định dạng (JSON/MD), kiểu chia ảnh, ngày tạo, danh sách máy đã ghi vào kho.
 
 ### 7.5 Mục lục tìm kiếm
@@ -659,7 +663,7 @@ Nhóm 2, cho máy đọc khi lập chỉ mục, nằm trong XMP với tiền t�
 | Video | như ảnh, trong `media/videos/` | Lưu nếu ≤ 100 MB |
 | Tin nhắn thoại | như ảnh, trong `media/voices/` | Lưu |
 | File | `<ngày-giờ>__<cuộc>__<người gửi>__<tên gốc>__<id>.<đuôi>` | Lưu nếu ≤ 50 MB |
-| Sticker | Không lưu ảnh, chỉ ghi id | – |
+| Sticker | Hình lưu một lần cho mỗi nhãn, kèm chữ và tên bộ (0.15.0). Nhãn động chỉ lưu một hình tĩnh | – |
 
 Tên gốc của file được làm sạch trước khi lưu: bỏ ký tự hệ điều hành không cho phép, emoji ghép, tên dành riêng của Windows (`CON`, `NUL`…). Tên nguyên bản vẫn nằm trong JSON.
 

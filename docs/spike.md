@@ -171,3 +171,11 @@ Ghi chép cũ:
 Dừng ngày 22/12/2026 để ưu tiên tính năng khác; làm tiếp khi thêm kho Drive. Mã thử đã viết ở [spikes/drive-folder](../spikes/drive-folder) và chạy đúng với máy chủ Google giả. **Chưa chạy với Google thật**, nên câu hỏi chính (chọn thư mục rồi có tạo được file bên trong không) vẫn chưa có câu trả lời.
 
 Điều đã biết từ tài liệu Google: Picker dạng này chỉ nhận quyền `drive.file`, không ghép với quyền khác. Khi màn hình đồng ý còn ở chế độ "Testing", refresh token hết hạn sau 7 ngày.
+
+### Nhãn dán (cho bản 0.15.0)
+
+Tin nhãn dán chỉ có mã nhãn và mã bộ. Phần còn lại nằm ở nơi khác:
+
+- **Chữ và địa chỉ hình:** bảng `Sticker` trong kho của Zalo trên máy, khoá `[cateId, id]`, có `text`, `stickerUrl`, `stickerWebpUrl`. Bảng chỉ có những nhãn Zalo đã từng hiện. Nhãn khác thì nhờ `getStickerDataById(cateId, id)`, đúng hàm Zalo gọi khi hiện nhãn: hàm này hỏi máy chủ rồi ghi vào bảng. Gặp lỗi nó trả về chính lỗi đó chứ không ném ra. Chưa biết `text` trên tài khoản thật thường ghi gì; bản thân Zalo chỉ hiện "[Sticker]".
+- **Tên bộ:** `getStickerCategoriesV2()`. Không dùng `getStickerCateDataById` vì với bộ lạ nó ghi thêm vào danh sách bộ nhãn của người dùng.
+- **Hình:** `https://zalo-api.zadn.vn/api/emoticon/sticker/webpc?eid=<mã nhãn>&size=240`, không cần đăng nhập. Nhãn thường trả về PNG. Nhãn động đời mới trả về một file zip gồm các khung PNG; khung đầu thường mới có một phần hình, vài bộ có nền đen ngay trong khung. Bộ Củ hành có sẵn (mã bộ 0) nằm ở `https://stc-chat.zdn.vn/images/stickers/default/thumb/<mã nhãn>.png`.

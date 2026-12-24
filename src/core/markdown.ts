@@ -1,4 +1,5 @@
 import { emojiOf } from "./reactions.ts";
+import type { StickerId } from "./stickers.ts";
 import type { DayFile, Media, Message } from "./types.ts";
 
 const TYPE = { user: "Cá nhân", group: "Nhóm", me: "Cloud của tôi", oa: "Tài khoản OA" };
@@ -21,7 +22,8 @@ function mediaLine(m: Media) {
   return `${m.kind === "image" ? "!" : ""}[${escapeInline(what)}](${url})`;
 }
 
-export function toMarkdown(day: DayFile) {
+/** sticker: chữ thay cho một nhãn dán, khi biết tên nó */
+export function toMarkdown(day: DayFile, sticker?: (s: StickerId) => string) {
   const name = (uid: string, fallback?: string) => escapeInline(day.participants[uid]?.name || fallback || uid);
   const [y, m, d] = day.date.split("-");
   const s = day.stats;
@@ -31,7 +33,7 @@ export function toMarkdown(day: DayFile) {
     if (x.type === "system") return `_${x.time.slice(11, 16)} · ${escapeText(x.text || "Thông báo").replace(/\s*\n/g, " ")}_`;
     const lines = [`**${x.time.slice(11, 16)} · ${name(x.from)}**${x.recalled ? " _(đã thu hồi)_" : ""}`];
     if (x.quote) lines.push(`> Trả lời ${name(x.quote.from, x.quote.fromName)}: ${escapeText(x.quote.text.replace(/\s*\n\s*/g, " "))}`, "");
-    const label = LABEL[x.type];
+    const label = (x.sticker && sticker?.(x.sticker)) ?? LABEL[x.type];
     const text = [label && escapeInline(label), x.text && escapeText(x.text)].filter(Boolean).join(" ");
     if (text) lines.push(text);
     if (x.link && !x.text.includes(x.link.url)) lines.push(`<${x.link.url}>`);

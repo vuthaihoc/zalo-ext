@@ -4,9 +4,11 @@
  */
 import { conversationDirs, foldersPath, TIMEZONE, type ArchiveInfo } from "../engine/archive.ts";
 import { avatarsPath } from "../engine/faces.ts";
+import { stickersPath } from "../engine/stickers.ts";
 import { fold } from "../core/naming.ts";
 import { summary } from "../core/reactions.ts";
-import type { Avatars, ConversationInfo, DayFile, Folders, Media, MessageType } from "../core/types.ts";
+import { stickerKey, stickerName } from "../core/stickers.ts";
+import type { Avatars, ConversationInfo, DayFile, Folders, Media, MessageType, Stickers } from "../core/types.ts";
 import { exists, readJson, type Store } from "../storage/store.ts";
 import type { Query } from "./query.ts";
 
@@ -21,16 +23,18 @@ export interface Row {
   c?: string;
   /** Số lượt thả biểu tượng, như số Zalo hiện, và các hình nhiều nhất */
   r?: number; e?: string;
+  /** Nhãn dán: khoá trong stickers.json */
+  n?: string;
 }
 /** Bản cất trong trình duyệt của một cuộc trò chuyện */
 export interface Saved { v: typeof VERSION; people: [string, string][]; days: Record<string, { at: string; rows: Row[] }> }
-const VERSION = 1;
+const VERSION = 2;
 export interface Cache { get(key: string): Promise<unknown>; put(key: string, value: Saved): Promise<void> }
 
 export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"] }
 export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: { url: string; title?: string }; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
 export interface Loading { done: number; total: number }
-export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null }
+export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null; /** Chữ và hình của nhãn dán */ stickers: Stickers | null }
 
 /** Đổi khi nội dung của ngày đó đổi */
 export const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
@@ -58,8 +62,15 @@ export function rowsOf(file: DayFile, people: [string, string][], at: Map<string
       ...(m.media?.length && { m: m.media.map(({ kind, status, path, name, width, height, size, duration }) => ({ kind, status, path, name, width, height, size, duration })) }),
       ...(m.link && { l: { url: m.link.url, title: m.link.title } }),
       ...(likes && { r: likes.total, e: likes.icons }),
+      ...(m.sticker && { n: stickerKey(m.sticker) }),
     };
   });
+}
+
+/** Bản 1 chưa ghi mã nhãn dán: chỉ bỏ những ngày có nhãn dán để đọc lại, khỏi đọc lại cả kho */
+function upgrade(kept: Omit<Saved, "v"> & { v: number }): Saved | null {
+  if (kept.v === VERSION) return kept as Saved;
+  return kept.v === 1 ? { ...kept, v: VERSION, days: Object.fromEntries(Object.entries(kept.days).filter(([, d]) => !d.rows.some((r) => r.k === "sticker"))) } : null;
 }
 
 async function pool<T>(list: T[], size: number, fn: (x: T) => Promise<void>) {
@@ -69,7 +80,7 @@ async function pool<T>(list: T[], size: number, fn: (x: T) => Promise<void>) {
 
 /** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. */
 export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive): Promise<Archive> {
-  const root = `${account}/`, [info, folders, avatars] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null), readJson<Avatars>(store, avatarsPath(root)).catch(() => null)]);
+  const root = `${account}/`, [info, folders, avatars, stickers] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null), readJson<Avatars>(store, avatarsPath(root)).catch(() => null), readJson<Stickers>(store, stickersPath(root)).catch(() => null)]);
   const broken: string[] = [], convs: Conv[] = [];
   const dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
   onStep(step);
@@ -84,7 +95,7 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
 
   async function openConversation(i: ConversationInfo, key: string, dir: string, path: string): Promise<Conv> {
     const id = `${account}/${info?.createdAt ?? ""}/${dir}`, old = before?.byKey.get(key);
-    const kept = await cache.get(id).catch(() => null) as Saved | null | undefined, usable = kept?.v === VERSION ? kept : null;
+    const kept = await cache.get(id).catch(() => null) as Saved | null | undefined, usable = kept && upgrade(kept);
     const people: [string, string][] = usable?.people ?? [], at = new Map(people.map(([uid], n) => [uid, n]));
     const next: Saved = { v: VERSION, people, days: {} };
     const stale: string[] = [];
@@ -104,7 +115,7 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
     return { dir, key, info: i, people, name: i.name, type: i.type, days: new Map(Object.keys(next.days).sort().map((d) => [d, next.days[d]!.rows])) };
   }
   convs.sort(byNewest);
-  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders, avatars };
+  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders, avatars, stickers };
 }
 
 /** Giống hệt thì giữ đối tượng cũ, để giao diện không phải vẽ lại */
@@ -129,9 +140,9 @@ export async function refreshArchive(a: Archive, dirs: string[], around: boolean
     });
     changed.set(key, { dir, key, info: { ...info, days: stamps }, people, name: info.name, type: info.type, days: new Map([...days].sort(([x], [y]) => (x < y ? -1 : 1))) });
   });
-  const [folders, avatars] = around ? await Promise.all([readJson<Folders>(a.store, foldersPath(a.root)).catch(() => null), readJson<Avatars>(a.store, avatarsPath(a.root)).catch(() => null)]) : [null, null];
-  const next = { folders: fresher(a.folders, folders), avatars: fresher(a.avatars, avatars) };
-  if (!changed.size && next.folders === a.folders && next.avatars === a.avatars) return a;
+  const [folders, avatars, stickers] = around ? await Promise.all([readJson<Folders>(a.store, foldersPath(a.root)).catch(() => null), readJson<Avatars>(a.store, avatarsPath(a.root)).catch(() => null), readJson<Stickers>(a.store, stickersPath(a.root)).catch(() => null)]) : [null, null, null];
+  const next = { folders: fresher(a.folders, folders), avatars: fresher(a.avatars, avatars), stickers: fresher(a.stickers, stickers) };
+  if (!changed.size && next.folders === a.folders && next.avatars === a.avatars && next.stickers === a.stickers) return a;
   const convs = changed.size ? [...a.convs.filter((c) => !changed.has(c.key)), ...changed.values()].sort(byNewest) : a.convs;
   return { ...a, ...next, convs, byKey: changed.size ? new Map(convs.map((c) => [c.key, c])) : a.byKey };
 }
@@ -149,7 +160,7 @@ export function linksOf(r: Pick<Row, "s" | "l">) {
 }
 /** Tìm trong cả kho, hoặc một cuộc. Mới nhất trước; với ảnh thì khớp chú thích trước, khớp chữ xung quanh sau. */
 export function search(archive: Archive, want: Want, q: Query, only?: string): Hit[] {
-  const out: Hit[] = [];
+  const out: Hit[] = [], named = new Map(Object.entries(archive.stickers?.stickers ?? {}).map(([key, s]) => [key, fold(stickerName(s))]));
   for (const conv of archive.convs) {
     if (only && conv.key !== only) continue;
     const place = fold(conv.name);
@@ -165,7 +176,7 @@ export function search(archive: Archive, want: Want, q: Query, only?: string): H
         if ((sender && !sender[row.f]) || (one !== null && row.f !== one)) continue;
         if (q.has.length && !q.has.every((h) => (h === "like" ? !!row.r : h === "link" ? !!row.l || /https?:\/\//.test(row.s) : row.m?.some((m) => m.kind === h)))) continue;
         if (want === "messages") {
-          const s = text(row);
+          const s = row.n ? `${text(row)} ${named.get(row.n) ?? ""}` : text(row);
           if (q.words.every((w) => s.includes(w))) out.push({ conv, day, row, rank: 0 });
           continue;
         }

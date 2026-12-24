@@ -2,6 +2,7 @@
 import { addCoverage, addDays } from "../core/day.ts";
 import { AppError, type ErrorCode } from "../core/errors.ts";
 import { toMarkdown } from "../core/markdown.ts";
+import type { StickerId } from "../core/stickers.ts";
 import type { ConversationInfo, DayFile, Folders, Media, Message, ZaloConversation } from "../core/types.ts";
 import { exists, readJson, writeJson, type Store } from "../storage/store.ts";
 
@@ -27,10 +28,10 @@ const unsaved = (messages: Message[]) => messages.reduce((n, m) => n + (m.recall
 export const hasFailed = (file: Pick<DayFile, "messages"> | null) => !!file && unsaved(file.messages) > 0;
 
 /** Không có gì đổi thì không ghi và giữ nguyên updatedAt, để thời điểm sửa của file còn có nghĩa. Trả về true khi có đổi. */
-export async function writeDay(store: Store, path: string, saved: DayFile | null, file: DayFile, markdown: boolean) {
+export async function writeDay(store: Store, path: string, saved: DayFile | null, file: DayFile, markdown: boolean, sticker?: (s: StickerId) => string) {
   const same = !!saved && JSON.stringify({ ...saved, updatedAt: "" }) === JSON.stringify({ ...file, updatedAt: "" });
   if (!same) await writeJson(store, `${path}.json`, file);
-  if (markdown && (!same || !(await exists(store, `${path}.md`)))) await store.write(`${path}.md`, toMarkdown(same ? saved : file));
+  if (markdown && (!same || !(await exists(store, `${path}.md`)))) await store.write(`${path}.md`, toMarkdown(same ? saved : file, sticker));
   if (same) file.updatedAt = saved.updatedAt;
   return !same;
 }

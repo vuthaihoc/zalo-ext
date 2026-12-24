@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.14.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.15.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -293,6 +293,7 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 - [x] Lượt thích đè lên góc dưới của tin như Zalo (0.13.0).
 - [x] Ảnh đại diện của người và nhóm (0.13.0): lưu vào `media/avatars/`, danh sách ở `avatars.json`, lần đầu xét cả người đã có trong mục lục Thư viện. `src/engine/faces.ts`, `src/ui/library/Face.tsx`. Đã chạy cả lượt backup trong trang Zalo thật với phiên giả, chưa đối chiếu trên tài khoản thật.
 - [x] Ảnh và video dạng danh sách, không tải ảnh thu nhỏ, xếp được (0.13.0). `ordered` trong `src/library/browse.ts`.
+- [x] Nhãn dán (0.15.0): hình ở `media/stickers/`, chữ và tên bộ ở `stickers.json`, hiện trong Thư viện và khung xem trong Zalo, tìm được theo chữ. Lần đầu xét cả nhãn trong các tin đã lưu, tra theo mục lục Thư viện (mục lục bản 1 chỉ đọc lại những ngày có nhãn dán). `src/engine/stickers.ts`, `src/core/image/frames.ts`, lệnh `stickers` của bộ đọc. Đã chạy cả lượt backup trong trang Zalo thật với phiên giả; còn phải xem trên tài khoản thật ô chữ của nhãn thường ghi gì.
 - [ ] Tải bản ảnh sạch (gỡ metadata), xuất ZIP.
 - [ ] "Quét lại ảnh": dựng lại mục lục từ EXIF khi mất file ngày.
 

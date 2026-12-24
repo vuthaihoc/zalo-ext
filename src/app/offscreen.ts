@@ -10,7 +10,7 @@ import { fetchMedia } from "../engine/fetch.ts";
 import { move, type MoveReport } from "../engine/move.ts";
 import type { Mark, Progress, Settings, Tired, ZaloSource } from "../engine/types.ts";
 import { openCache } from "../library/cache.ts";
-import type { Saved } from "../library/library.ts";
+import { openArchive, type Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { openLedger } from "../storage/ledger.ts";
 import { loadNext, loadPlace, placeOf, useSpot } from "../storage/place.ts";
@@ -61,6 +61,7 @@ const zaloOf = (target: Target, account: Account): ZaloSource => {
     reactions: (key, after) => call(target, "reactions", { accountId, key, after }),
     folders: () => call(target, "folders", { accountId }),
     avatars: (people, groups) => call(target, "avatars", { accountId, people, groups }),
+    stickers: (list) => call(target, "stickers", { accountId, list }),
     saved: (key, from, to) => call(target, "saved", { accountId, key, from, to }),
   };
 };
@@ -81,6 +82,16 @@ async function settle(target: Target, accountId: string, signal: AbortSignal) {
 async function peopleSeen(accountId: string) {
   const cache = await openCache(), out = new Set<string>();
   for (const key of await cache.find(`${accountId}/`)) for (const [uid] of ((await cache.get(key)) as Saved | undefined)?.people ?? []) out.add(uid);
+  return [...out];
+}
+
+/** Mọi nhãn dán trong kho, tra theo mục lục của Thư viện; phần nào mục lục chưa có thì đọc bù. Chưa mở Thư viện lần nào thì thôi, để khỏi đọc cả kho giữa lượt backup */
+async function stickersSeen(store: Store, accountId: string) {
+  const cache = await openCache(), out = new Set<string>();
+  if (!(await cache.find(`${accountId}/`)).length) return null;
+  const { convs, broken } = await openArchive(store, accountId, cache, () => {});
+  if (broken.length > 5) throw new Error(`Không đọc được ${broken.length} file`); // chắc do mạng, để lượt sau
+  for (const c of convs) for (const rows of c.days.values()) for (const r of rows) if (r.n) out.add(r.n);
   return [...out];
 }
 
@@ -125,8 +136,8 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
     if (kind === "daily" || kind === "all") { await settle(target, accountId, abort.signal); log("settled"); }
 
     const zalo = zaloOf(target, account), limits = kind === "daily" ? lighter(settings) : settings;
-    // Phần giữ tạm không cần ảnh đại diện: ảnh đó không hết hạn, và chưa biết kho đã có những ảnh nào
-    const once = (to: Store) => backup({ zalo: to === main ? zalo : { ...zalo, avatars: undefined }, known: () => peopleSeen(accountId), store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max) => fetchMedia(url, max, abort.signal), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
+    // Phần giữ tạm không cần ảnh đại diện và hình nhãn dán: những hình đó không hết hạn, và chưa biết kho đã có những ảnh nào
+    const once = (to: Store) => backup({ zalo: to === main ? zalo : { ...zalo, avatars: undefined, stickers: undefined }, known: () => peopleSeen(accountId), stickers: () => stickersSeen(main, accountId), store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max) => fetchMedia(url, max, abort.signal), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
     let report = await once(store);
     if (kind === "daily" && store === main && report.error && UNREACHABLE.has(report.error.code)) {
       why = report.error.message;

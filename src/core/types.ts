@@ -146,6 +146,17 @@ export interface Avatars {
   swept?: true;
 }
 
+/** text: chữ Zalo ghi cho nhãn, "" là không ghi gì. pack: tên bộ nhãn, "" là Zalo không có tên. path: tính từ thư mục tài khoản. tried: ngày gần nhất hỏi mà còn thiếu chữ hoặc hình */
+export interface Sticker { path?: string; text?: string; pack?: string; tried?: string }
+export interface Stickers {
+  schema: "khochat/stickers@1";
+  updatedAt: string;
+  /** Khoá là <mã bộ>_<mã nhãn> */
+  stickers: Record<string, Sticker>;
+  /** Đã xét cả những tin lưu trước khi extension biết lưu hình nhãn */
+  swept?: true;
+}
+
 /** Cách xếp các cuộc trò chuyện như trong Zalo. Khoá là g_123, u_456 */
 export interface Folders {
   schema: "khochat/folders@1";

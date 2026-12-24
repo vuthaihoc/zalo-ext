@@ -5,7 +5,7 @@ import { senderOf, type Archive, type Conv, type Hit } from "../../library/libra
 import { snippet } from "../../library/query.ts";
 import type { Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
-import { Face } from "./Face.tsx";
+import { Face, useStickerLabel } from "./Face.tsx";
 import { download, Marked, MISSING, openFile, Paged, Picture, sizeOf, viewable, when } from "./parts.tsx";
 import type { Place } from "./Timeline.tsx";
 
@@ -21,6 +21,7 @@ function brief(ts: number, tz: string, today: string) {
 const Tag = ({ l }: { l: Label }) => <i className="tag" title={l.name} style={l.color ? { background: l.color } : undefined}><span className="sr">{l.name}</span></i>;
 
 export function Conversations({ list, shelves, at, words = [], tz, today, view, open }: { list: Conv[]; view: string; shelves: Shelves; at: string | undefined; words?: string[]; tz: string; today: string; open: (c: Conv) => void }) {
+  const sticker = useStickerLabel();
   return (
     <Paged list={list} size={80} view={view}>
       {(part) => (
@@ -32,7 +33,7 @@ export function Conversations({ list, shelves, at, words = [], tz, today, view, 
                 <button className="conv" aria-current={c.key === at || undefined} onClick={() => open(c)}>
                   <Face name={c.name} type={c.type} id={c.info.id} />
                   <span className="top"><b className="veil"><Marked text={c.name} words={words} /></b>{shelves.labelsOf(c.key).map((l) => <Tag key={l.id} l={l} />)}{shelves.pinned.has(c.key) && <Pin />}{r && <time>{brief(r.t, tz, today)}</time>}</span>
-                  <span className="sub"><span className="veil">{who && `${who}: `}{r ? r.s.replace(/\s+/g, " ").slice(0, 120) || LABEL[r.k] || "" : ""}</span><small title="Số tin đã lưu">{number(c.info.totals.messages)}</small></span>
+                  <span className="sub"><span className="veil">{who && `${who}: `}{r ? r.s.replace(/\s+/g, " ").slice(0, 120) || (r.n ? sticker(r.n) : LABEL[r.k]) || "" : ""}</span><small title="Số tin đã lưu">{number(c.info.totals.messages)}</small></span>
                 </button>
               </li>
             );
@@ -49,12 +50,13 @@ const Liked = ({ h, inline }: { h: Hit; inline?: boolean }) => (h.row.r ? inline
 const same = (h: Hit, p: Place | null) => !!p && h.conv.key === p.conv && h.row.id === p.id;
 
 export function Messages({ hits, at, words, tz, view, go }: { hits: Hit[]; view: string; at: Place | null; words: string[]; tz: string; go: (h: Hit) => void }) {
+  const sticker = useStickerLabel();
   return (
     <Paged list={hits} size={60} view={view}>
       {(part) => <ul className="list hits">{part.map((h) => (
         <li key={h.conv.key + h.row.id}><button className="name" aria-current={same(h, at) || undefined} onClick={() => go(h)}>
           <small><b className="veil">{senderOf(h)}</b>{h.conv.type !== "user" && <> trong <b className="veil">{h.conv.name}</b></>}, {when(h.row.t, tz)}</small>
-          <span className="veil"><Marked text={snippet(h.row.s, words) || LABEL[h.row.k] || ""} words={words} /></span>
+          <span className="veil"><Marked text={snippet(h.row.s, words) || (h.row.n ? sticker(h.row.n) : LABEL[h.row.k]) || ""} words={words} /></span>
           <Liked h={h} />
         </button></li>
       ))}</ul>}

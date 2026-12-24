@@ -2,10 +2,12 @@ import { withContext } from "../core/context.ts";
 import { dayOf, isoLocal } from "../core/day.ts";
 import { AppError, messageOf } from "../core/errors.ts";
 import { merge, messageKey } from "../core/merge.ts";
-import type { ConversationInfo, DayFile, Folders } from "../core/types.ts";
+import { stickerKey, stickerLabel } from "../core/stickers.ts";
+import type { ConversationInfo, DayFile, Folders, Stickers } from "../core/types.ts";
 import { exists, readJson, writeJson, type HeldStore, type Store } from "../storage/store.ts";
 import { again, conversationDirs, FATAL, foldersPath, saveFolders, statsOf, updateIndex, updateInfo, writeDay, TIMEZONE, type ArchiveInfo } from "./archive.ts";
 import type { Log } from "./log.ts";
+import { stickersPath } from "./stickers.ts";
 
 interface FlushDeps { held: HeldStore; store: Store; markdown: boolean; now: () => number; signal: AbortSignal; log: Log }
 
@@ -23,14 +25,14 @@ export async function flush(d: FlushDeps): Promise<{ done: number; kept: number 
     const tz = (await readJson<ArchiveInfo>(d.store, `${root}backup.json`))?.timezone ?? TIMEZONE;
     const folders = mine.includes(foldersPath(root)) ? await readJson<Folders>(d.held, foldersPath(root)) : null;
     if (folders) await saveFolders(d.store, root, folders);
-    const dirs = await conversationDirs(d.store, root);
+    const dirs = await conversationDirs(d.store, root), names = await readJson<Stickers>(d.store, stickersPath(root)).catch(() => null);
     const infos: ConversationInfo[] = [];
     let kept = 0;
     try {
       for (const dir of new Set(mine.filter((k) => k.startsWith(`${root}conversations/`)).map((k) => k.split("/")[2]!))) {
         if (d.signal.aborted) return out;
         try {
-          const { info, used } = await again(() => flushConversation(d, root, dir, dirs.get(dir.split("__")[0]!), mine));
+          const { info, used } = await again(() => flushConversation(d, root, dir, dirs.get(dir.split("__")[0]!), mine, names));
           if (info) infos.push(info);
           await d.held.drop([...mine.filter((k) => k.startsWith(`${root}conversations/${dir}/`)), ...used]);
           out.done++;
@@ -54,7 +56,7 @@ export async function flush(d: FlushDeps): Promise<{ done: number; kept: number 
   return out;
 }
 
-async function flushConversation(d: FlushDeps, root: string, dir: string, existing: string | undefined, mine: string[]) {
+async function flushConversation(d: FlushDeps, root: string, dir: string, existing: string | undefined, mine: string[], names: Stickers | null) {
   const from = `${root}conversations/${dir}/`, to = `${root}conversations/${existing ?? dir}/`;
   const heldInfo = await readJson<ConversationInfo>(d.held, `${from}info.json`);
   const old = existing ? await readJson<ConversationInfo>(d.store, `${to}info.json`) : null;
@@ -78,7 +80,7 @@ async function flushConversation(d: FlushDeps, root: string, dir: string, existi
       ...next, closed: next.closed || !!saved?.closed, updatedAt: isoLocal(d.now(), next.timezone),
       stats: statsOf(messages), participants: { ...saved?.participants, ...next.participants }, messages,
     };
-    await writeDay(d.store, target, saved, file, d.markdown);
+    await writeDay(d.store, target, saved, file, d.markdown, (s) => stickerLabel(names, stickerKey(s)));
     files.push(file);
   }
   if (!files.length) return { info: null, used };

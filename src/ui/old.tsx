@@ -83,7 +83,7 @@ function App() {
   };
   const library = () => void chrome.tabs.create({ url: chrome.runtime.getURL(`library.html#${older.shelf.key}`) });
   return (
-    <Faces.Provider value={{ store, root: older.root, avatars: older.avatars }}><div className={`library ${blur ? "blur" : ""}`} onWheel={past}>
+    <Faces.Provider value={{ store, root: older.root, avatars: older.avatars, stickers: older.stickers }}><div className={`library ${blur ? "blur" : ""}`} onWheel={past}>
       <Timeline key={`${accountId}/${key}/${turn}`} archive={archive} conv={older.shelf} place={{ conv: older.shelf.key }} words={[]} view={setPhoto} before={{
         until: before, title: whole ? "Bản backup" : "Tin cũ từ bản backup", note: `Chỉ để xem. ${number(older.count)} tin, từ ${vn(older.from)}`,
         tools: <><button onClick={library} title="Mở Thư viện ở tab mới để tìm kiếm">Tìm</button><button onClick={() => tell({ t: "back" })}>Về Zalo</button></>,

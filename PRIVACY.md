@@ -14,7 +14,7 @@ Chỉ đọc trên trang `chat.zalo.me` mà bạn đã đăng nhập, và chỉ 
 
 - Mã tài khoản, tên hiển thị và ảnh đại diện của bạn.
 - Danh sách cuộc trò chuyện: mã, tên, giờ của tin cuối, và cách bạn xếp chúng (ghim, nhãn, mục Khác). Để lấy tên, extension đọc danh bạ và danh sách nhóm trong Zalo.
-- Tin nhắn trong các cuộc trò chuyện bạn để bật: nội dung, người gửi, giờ gửi, tin được trả lời, link, vị trí, danh thiếp, bình chọn, lượt thích.
+- Tin nhắn trong các cuộc trò chuyện bạn để bật: nội dung, người gửi, giờ gửi, tin được trả lời, nhãn dán, link, vị trí, danh thiếp, bình chọn, lượt thích.
 - Ảnh, video, tin thoại và tệp trong các cuộc trò chuyện đó.
 - Ảnh đại diện của những nhóm và những người có trong các cuộc trò chuyện đó.
 
@@ -49,7 +49,7 @@ Extension **không mã hoá thêm** những dữ liệu này. Ai dùng được 
 
 Extension chỉ kết nối tới:
 
-- **Máy chủ của Zalo**, để tải ảnh, video, tệp, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
+- **Máy chủ của Zalo**, để tải ảnh, video, tệp, nhãn dán, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
 - **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
 
 Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
@@ -139,7 +139,7 @@ The extension adds **no extra encryption** to this data. Anyone who can use your
 
 The extension connects only to:
 
-- **Zalo's servers**, to download your own photos, videos, files, profile pictures and older messages, as Zalo Web does.
+- **Zalo's servers**, to download your own photos, videos, files, stickers, profile pictures and older messages, as Zalo Web does.
 - **The S3 server you enter**, if you choose to store backups there. Your storage provider handles that data under its own policy.
 
 Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.

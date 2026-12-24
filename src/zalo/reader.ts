@@ -2,6 +2,7 @@
  * Chạy trong trang Zalo (MAIN world), đọc tin qua lớp dữ liệu của chính Zalo để được giải mã sẵn.
  * CHỈ ĐỌC: không gửi tin, không sửa gì, không tự gọi API mạng của Zalo.
  * Riêng lệnh `older` nhờ hàm có sẵn của Zalo tải tin cũ về máy, như khi người dùng cuộn lên; chỉ chạy khi bấm "Backup tất cả".
+ * Riêng lệnh `stickers` nhờ hàm có sẵn của Zalo hỏi chữ của nhãn dán mà máy này chưa có, như khi Zalo hiện nhãn đó.
  * Riêng lệnh `open` đổi cuộc trò chuyện đang hiện trên màn hình, và chỉ chạy khi người dùng bấm nút.
  */
 import type { Account, ConvType, ZaloConversation, ZaloMessage, ZaloReaction } from "../core/types.ts";
@@ -59,6 +60,8 @@ const segments = () => find("segments", exported((v) => typeof v.getSegmentByCon
 /** Mục "Khác" và danh sách ghim */
 const archived = () => find("archived", exported((v) => typeof v.isArchivedChat === "function" && typeof v.getCurrentListArchivedChat === "function"));
 const pins = () => find("pins", exported((v) => typeof v.getListPinnedConversation === "function" && typeof v.hasPinnedConversation === "function"));
+/** Bộ quản lý nhãn dán */
+const stickers = () => find("stickers", exported((v) => typeof v.getStickerDataById === "function" && typeof v.getStickerCategoriesV2 === "function"));
 const maxId = (): string => find("maxId", (e) => Object.values<Any>(e).find((v) => v && typeof v === "object" && typeof v.MAX_MSG_ID === "string")?.MAX_MSG_ID) ?? "9".repeat(20);
 
 // Cùng module còn có hằng số trạng thái (MSG_SENT = 1) và loại phụ, trùng số với loại tin (MSG_TEXT = 1)
@@ -364,6 +367,23 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     const live = (id: string) => { try { return text(profiles()?.getInfo?.(id)?.avatar); } catch { return ""; } };
     const pick = (ids: string[], of: (id: string) => string | undefined) => Object.fromEntries(ids.map((id) => [id, of(id) ?? ""] as const).filter(([, url]) => url));
     return { people: pick(people, (id) => live(id) || friends.get(id)), groups: pick(groups, (id) => own.get(`g${id}`)) };
+  },
+
+  async stickers({ accountId, list }) {
+    signedIn(accountId);
+    const until = performance.now() + 13_000, soon = <T,>(p: () => T | Promise<T>, ms: number) => within(Promise.resolve().then(p), "đọc nhãn dán", ms).catch(() => null);
+    const listed: Any = await soon(() => stickers()?.getStickerCategoriesV2(), 4000), packs = Array.isArray(listed) && listed.length ? new Map(listed.map((p) => [Number(p?.id), text(p?.name)])) : null;
+    const out: Commands["stickers"]["value"] = {}, todo = [...list];
+    const right = (x: Any, id: number) => (x && Number(x.id) === id && (typeof x.text === "string" || x.stickerUrl) ? x : null);
+    const worker = async () => {
+      for (let s = todo.shift(); s && performance.now() < until; s = todo.shift()) {
+        const { id, catId } = s;
+        const x = right(await soon(() => core().Sticker?.get([catId, id]), 3000), id) ?? right(await soon(() => stickers()?.getStickerDataById(catId, id), 4000), id), pack = packs && (packs.get(catId) ?? "");
+        if (x) out[`${catId}_${id}`] = { text: text(x.text).replace(/\s+/g, " ").slice(0, 100), ...(pack !== null && { pack }), urls: [text(x.stickerUrl), text(x.stickerWebpUrl)].filter(Boolean) };
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, worker));
+    return out;
   },
 
   async saved({ key, from, to }) { fresh.drop(key, from, to); return true; },
