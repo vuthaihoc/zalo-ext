@@ -6,11 +6,13 @@
 import { dayOf } from "../core/day.ts";
 import { AppError, messageOf } from "../core/errors.ts";
 import { lanes } from "../core/lanes.ts";
-import type { ConversationInfo } from "../core/types.ts";
+import type { ConversationInfo, DayFile } from "../core/types.ts";
 import type { Ledger } from "../storage/ledger.ts";
-import { AWAY, type Away } from "../storage/reach.ts";
+import { AWAY, type Away, type Beyond } from "../storage/reach.ts";
+import { removable } from "../storage/remove.ts";
 import { exists, readJson, writeJson, type Store } from "../storage/store.ts";
 import { conversationDirs, TIMEZONE, type ArchiveInfo } from "./archive.ts";
+import { mediaIn } from "./full-names.ts";
 import type { Log } from "./log.ts";
 import { same } from "./mirror.ts";
 import { accountsOf, clash, LANES, type MoveProgress, type MoveReport } from "./move.ts";
@@ -80,20 +82,28 @@ export async function leave(d: LeaveDeps): Promise<MoveReport> {
 
 /** Mỗi tài khoản xem thử chừng này cuộc */
 const SAMPLE = 5;
-/** Nơi này có đúng là nơi đang giữ phần cũ không, khi địa chỉ của nó khác với lúc đổi kho: cùng một kho, và những ngày cũ nhất vẫn còn ở đó. */
-export async function holdsOld(main: Store, there: Store, away: Away) {
-  for (const id of Object.keys(away.accounts)) {
+/** Nơi này có đúng là nơi đang giữ phần cũ không, khi địa chỉ của nó khác với lúc đổi kho hay lúc dọn máy: cùng một kho, và những ngày cũ nhất cùng ảnh cũ nhất vẫn còn ở đó. */
+export async function holdsOld(main: Store, there: Store, { away, cleaned }: Pick<Beyond, "away" | "cleaned">) {
+  for (const id of new Set([...Object.keys(away?.accounts ?? {}), ...Object.keys(cleaned?.accounts ?? {})])) {
     const root = `${id}/`, [a, b] = await Promise.all([main, there].map((s) => readJson<ArchiveInfo>(s, `${root}backup.json`)));
     if (!a || !b || a.createdAt !== b.createdAt) return false;
-    let seen = 0;
+    let days = 0, media = 0;
     for (const dir of (await conversationDirs(main, root)).values()) {
-      if (seen >= SAMPLE) break;
-      const path = `${root}conversations/${dir}`, days = Object.keys((await readJson<ConversationInfo>(main, `${path}/info.json`))?.days ?? {}).sort();
-      for (const day of days.slice(0, 1)) {
-        const file = `${path}/${day.slice(0, 4)}/${day}.json`;
-        if (await exists(main, file)) continue;
-        if (!(await exists(there, file))) return false;
-        seen++;
+      const path = `${root}conversations/${dir}`, info = days < SAMPLE || (cleaned && media < SAMPLE) ? (await readJson<ConversationInfo>(main, `${path}/info.json`))?.days ?? {} : null;
+      if (!info) break;
+      const all = Object.keys(info).sort(), fileOf = (day: string) => `${path}/${day.slice(0, 4)}/${day}.json`;
+      if (all[0] && days < SAMPLE && !(await exists(main, fileOf(all[0])))) {
+        if (!(await exists(there, fileOf(all[0])))) return false;
+        days++;
+      }
+      const pictured = cleaned && media < SAMPLE ? all.find((d) => d < cleaned.before && (info[d]!.images || info[d]!.files)) : undefined;
+      if (!pictured) continue;
+      const file = (await readJson<DayFile>(main, fileOf(pictured))) ?? (await readJson<DayFile>(there, fileOf(pictured)));
+      for (const p of new Set(mediaIn(file?.messages))) {
+        if (!removable(root + p) || (await exists(main, root + p))) continue;
+        if (!(await exists(there, root + p))) return false;
+        media++;
+        break;
       }
     }
   }

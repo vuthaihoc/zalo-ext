@@ -9,8 +9,9 @@ import { conversationDirs, type ArchiveInfo } from "../engine/archive.ts";
 import type { Log } from "../engine/log.ts";
 import { loadAway } from "../storage/reach.ts";
 import { readJson, writeJson, type Store } from "../storage/store.ts";
-import { cacheKey, rowsOf, stampOf, upgrade, VERSION, type Cache, type Saved } from "./library.ts";
+import { rowsOf, stampOf, upgrade, VERSION, type Cache, type Saved } from "./library.ts";
 import { marksPath, monthOf, readPack, rehome, writePack, type Pack, type Shelfmark } from "./pack.ts";
+import { cacheKey, readYears } from "./years.ts";
 
 export interface GatherReport {
   outcome: "done" | "stopped" | "failed";
@@ -26,7 +27,7 @@ export interface GatherReport {
 export interface GatherProgress { done: number; total: number; /** Đang làm tháng này */ month?: string }
 export interface GatherDeps {
   /** Kho chính, đọc xuyên được sang nơi giữ phần cũ */
-  store: Store; cache: Pick<Cache, "get">; log: Log; signal: AbortSignal;
+  store: Store; cache: Cache; log: Log; signal: AbortSignal;
   /** Mở lại từng gói ra xem, không tin sổ: Thư viện vừa thấy có ngày còn thiếu */
   check?: boolean;
   onProgress: (p: GatherProgress) => void;
@@ -69,14 +70,14 @@ async function one(d: GatherDeps, account: string, since: string, report: Gather
   const todo: [month: string, days: Want[], mark: string][] = [];
   for (const [month, days] of [...months].sort(([a], [b]) => (a < b ? 1 : -1))) { const mark = await markOf(days); if (d.check || done.months[month] !== mark) todo.push([month, days, mark]); }
   const progress: GatherProgress = { done: 0, total: todo.reduce((n, [, days]) => n + days.length, 0) };
-  const seen = new Map<string, Promise<Saved | null>>();
-  /** Bản trong trình duyệt của một cuộc, chỉ lấy ra khi cần */
-  const saved = (dir: string) => { let s = seen.get(dir); if (!s) seen.set(dir, (s = d.cache.get(cacheKey(account, createdAt, dir)).then((x) => (x ? upgrade(x as Saved) : null), () => null))); return s; };
-  let told = false;
+  /** Bản trong trình duyệt của một cuộc trong năm đang làm, chỉ lấy ra khi cần */
+  let seen = new Map<string, Promise<Saved | null>>(), year = "", told = false;
+  const saved = (dir: string) => { let s = seen.get(dir); if (!s) seen.set(dir, (s = readYears(d.cache, cacheKey(account, createdAt, dir), [year]).then((m) => m.get(year) ?? null, () => null))); return s; };
 
   for (const [month, days, mark] of todo) {
     d.signal.throwIfAborted();
     d.onProgress({ ...progress, month });
+    if (month.slice(0, 4) !== year) { year = month.slice(0, 4); seen = new Map(); }
     const old = await readPack(d.store, account, month), pack: Pack = { schema: "khochat/words@1", v: VERSION, convs: {} }, need: Want[] = [];
     const place = (key: string) => { const c = (pack.convs[key] ??= { people: [], days: {} }); return { c, at: new Map(c.people.map(([uid], n) => [uid, n])) }; };
     let bad = 0, fresh = 0;

@@ -114,19 +114,21 @@ Bấm nút bánh răng ở bảng bên cạnh, hoặc bấm chuột phải vào 
 
 Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác, Google Drive hoặc S3. Extension hỏi làm gì với bản backup đang có:
 
-- **Để phần cũ ở lại:** đổi ngay, không chép gì. Tin mới lưu ở nơi mới, nơi cũ thành bản sao, xem tin cũ thì đọc từ đó. Phần cũ vẫn chỉ có một bản nên đừng xoá nơi cũ. Xem [docs/ban-sao.md](docs/ban-sao.md#đổi-kho-chính-mà-vẫn-dùng-tiếp-nơi-cũ).
-- **Chép hết sang rồi chuyển:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
-- **Bắt đầu kho trống** (có chỗ ghi là **Chuyển luôn, không chép**): từ giờ lưu vào nơi mới, không còn thấy tin cũ trong extension.
+- **Để nguyên ở đó, không chép:** đổi được ngay. Tin mới lưu ở nơi mới, nơi cũ thành bản sao, xem tin cũ thì đọc từ đó. Tin cũ vẫn chỉ có một bản nên đừng xoá nơi cũ. Xem [docs/ban-sao.md](docs/ban-sao.md#đổi-kho-chính-mà-vẫn-dùng-tiếp-nơi-cũ).
+- **Chép hết sang nơi mới:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
+- **Không dùng tin cũ nữa:** từ giờ lưu vào nơi mới, không còn thấy tin cũ trong extension.
 
-Bản cũ không bao giờ bị xoá; nếu đã chép hết và thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
+Đổi nơi lưu không xoá gì ở bản cũ; nếu đã chép hết và thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
 
 ## Bản sao thứ hai
 
-Trong **Cài đặt → Nơi lưu**, bấm **Thêm bản sao** để mỗi ngày extension chép phần mới sang một nơi nữa. Thứ gì đã sang đó thì ở lại, kể cả khi kho chính bị mất. Cách dùng và khôi phục: [docs/ban-sao.md](docs/ban-sao.md).
+Trong **Cài đặt → Nơi lưu**, bấm **Thêm bản sao** để mỗi ngày extension chép phần mới sang một nơi nữa. Thứ gì đã sang đó thì ở lại, kể cả khi kho chính bị mất. Bản sao tự nhiên mất file thì extension báo. Cách dùng và khôi phục: [docs/ban-sao.md](docs/ban-sao.md).
 
 ## Dung lượng
 
 Mục **Dung lượng** trong trang Cài đặt cho biết bản backup nặng bao nhiêu, chia theo ảnh, video, tệp, tin nhắn, và extension chiếm bao nhiêu trên máy này: mục lục Thư viện, phần giữ tạm, chương trình, cài đặt. Tab **Backup** cũng ghi tổng dung lượng đã lưu. Số được đếm lại khi bạn mở các mục này sau một lượt backup mới; bấm **Đếm lại** để đếm ngay.
+
+Kho chính nằm trên máy và đã có bản sao thì ở đây có thêm **Dọn máy**: bỏ khỏi máy những ảnh, video và tệp cũ mà bản sao đang giữ, lúc xem thì lấy từ bản sao. Xem [docs/ban-sao.md](docs/ban-sao.md#dọn-máy-cho-nhẹ).
 
 ## Tìm và xem lại
 
@@ -134,6 +136,7 @@ Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Ở trang rộ
 
 - **Bốn thẻ**: Tin nhắn, Ảnh và video, Tệp, Link. Số bên cạnh là số kết quả của mỗi thẻ.
 - **Ba nút lọc**: Cuộc trò chuyện, Người gửi, Thời gian. Bấm × trên nút để bỏ lọc.
+- **Kho nhiều năm**: Thư viện mở sẵn vài năm gần đây cho nhẹ. Khi tìm, nó tự mở dần tới năm cũ nhất và ghi đang tìm tới đâu; khi xem ảnh, tệp hay link thì bấm **Xem cả năm …** ở cuối danh sách.
 - **Đi giữa các kết quả** bằng hai nút mũi tên ở đầu đoạn chat, không phải quay lại danh sách. Nút Quay lại của Chrome cũng dùng được.
 - **Bàn phím**: `/` để vào ô tìm, mũi tên lên xuống để đi trong danh sách, Enter để mở, Esc để xoá chữ đang tìm.
 - **Mở** xem ngay tệp PDF, chữ, ảnh, nhạc và video ở tab mới. Loại khác thì tải về.
@@ -191,7 +194,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 
 - Không lưu: cuộc trò chuyện bật "Chặn chia sẻ", tin mã hoá đầu cuối, tin tự xoá.
 - Tin bị thu hồi sau khi đã backup vẫn còn nội dung trong kho, có đánh dấu.
-- Backup không đánh dấu đã xem, không gửi tin, và không bao giờ xoá file trong kho. Dữ liệu chỉ đi tới nơi lưu bạn chọn.
+- Backup không đánh dấu đã xem, không gửi tin, và không xoá file nào trong kho. Chỉ khi bạn tự bấm **Dọn máy** thì extension mới xoá ảnh, video và tệp cũ khỏi thư mục trên máy. Dữ liệu chỉ đi tới nơi lưu bạn chọn.
 - File trong kho chỉ được mã hoá khi bạn bật, hiện có cho Google Drive và S3: xem [docs/dung-ma-hoa.md](docs/dung-ma-hoa.md). Khoá mã hoá, khoá S3, Client secret và refresh token của Google nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
 - Thư viện giữ một bản mục lục có chữ của tin nhắn trong trình duyệt để mở nhanh; xoá được ở mục **Dung lượng**.
 - Extension dựa vào cách Zalo viết trang web của họ. Zalo đổi thì có thể phải cập nhật; khi đó extension báo rõ chứ không lưu sai.

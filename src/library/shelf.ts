@@ -43,10 +43,11 @@ export async function openOlder(store: Store, account: string, zaloKey: string, 
 }
 
 /** Chưa được phép đọc thư mục thì nhìn mục lục Thư viện đã cất trong trình duyệt, để biết có đáng hỏi hay không. */
-export function countCached(saved: Saved, until: Mark | null): { count: number; from: string } | null {
+export function countCached(saved: Saved[], until: Mark | null): { count: number; from: string } | null {
   let count = 0, from = "";
-  for (const day of Object.keys(saved.days).sort()) {
-    const n = saved.days[day]!.rows.filter((r) => isBefore({ id: r.id, ts: r.t }, until)).length;
+  const days = Object.assign({}, ...saved.map((s) => s.days)) as Saved["days"];
+  for (const day of Object.keys(days).sort()) {
+    const n = days[day]!.rows.filter((r) => isBefore({ id: r.id, ts: r.t }, until)).length;
     if (n && !from) from = day;
     count += n;
   }

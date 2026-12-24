@@ -82,7 +82,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 - **Xoá mục lục** trong mục **Dung lượng**.
 - **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3 và đăng nhập Google.
 - **Ngừng cho dùng Google Drive** ở trang [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google. Các file đã lưu trên Drive vẫn còn.
-- **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục, Google Drive hoặc kho S3. Nếu bạn bật mã hoá, gỡ extension cũng xoá khoá trên máy này, nên hãy giữ mật khẩu hoặc mã khôi phục trước khi gỡ.
+- **Bản sao lưu** là file của bạn. Extension không tự xoá chúng, kể cả khi bị gỡ. Nó chỉ xoá khi bạn bấm và xác nhận **Dọn máy**: ảnh, video, tin thoại và tệp cũ trong thư mục trên máy, sau khi so khớp với bản sao thứ hai. Nó không bao giờ xoá gì trên Google Drive hay S3. Muốn xoá thì bạn xoá trực tiếp ở thư mục, Google Drive hoặc kho S3. Nếu bạn bật mã hoá, gỡ extension cũng xoá khoá trên máy này, nên hãy giữ mật khẩu hoặc mã khôi phục trước khi gỡ.
 
 Bản sao lưu có cả tin nhắn của người khác. Hãy giữ nơi lưu ở chế độ riêng tư và tôn trọng họ khi dùng.
 
@@ -180,7 +180,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 - **Delete the index** under **Dung lượng** (Storage).
 - **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys and Google sign-in details.
 - **Stop Google Drive access** on the [third-party connections](https://myaccount.google.com/connections) page of your Google Account. Files already saved on Drive stay there.
-- **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder, Google Drive or S3 storage. If you turned on encryption, uninstalling also removes the key from this computer, so keep your password or recovery code before you uninstall.
+- **Backups** are your files. The extension does not delete them on its own, even when it is uninstalled. It deletes only when you choose and confirm **Dọn máy** (Clean up this computer): old photos, videos, voice messages and files in the folder on your computer, after checking them against the second copy. It never deletes anything on Google Drive or S3. To delete backups, do it yourself in the folder, Google Drive or S3 storage. If you turned on encryption, uninstalling also removes the key from this computer, so keep your password or recovery code before you uninstall.
 
 Backups contain other people's messages. Keep them private and treat those people with respect.
 

@@ -23,7 +23,7 @@ export const LANES = 6, BIG = 8 * 1024 * 1024;
 /** Lượt đối chiếu thấy nơi cũ vừa có gì mới thì chép thêm, tối đa chừng này vòng */
 const ROUNDS = 4;
 /** Rác của hệ điều hành, và file tạm của Chrome */
-const JUNK = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$|\.crswap$/i;
+export const JUNK = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$|\.crswap$/i;
 
 /** Tên nhóm và người gửi nằm trong đường dẫn, mà nhật ký thì không được có tên ai */
 export const nameless = (path: string) => path.split("/").map((x) => { const p = x.split("__"); return p.length > 2 ? `${p[0]}__…__${p.at(-1)}` : p[0]; }).join("/");

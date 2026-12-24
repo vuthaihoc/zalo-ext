@@ -33,6 +33,8 @@ export function cleanConfig(c: S3Config): S3Config {
 
 const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1];
 /** Proxy nén dữ liệu (nginx, Cloudflare) đổi mã phiên bản thành dạng "yếu" W/"…", mà If-Match không bao giờ khớp dạng đó */
+/** Gửi một lần, không mã hoá bằng KMS hay khoá riêng thì ETag chính là MD5 của nội dung. Gửi nhiều phần thì có dấu gạch ở đuôi */
+const md5Of = (etag: string) => { const m = /^"?([0-9a-f]{32})"?$/.exec(etag); return m && { md5: m[1]! }; };
 const strong = (r: Response) => r.headers.get("etag")?.replace(/^W\//, "").replace(/-gzip"$/, '"') ?? null;
 const text = (s: string) => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[\da-f]+);/gi, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e] ?? String.fromCodePoint(Number(e[1] === "x" ? `0x${e.slice(2)}` : e.slice(1))));
 
@@ -107,6 +109,11 @@ export class S3Store implements ListedStore {
     return r.status !== 404 && r.headers.get("content-length") !== "0";
   }
 
+  async stat(path: string) {
+    const r = await this.send("HEAD", this.at(path), { accept: [404] });
+    return r.status === 404 ? null : { path, size: Number(r.headers.get("content-length")), mark: r.headers.get("etag") ?? r.headers.get("last-modified") ?? "" };
+  }
+
   /** 404 vì chưa có file thì không sao; vì sai bucket thì phải báo. */
   private async absent(r: Response) {
     const code = tag(await r.text().catch(() => ""), "Code");
@@ -159,7 +166,7 @@ export class S3Store implements ListedStore {
     const found: FileEntry[] = [];
     for await (const xml of this.pages(this.at(`${dir}/`))) for (const [, x] of xml.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
       const key = text(tag(x!, "Key") ?? "");
-      if (!key.endsWith("/")) found.push({ path: key.slice(this.config.prefix.length), size: Number(tag(x!, "Size")), mark: text(tag(x!, "ETag") ?? tag(x!, "LastModified") ?? "") });
+      if (!key.endsWith("/")) found.push({ path: key.slice(this.config.prefix.length), size: Number(tag(x!, "Size")), mark: text(tag(x!, "ETag") ?? tag(x!, "LastModified") ?? ""), ...md5Of(text(tag(x!, "ETag") ?? "")) });
     }
     return found;
   }

@@ -56,3 +56,5 @@ export function addCoverage(list: { from: string; to: string }[], from: string, 
   }
   return out;
 }
+/** Ngày đầu tháng, lùi lại chừng này tháng */
+export function monthsAgo(day: string, n: number) { const [y, m] = day.split("-").map(Number) as [number, number], at = y * 12 + m - 1 - n; return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}-01`; }

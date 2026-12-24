@@ -4,6 +4,7 @@ import { AppError, messageOf, type ErrorCode } from "../core/errors.ts";
 import type { Account } from "../core/types.ts";
 import { firstDay, slotName } from "../core/schedule.ts";
 import { backup } from "../engine/backup.ts";
+import { clean, signMain, type CleanReport } from "../engine/clean.ts";
 import { flush } from "../engine/flush.ts";
 import { createLog } from "../engine/log.ts";
 import { fetchMedia } from "../engine/fetch.ts";
@@ -17,6 +18,7 @@ import { openArchive, type Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { openLedger } from "../storage/ledger.ts";
 import { dropNext, loadCopy, loadNext, loadPair, loadPlace, loadSpot, placeOf, savePair, tooClose, useSpot, type Place } from "../storage/place.ts";
+import { removeMedia } from "../storage/remove.ts";
 import type { Store } from "../storage/store.ts";
 import type { Command, Commands, Reply, Target } from "../zalo/protocol.ts";
 import type { BatchResult } from "./live.ts";
@@ -92,7 +94,7 @@ async function peopleSeen(accountId: string) {
 async function stickersSeen(store: Store, accountId: string) {
   const cache = await openCache(), out = new Set<string>();
   if (!(await cache.find(`${accountId}/`)).length) return null;
-  const { convs, broken, away } = await openArchive(store, accountId, cache, () => {});
+  const { convs, broken, away } = await openArchive(store, accountId, cache, () => {}, undefined, Infinity);
   if (away) throw new Error(`Còn ${away.days} ngày cũ chưa có chữ`);
   if (broken.length > 5) throw new Error(`Không đọc được ${broken.length} file`); // chắc do mạng, để lượt sau
   for (const c of convs) for (const rows of c.days.values()) for (const r of rows) if (r.n) out.add(r.n);
@@ -223,41 +225,55 @@ async function alone<T>(fn: () => Promise<T>): Promise<T | null> {
 
 const pairOf = (main: Place, copy: Place) => `${main.id} ${copy.id}`;
 
-async function runCopy({ force, log: logged, version }: Extract<ToOffscreen, { type: "copy" }>, state: Copying, signal: AbortSignal): Promise<MirrorReport> {
-  let timer: ReturnType<typeof setTimeout> | undefined, logger: ReturnType<typeof createLog> | undefined, report: MirrorReport;
-  const none = { files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, failed: [], held: 0, left: 0, opened: 0, mended: 0 };
+async function runCopy({ force, forget, clean: before, near, log: logged, version }: Extract<ToOffscreen, { type: "copy" }>, state: Copying, signal: AbortSignal): Promise<{ report: MirrorReport; cleaned?: CleanReport }> {
+  let timer: ReturnType<typeof setTimeout> | undefined, logger: ReturnType<typeof createLog> | undefined, report: MirrorReport, cleaned: CleanReport | undefined;
+  const not = (error: CleanReport["error"], outcome: CleanReport["outcome"] = "failed"): CleanReport => ({ outcome, before: before!, files: 0, bytes: 0, kept: 0, ...(error && { error }) });
+  const none = { files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, failed: [], held: 0, left: 0, opened: 0, mended: 0, healed: 0 };
   const failed = (code: ErrorCode, message: string, side?: "main" | "copy"): MirrorReport => ({ ...none, outcome: "failed", error: { code, message, ...(side && { side }) } });
   try {
-    if (version !== VERSION) return failed("other", "Extension vừa có bản mới. Hãy mở chrome://extensions và bấm nút tải lại ở ZaloKeep Pro.");
-    const main = await loadPlace(), spot = await loadCopy();
-    if (!main || !spot) return failed("no-folder", "Chưa chọn nơi giữ bản sao.");
-    const to = placeOf(spot);
-    if ((await main.allowed()) !== "granted") return failed("permission", main.need, "main");
-    if ((await to.allowed()) !== "granted") return failed("permission", to.need, "copy");
+    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions và bấm nút tải lại ở ZaloKeep Pro.");
+    const main = await loadPlace(), spot = await loadCopy(), home = await loadSpot();
+    if (!main || !spot) throw new AppError("no-folder", "Chưa chọn nơi giữ bản sao.");
+    const to = placeOf(spot), closed = async (p: Place, side: "main" | "copy") => ((await p.allowed()) === "granted" ? null : failed("permission", p.need, side)), shut = (await closed(main, "main")) ?? (await closed(to, "copy"));
+    if (shut) return { report: shut, ...(before && { cleaned: not(shut.error) }) };
     // Sổ của cặp nơi lưu khác thì bỏ; lượt này tự so hai bên rồi ghi lại từ đầu
     const ledger = openLedger("kho-chat-copy"), pair = pairOf(main, to);
-    if ((await loadPair()) !== pair) { await ledger.clear(); await savePair(pair); }
+    const fresh = (await loadPair()) !== pair;
+    if (fresh) { near = undefined; await ledger.clear(); }
+    if (home?.kind === "local") await signMain(main.open(), fresh).catch(() => {}); // chỉ cần khi dọn máy
+    if (fresh) await savePair(pair);
     if (logged) logger = createLog(main.open(), `_logs/${fileStamp(state.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-copy.jsonl`, Date.now);
     const log = logger?.log ?? (() => {});
-    log("start", { kind: "copy", force, version, from: main.kind, to: to.kind, sealed: [main.sealed, to.sealed] });
+    log("start", { kind: "copy", force, forget, clean: before, near: !!near, version, from: main.kind, to: to.kind, sealed: [main.sealed, to.sealed] });
+    const onProgress = (p: MoveProgress) => { state.progress = p; timer ??= setTimeout(() => { timer = undefined; void send({ to: "bg", type: "copying", copying: state }).catch(() => {}); }, 500); };
     report = await mirror({
-      from: main.open(signal), to: to.open(signal), back: { store: main.open(), alone }, ledger, log, signal, force,
-      onProgress: (p) => { state.progress = p; timer ??= setTimeout(() => { timer = undefined; void send({ to: "bg", type: "copying", copying: state }).catch(() => {}); }, 500); },
+      from: main.open(signal), to: to.open(signal), back: { store: main.open(), alone }, ledger, log, signal, force, forget, near: before ? undefined : near, onProgress,
     });
-    log("end", { outcome: report.outcome, files: report.files, totalFiles: report.totalFiles, bytes: report.bytes, failed: report.failed.length, held: report.held, left: report.left, opened: report.opened, mended: report.mended });
-  } catch (e) { report = failed(e instanceof AppError ? e.code : "other", messageOf(e)); }
+    if (before) {
+      if (report.outcome !== "done") cleaned = not(report.error, report.outcome);
+      else if (report.lost) cleaned = not({ code: "lost", message: "Bản sao vừa bị mất file. Hãy xem lại ở mục Nơi lưu trước khi dọn." });
+      else if (home?.kind !== "local") cleaned = not({ code: "other", message: "Chỉ dọn được khi kho chính là thư mục trên máy." });
+      else {
+        state.cleaning = "now";
+        cleaned = await clean({ main: main.open(), copy: to.open(signal), where: { id: to.id, label: to.label }, before, ledger, log, signal, onProgress, remove: (f) => removeMedia(home.folder, f) });
+        // Kho chính vừa nhẹ đi, bản sao thì vẫn giữ đủ
+        report.totalFiles -= cleaned.files; report.files -= cleaned.files; report.totalBytes -= cleaned.bytes; report.bytes -= cleaned.bytes; report.held += cleaned.files;
+      }
+    }
+    log("end", { outcome: report.outcome, files: report.files, totalFiles: report.totalFiles, bytes: report.bytes, failed: report.failed.length, held: report.held, left: report.left, opened: report.opened, mended: report.mended, healed: report.healed, lost: report.lost?.files, near: report.near });
+  } catch (e) { report = failed(e instanceof AppError ? e.code as ErrorCode : "other", messageOf(e)); if (before) cleaned = not(report.error); }
   await logger?.close();
   clearTimeout(timer);
   timer = 0 as never; // không gửi tiến độ sau khi đã xong
-  return report;
+  return { report, cleaned };
 }
 function startCopy(m: Extract<ToOffscreen, { type: "copy" }>) {
   if (copying) return;
-  const abort = new AbortController(), state: Copying = { startedAt: Date.now(), progress: null }, mine: Mirroring = { state, abort, done: Promise.resolve() };
+  const abort = new AbortController(), state: Copying = { startedAt: Date.now(), progress: null, ...(m.clean && { cleaning: true }) }, mine: Mirroring = { state, abort, done: Promise.resolve() };
   copying = mine;
-  mine.done = runCopy(m, state, abort.signal).then(async (report) => {
+  mine.done = runCopy(m, state, abort.signal).then(async ({ report, cleaned }) => {
     copying = null;
-    if (!mine.halted) for (let i = 0; i < 3; i++) if (await send({ to: "bg", type: "copied", report: { ...report, failed: report.failed.slice(0, 50) } }).then(() => true, () => false)) break;
+    if (!mine.halted) for (let i = 0; i < 3; i++) if (await send({ to: "bg", type: "copied", report: { ...report, failed: report.failed.slice(0, 50) }, cleaned }).then(() => true, () => false)) break;
   });
 }
 /** Dừng mọi việc nền đang dùng nơi lưu cũ */

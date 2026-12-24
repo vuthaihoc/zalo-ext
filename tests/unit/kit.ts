@@ -42,7 +42,7 @@ export class World {
 /** Kho liệt kê được mọi file, để thử chuyển kho và chép bản sao */
 export class Disk implements ListedStore {
   all_ = new Map<string, { data: Uint8Array; mark: string }>();
-  writes: string[] = []; reads: string[] = [];
+  writes: string[] = []; reads: string[] = []; stats: string[] = []; /** Đã liệt kê những thư mục nào */ listed: string[] = [];
   before: (path: string) => void = () => {};
   onRead: (path: string) => void = () => {};
   private n = 0;
@@ -52,12 +52,14 @@ export class Disk implements ListedStore {
   async read(p: string) { this.reads.push(p); this.onRead(p); const f = this.all_.get(p); return f?.data.length ? new Blob([f.data as Bytes]) : null; }
   async write(p: string, d: Bytes | string | Blob) { this.before(p); this.writes.push(p); this.set(p, new Uint8Array(await new Blob([d]).arrayBuffer())); }
   async list(dir: string) { const at = dir && `${dir}/`; return [...new Set([...this.all_.keys()].filter((k) => k.startsWith(at)).map((k) => k.slice(at.length).split("/")[0]!))]; }
-  async files(dir: string) { return [...this.all_].filter(([k]) => k.startsWith(`${dir}/`)).map(([path, f]) => ({ path, size: f.data.length, mark: f.mark })); }
+  async files(dir: string) { this.listed.push(dir); return [...this.all_].filter(([k]) => k.startsWith(`${dir}/`)).map(([path, f]) => ({ path, size: f.data.length, mark: f.mark })); }
+  async stat(p: string) { this.stats.push(p); const f = this.all_.get(p); return f ? { path: p, size: f.data.length, mark: f.mark } : null; }
   dump() { return Object.fromEntries([...this.all_].map(([k, f]) => [k, new TextDecoder().decode(f.data)]).sort()); }
 }
 export class Book implements Ledger {
   rows = new Map<string, Row>();
   async all() { return new Map(this.rows); }
   async put(p: string, r: Row) { this.rows.set(p, { ...r }); }
+  async putAll(l: Iterable<[string, Row]>) { for (const [p, r] of l) this.rows.set(p, { ...r }); }
   async clear() { this.rows.clear(); }
 }

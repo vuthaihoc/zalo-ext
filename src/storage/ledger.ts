@@ -6,8 +6,10 @@ export interface Row {
   ok: boolean;
   /** Cỡ của file ở nơi kia, khi nó khác file gốc: bản sao còn giữ những tin mà kho chính đã mất */
   there?: number;
+  /** Chỉ nơi kia có, kho chính không giữ: phần cũ ở lại đó, hoặc đã dọn khỏi máy. ok false là đã mất ở nơi kia và người dùng đã biết */
+  far?: true;
 }
-export interface Ledger { all(): Promise<Map<string, Row>>; put(path: string, row: Row): Promise<unknown>; clear(): Promise<unknown> }
+export interface Ledger { all(): Promise<Map<string, Row>>; put(path: string, row: Row): Promise<unknown>; /** Ghi nhiều dòng một lần */ putAll(rows: Iterable<[path: string, row: Row]>): Promise<unknown>; clear(): Promise<unknown> }
 
 const TABLE = "files";
 const open = (name: string) => new Promise<IDBDatabase>((ok, no) => {
@@ -30,6 +32,7 @@ export function openLedger(name: "kho-chat-move" | "kho-chat-copy" = "kho-chat-m
   return {
     all: () => tx("readonly", (s) => { const k = s.getAllKeys(), v = s.getAll(); return () => new Map(k.result.map((key, i) => [String(key), v.result[i] as Row])); }),
     put: (path, row) => tx("readwrite", (s) => { s.put(row, path); return () => {}; }),
+    putAll: (rows) => tx("readwrite", (s) => { for (const [path, row] of rows) s.put(row, path); return () => {}; }),
     clear: () => tx("readwrite", (s) => { s.clear(); return () => {}; }),
   };
 }

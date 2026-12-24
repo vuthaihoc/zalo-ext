@@ -1,4 +1,4 @@
-import { closeDay, copyAfterRun, localDay, mayOpen, nextCopy, nextRun } from "../core/schedule.ts";
+import { closeDay, copyAfterRun, copySince, localDay, mayOpen, nextCopy, nextRun } from "../core/schedule.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { answerToken } from "../storage/google.ts";
 import { loadCopy, loadNext, loadPlace, placeOf } from "../storage/place.ts";
@@ -7,7 +7,7 @@ import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
 import { isLive, LIVE_PORT, Watcher, type Around, type LiveState } from "./live.ts";
 import { readReady, READY_KEYS } from "./ready.ts";
-import { VERSION, type AllState, type Connected, type Copying, type CopyState, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel, type Wording, type WordsState } from "./messages.ts";
+import { VERSION, type AllState, type CleanedState, type Connected, type Copying, type CopyState, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel, type Wording, type WordsState } from "./messages.ts";
 
 const ZALO_TABS = `${ZALO_URL}*`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -270,36 +270,41 @@ const mirroring = async () => (await hasOffscreen()) && !!(await toOffscreen({ t
 
 let copyStart: Promise<unknown> | null = null;
 /** hand: người dùng vừa bấm */
-const startCopy = (o: { hand?: true; force?: true } = {}) => (copyStart ??= launchCopy(o).finally(() => { copyStart = null; }));
-async function launchCopy({ hand, force }: { hand?: true; force?: true }) {
+const startCopy = (o: { hand?: true; force?: true; forget?: true; clean?: string } = {}) => (copyStart ??= launchCopy(o).finally(() => { copyStart = null; }));
+async function launchCopy({ hand, force, forget, clean }: { hand?: true; force?: true; forget?: true; clean?: string }) {
   if (!(await agreed()) || (await jobNow())?.kind === "move" || (await mirroring())) return;
   const main = await loadPlace(), to = await loadCopy(), startedAt = Date.now();
   if (!main || !to) return;
   // Kho chính đang đợi người dùng cho phép thì chưa đọc được gì, và chỗ khác đã báo chuyện đó rồi
   if (!hand && (await main.allowed()) !== "granted") return chrome.alarms.create(COPY_ALARM, { when: startedAt + HOUR });
-  const copy = await copyState();
+  const copy = await copyState(), since = !hand && copy?.last ? copySince(startedAt, copy) : null, near = since === null ? undefined : { since, last: copy!.last! };
   // Đếm trước khi chạy, để lượt bị ngắt đột ngột cũng tính là một lần thử
   await chrome.storage.local.set({ copy: { at: startedAt, ...copy, tried: startedAt, tries: hand ? 1 : (copy?.tries ?? 0) + 1, stopped: undefined } satisfies CopyState });
-  await chrome.storage.session.set({ copying: { startedAt, progress: null } satisfies Copying });
+  await chrome.storage.session.set({ copying: { startedAt, progress: null, ...(clean && { cleaning: true }) } satisfies Copying });
   await openOffscreen();
-  await toOffscreen({ to: "offscreen", type: "copy", force, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
+  await toOffscreen({ to: "offscreen", type: "copy", force, forget, clean, near, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
 }
 
 /** Phải người dùng sửa thì mới chép tiếp được, nên báo ngay */
 const URGENT = new Set(["shrunk", "key", "full", "permission"]);
-async function copied(report: Extract<ToBackground, { type: "copied" }>["report"]) {
-  const copy = await copyState(), now = Date.now(), { totalFiles, totalBytes, opened, held, left, failed, mended, error } = report;
+async function copied({ report, cleaned }: Pick<Extract<ToBackground, { type: "copied" }>, "report" | "cleaned">) {
+  const copy = await copyState(), now = Date.now(), { totalFiles, totalBytes, opened, held, left, failed, mended, healed, lost, error } = report;
   if (copy && (await loadCopy())) {
-    const { at, tried, tries, told } = copy;
+    const { at, tried, tries, told } = copy, date = (d: string) => d.split("-").reverse().join("/");
     if (report.outcome === "stopped") await chrome.storage.local.set({ copy: { ...copy, tries: 0, stopped: true, error: undefined } satisfies CopyState });
     else if (report.outcome === "done") {
-      await chrome.storage.local.set({ copy: { at, tried, tries: 0, done: now, last: { totalFiles, totalBytes, opened, held, left, failed, mended } } satisfies CopyState });
+      await chrome.storage.local.set({ copy: { at, tried, tries: 0, done: now, seen: tried ?? now, full: report.near ? copy.full : now, last: { totalFiles, totalBytes, opened, held, left, failed, mended, healed, lost } } satisfies CopyState });
+      if (lost && lost.files > (copy.last?.lost?.files ?? 0)) tell("Bản sao bị mất tin cũ", `Thiếu ${lost.files.toLocaleString("vi-VN")} file${lost.from ? ` gửi từ ${date(lost.from)} đến ${date(lost.to!)}` : ""} mà kho chính không có. Bấm để xem cách lấy lại.`, "settings");
       if (!copy.done && totalFiles && now - (tried ?? now) > 60_000) tell("Đã chép xong bản sao", `Đủ ${totalFiles.toLocaleString("vi-VN")} file. Từ giờ phần mới được chép mỗi ngày một lần.`, "settings");
     } else {
       const days = Math.floor((now - (copy.done ?? at)) / (24 * HOUR)), loud = !!error && (URGENT.has(error.code) || days >= 3) && now - (told ?? 0) > 72 * HOUR;
       await chrome.storage.local.set({ copy: { ...copy, tries, error: { ...(error ?? { code: "other", message: "" }), wait: totalFiles - report.files }, ...(loud && { told: now }) } satisfies CopyState });
       if (loud) tell(days >= 1 ? `Bản sao ${days} ngày chưa chép được` : "Bản sao chưa chép được", error.message, "settings");
     }
+  }
+  if (cleaned) {
+    await chrome.storage.local.set({ cleaned: { ...cleaned, at: now } satisfies CleanedState });
+    if (cleaned.outcome !== "stopped" && now - (copy?.tried ?? now) > 60_000) tell(cleaned.outcome === "done" ? "Đã dọn máy xong" : "Chưa dọn máy xong", cleaned.error?.message ?? `Đã dọn ${cleaned.files.toLocaleString("vi-VN")} file khỏi máy.`, "settings");
   }
   await chrome.storage.session.remove("copying");
   if (report.outcome === "done") await startWords(); // phần cũ có thể còn chưa có chữ để tìm
@@ -539,11 +544,11 @@ chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
       case "start": return ready.then(() => begin(m.kind, m.only, m.reach));
       case "move": return ready.then(() => lock(() => startMove(m.keep)));
       case "moved": return moved(m);
-      case "copy": return ready.then(() => startCopy({ hand: true, force: m.force }));
+      case "copy": return ready.then(() => startCopy({ hand: true, force: m.force, forget: m.forget, clean: m.clean }));
       case "copy-stop": return toOffscreen({ to: "offscreen", type: "copy-stop" });
       case "copy-halt": return haltCopy();
       case "copying": return chrome.storage.session.set({ copying: m.copying });
-      case "copied": return copied(m.report);
+      case "copied": return copied(m);
       case "words": return ready.then(() => startWords({ check: true, hand: m.hand }));
       case "words-stop": return toOffscreen({ to: "offscreen", type: "words-stop" });
       case "wording": return chrome.storage.session.set({ wording: m.wording });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { closeDay, copyAfterRun, firstDay, localDay, mayOpen, nextCopy, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
+import { closeDay, copyAfterRun, copySince, firstDay, localDay, mayOpen, nextCopy, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
 import type { Bytes, ConversationInfo, DayFile, ZaloConversation, ZaloMessage } from "../../src/core/types.ts";
 import { backup } from "../../src/engine/backup.ts";
 import { flush } from "../../src/engine/flush.ts";
@@ -236,6 +236,13 @@ describe("Lịch chép sang bản sao", () => {
   it("đồng hồ máy bị chỉnh lùi thì không hẹn quá một ngày", () => {
     expect(nextCopy(now, { tried: now + 900 * H, done: now + 999 * H })).toBe(now + 24 * H);
     expect(nextCopy(now, { tried: now + 900 * H, tries: 1 })).toBe(now + H / 6);
+  });
+  it("lượt hằng ngày chỉ xem phần mới, lùi lại một ngày cho chắc; đủ một tuần hoặc chưa từng xem hết thì xem toàn bộ", () => {
+    expect(copySince(now, {})).toBeNull(); expect(copySince(now, { done: now - H, seen: now - H })).toBeNull(); expect(copySince(now, { full: now - H })).toBeNull();
+    expect(copySince(now, { seen: now - 24 * H, full: now - 5 * 24 * H })).toBe(now - 48 * H);
+    expect(copySince(now, { seen: now - 24 * H, full: now - 7 * 24 * H + H })).toBeNull(); expect(copySince(now, { seen: now - 24 * H, full: now - 90 * 24 * H })).toBeNull();
+    // Đồng hồ máy vừa bị chỉnh lùi
+    expect(copySince(now, { seen: now + 24 * H, full: now - H })).toBe(now - 24 * H); expect(copySince(now, { seen: now + 24 * H, full: now + H })).toBeNull();
   });
   it("vừa backup xong: mỗi ngày chép một lần", () => {
     expect(copyAfterRun(now, {})).toBe(true); expect(copyAfterRun(now, { done: now - 20 * H })).toBe(true); expect(copyAfterRun(now, { done: now - H })).toBe(false);

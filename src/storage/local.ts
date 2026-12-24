@@ -91,6 +91,16 @@ export class LocalStore implements ListedStore {
     return found;
   }
 
+  async stat(path: string) {
+    try {
+      const f = await this.at(path, false, async (d, name) => (await d.getFileHandle(name)).getFile());
+      return { path, size: f.size, mark: String(f.lastModified) };
+    } catch (e) {
+      if ((e as Error)?.name === "NotFoundError") { await this.assertRoot(); return null; }
+      throw translate(e);
+    }
+  }
+
   /** Phân biệt "chưa có file" với "cả thư mục gốc đã mất". */
   private async assertRoot() {
     try { for await (const _ of this.root.keys()) break; } catch (e) { throw translate(e); }

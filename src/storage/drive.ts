@@ -40,6 +40,7 @@ const shared = (path: string) => path.endsWith(".json");
 const cut = (path: string): [dir: string, name: string] => { const i = path.lastIndexOf("/"); return i < 0 ? ["", path] : [path.slice(0, i), path.slice(i + 1)]; };
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 const quote = (s: string) => `'${s.replace(/[\\']/g, "\\$&")}'`;
+const entryOf = (path: string, n: Node): FileEntry => ({ path, size: n.size, mark: n.sum || n.id, ...(n.sum && { sha256: n.sum }) });
 const nodeOf = (f: DriveFile): Node => ({ id: f.id, size: Number(f.size ?? 0), dir: f.mimeType === FOLDER, sum: f.sha256Checksum ?? "", made: f.createdTime ?? "" });
 const before = (a: Pick<Node, "made" | "id">, b: Pick<Node, "made" | "id">) => (a.made === b.made ? a.id < b.id : a.made < b.made);
 const oldest = (a: Node, b: Node) => (before(a, b) ? -1 : 1);
@@ -289,9 +290,14 @@ export class DriveStore implements ListedStore {
     for (let level = new Map(top ? [[top, dir]] : []); level.size;) {
       const here = await this.level(level);
       level = new Map();
-      for (const [path, node] of here) if (node.dir) level.set(node.id, path); else found.push({ path, size: node.size, mark: node.sum || node.id });
+      for (const [path, node] of here) if (node.dir) level.set(node.id, path); else found.push(entryOf(path, node));
     }
     return found;
+  }
+
+  async stat(path: string) {
+    const node = await this.find(path, this.sure);
+    return node && !node.dir ? entryOf(path, node) : null;
   }
 }
 

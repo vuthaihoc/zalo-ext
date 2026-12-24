@@ -355,7 +355,7 @@ Cách làm: coi như **chuyển sang nơi lưu mới**, dùng lại luồng "Ch�
 Tạm thời tốn gấp đôi dung lượng. Với tình huống 1 thì không phải làm gì ở mục này, vì bản sao trên S3 là kho mới.
 
 > **Bản cũ chưa mã hoá vẫn còn ở S3 my-bucket/ca-nhan/zalo.**
-> Còn bản đó thì ai vào được kho vẫn đọc được tin nhắn. ZaloKeep Pro không bao giờ xoá file backup, nên bạn cần tự xoá: thư mục `1234567890123456789` và thư mục `_logs`. Hãy mở Thư viện xem thử bản mới trước khi xoá.
+> Còn bản đó thì ai vào được kho vẫn đọc được tin nhắn. ZaloKeep Pro không tự xoá bản này, nên bạn cần tự xoá: thư mục `1234567890123456789` và thư mục `_logs`. Hãy mở Thư viện xem thử bản mới trước khi xoá.
 > [Cách xoá] [Kiểm tra lại]
 
 Phần "Cách xoá" khác nhau theo nơi:

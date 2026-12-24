@@ -37,7 +37,7 @@ class Memory implements Store {
   async write(p: string, d: Bytes | string | Blob) { this.files.set(p, await new Blob([d]).text()); }
   async list(dir: string) { const at = dir ? `${dir}/` : ""; return [...new Set([...this.files.keys()].filter((k) => k.startsWith(at)).map((k) => k.slice(at.length).split("/")[0]!))]; }
 }
-const cacheOf = () => { const m = new Map<string, Saved>(); return { m, get: async (k: string) => structuredClone(m.get(k)), put: async (k: string, v: Saved) => void m.set(k, structuredClone(v)) } satisfies Cache & { m: Map<string, Saved> }; };
+const cacheOf = () => { const m = new Map<string, Saved>(); return { m, get: async (k: string) => structuredClone(m.get(k)), put: async (k: string, v: unknown) => void m.set(k, structuredClone(v) as Saved), drop: async (k: string) => void m.delete(k) } satisfies Cache & { m: Map<string, Saved> }; };
 
 let store: Memory, cache: ReturnType<typeof cacheOf>;
 const msg = (id: string, day: string, from: string, x: Partial<Message> = {}): Message => ({ id, cliMsgId: id, ts: Date.parse(`${day}T10:00:00+07:00`) + Number(id), time: `${day}T10:00:00+07:00`, from, type: "text", text: "", ...x });
@@ -208,14 +208,20 @@ describe("Nhãn dán trong Thư viện", () => {
   it("mục lục của bản cũ: chỉ đọc lại những ngày có nhãn dán", async () => {
     put("g_5__nhan", "Nhãn", days);
     await open();
-    for (const [key, v] of cache.m) {
+    // Bản cũ cất cả cuộc ở một chỗ, không chia theo năm và không có tờ bìa
+    for (const [key, v] of [...cache.m]) {
+      cache.m.delete(key);
+      if (!/#\d{4}$/.test(key)) continue;
       for (const d of Object.values(v.days)) for (const r of d.rows) delete r.n;
-      cache.m.set(key, { ...v, v: 1 } as unknown as Saved);
+      cache.m.set(key.split("#")[0]!, { ...v, v: 1 } as unknown as Saved);
     }
+    const old = [...cache.m.keys()];
     store.reads = [];
     const a = await open();
     expect(store.reads.filter((p) => /\d{4}-\d\d-\d\d\.json$/.test(p))).toEqual(["999/conversations/g_5__nhan/2026/2026-12-10.json"]);
     expect(a.byKey.get("g_5")!.days.get("2026-12-10")![0]!.n).toBe("10_501");
     expect(a.byKey.get("g_5")!.days.get("2026-12-11")).toHaveLength(1);
+    expect(old.filter((k) => cache.m.has(k))).toEqual([]); // đã chia theo năm, bản cũ bỏ đi
+    store.reads = []; await open(); expect(store.reads.filter((p) => /\d{4}-\d\d-\d\d\.json$/.test(p))).toEqual([]);
   });
 });

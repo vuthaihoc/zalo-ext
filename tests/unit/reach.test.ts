@@ -25,7 +25,7 @@ const read = <T>(s: Disk, p: string) => JSON.parse(s.get(p)!) as T, ids = (s: Di
 const copyOver = () => mirror({ from: main, to: old, ledger: new Book(), log, signal, onProgress: () => {}, back: { store: main, alone: (fn) => fn() } });
 /** Những file ngày và ảnh đang nằm ở kho chính */
 const heavy = () => [...main.all_.keys()].filter((p) => /\/\d{4}\/|\/media\//.test(p)).sort();
-const library = (cache = new Map<string, Saved>()) => openArchive(reach(), "999", { get: async (k) => structuredClone(cache.get(k)), put: async (k, v) => void cache.set(k, structuredClone(v)) }, () => {});
+const library = (cache = new Map<string, Saved>()) => openArchive(reach(), "999", { get: async (k) => structuredClone(cache.get(k)), put: async (k, v) => void cache.set(k, structuredClone(v) as Saved) }, () => {});
 
 beforeEach(async () => {
   w = new World(); old = new Disk(); main = new Disk(); ledger = new Book(); logs = []; online = true; clock = 0;
@@ -141,7 +141,7 @@ describe("Thư viện sau khi đổi kho", () => {
   const find = (a: Awaited<ReturnType<typeof library>>, q: string) => search(a, "messages", { ...parseQuery(q) }).map((h) => h.day);
 
   it("máy đã từng mở Thư viện: thấy và tìm được tin cũ như trước, không đọc gì ở nơi cũ", async () => {
-    const cache = new Map<string, Saved>(); await openArchive(old, "999", { get: async (k) => cache.get(k), put: async (k, v) => void cache.set(k, structuredClone(v)) }, () => {}); old.reads = []; online = false;
+    const cache = new Map<string, Saved>(); await openArchive(old, "999", { get: async (k) => cache.get(k), put: async (k, v) => void cache.set(k, structuredClone(v) as Saved) }, () => {}); old.reads = []; online = false;
     const a = await library(cache); expect(a.away).toBeUndefined(); expect(a.broken).toEqual([]); expect([...a.convs[0]!.days.keys()]).toEqual([D1, D2, D3]); expect(find(a, "tin 1")).toContain(D1); expect(old.reads).toEqual([]);
   });
 
@@ -156,9 +156,9 @@ describe("Phần cũ chỉ có một bản", () => {
   const away = () => loadAway(main) as Promise<Away>;
 
   it("nhận ra đúng kho cũ khi nó đổi chỗ, và không nhận nơi khác hay nơi thiếu tin cũ", async () => {
-    const moved = new Disk(old.dump()); expect(await holdsOld(main, moved, await away())).toBe(true);
-    moved.all_.delete(dayOf(D1)); expect(await holdsOld(main, moved, await away())).toBe(false); expect(await holdsOld(main, new Disk(), await away())).toBe(false);
-    const other = new Disk(old.dump()); other.set("999/backup.json", JSON.stringify({ ...read<object>(old, "999/backup.json"), createdAt: "2020-01-01" })); expect(await holdsOld(main, other, await away())).toBe(false);
+    const moved = new Disk(old.dump()); expect(await holdsOld(main, moved, { away: await away(), cleaned: null })).toBe(true);
+    moved.all_.delete(dayOf(D1)); expect(await holdsOld(main, moved, { away: await away(), cleaned: null })).toBe(false); expect(await holdsOld(main, new Disk(), { away: await away(), cleaned: null })).toBe(false);
+    const other = new Disk(old.dump()); other.set("999/backup.json", JSON.stringify({ ...read<object>(old, "999/backup.json"), createdAt: "2020-01-01" })); expect(await holdsOld(main, other, { away: await away(), cleaned: null })).toBe(false);
   });
 
   it("kho chính lại đổi chỗ, chép hết sang: mang theo cả file chỉ chỗ phần cũ", async () => {

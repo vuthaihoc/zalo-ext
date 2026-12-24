@@ -32,9 +32,9 @@ async function find(look: Look): Promise<{ view: View | null; count: number; fro
     return older ? { view: { look, older, store }, count: older.count, from: older.from } : none;
   }
   const cache = await openCache(), names = await cache.find(`${look.accountId}/`);
-  // Tên có kèm lúc tạo kho nên cái cuối là của kho mới nhất
-  const id = names.filter((n) => keysOf(look.key).includes(n.split("/")[2]?.split("__")[0] ?? "")).at(-1);
-  const seen = id && countCached((await cache.get(id)) as Saved, look.before);
+  // Tên có kèm lúc tạo kho nên cái cuối là của kho mới nhất. Mỗi năm một phần, xem years.ts
+  const mine = names.filter((n) => keysOf(look.key).includes(n.split("/")[2]?.split("__")[0] ?? "") && !n.endsWith("#")), base = mine.at(-1)?.split("#")[0];
+  const seen = base && countCached((await Promise.all(mine.filter((n) => n.split("#")[0] === base).map((n) => cache.get(n)))) as Saved[], look.before);
   return seen ? { view: { look, locked: place }, ...seen } : none;
 }
 

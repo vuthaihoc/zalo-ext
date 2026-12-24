@@ -21,9 +21,13 @@ export interface Store {
 }
 
 /** Một file trong kho. mark đổi khi nội dung đổi: giờ sửa ở thư mục trên máy, ETag ở S3 */
-export interface FileEntry { path: string; size: number; mark: string }
-/** Kho liệt kê được mọi file bên trong một thư mục, kể cả các thư mục con. Cần khi chuyển kho. */
-export interface ListedStore extends Store { files(dir: string): Promise<FileEntry[]> }
+export interface FileEntry { path: string; size: number; mark: string; /** Mã của đúng những byte trong kho, khi kho tự tính sẵn cho */ sha256?: string; /** Như trên. Khác thì chưa chắc nội dung khác, vì ETag của S3 không phải lúc nào cũng là MD5 */ md5?: string }
+/** Kho liệt kê được mọi file bên trong một thư mục, kể cả các thư mục con. Cần khi chuyển kho và chép bản sao. */
+export interface ListedStore extends Store {
+  files(dir: string): Promise<FileEntry[]>;
+  /** Hỏi riêng một file, trả về như files(). null khi không có */
+  stat(path: string): Promise<FileEntry | null>;
+}
 
 /** Phần giữ tạm. Chỉ ở đây mới có hàm xoá, và chỉ xoá những gì đã ghi xong vào kho. */
 export interface HeldStore extends Store {

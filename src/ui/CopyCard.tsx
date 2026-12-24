@@ -3,35 +3,36 @@ import { useEffect, useState } from "react";
 import { send, type CopyState } from "../app/messages.ts";
 import { messageOf } from "../core/errors.ts";
 import { holdsOld } from "../engine/leave.ts";
+import type { Lost } from "../engine/lost.ts";
 import { dropCopy, loadCopy, placeOf, sameRoof, sameSpot, tooClose, useCopy, type Next, type Spot } from "../storage/place.ts";
-import { AWAY, loadAway, type Away } from "../storage/reach.ts";
+import { AWAY, CLEANED, loadBeyond, type Beyond } from "../storage/reach.ts";
 import { writeJson } from "../storage/store.ts";
+import { partOf, vn } from "./beyond.ts";
 import { number, useCopying, useStored, when } from "./hooks.ts";
 import { size } from "./Move.tsx";
 import { Head, PlaceForm, Said, settle, type FormProps, type Note } from "./PlaceForms.tsx";
 import { SealSteps, useTask, type AskSeal } from "./Seal.tsx";
 
 const DAY = 86_400_000;
-const vn = (day: string) => day.split("-").reverse().join("/");
 
 export function CopyCard({ main, spot, promote, reload }: { main: Spot; spot: Spot | null; /** Dùng bản sao làm kho chính */ promote: (s: Spot) => Promise<void>; reload: () => Promise<void> }) {
   const state = useStored<CopyState>("local", "copy"), [open, set] = useState<"form" | "drop" | "promote" | null>(null), [note, setNote] = useState<Note>(null), [ask, setAsk] = useState<AskSeal | null>(null), task = useTask();
   // Phần cũ nằm ở đâu, khi kho chính chỉ giữ phần mới. Chưa đọc được kho chính thì chưa biết, lúc bấm sẽ hỏi lại
-  const [away, setAway] = useState<Away | null>(null);
-  useEffect(() => { let alive = true; void (async () => { const p = placeOf(main); if ((await p.allowed()) === "granted") { const a = await loadAway(p.open()); if (alive) setAway(a); } })().catch(() => {}); return () => { alive = false; }; }, [placeOf(main).id, spot && placeOf(spot).id]);
+  const [old, setOld] = useState<Beyond | null>(null), cleaned = useStored<{ at: number }>("local", "cleaned")?.at;
+  useEffect(() => { let alive = true; void (async () => { const p = placeOf(main); if ((await p.allowed()) === "granted") { const b = await loadBeyond(p.open()); if (alive) setOld(b); } })().catch(() => {}); return () => { alive = false; }; }, [placeOf(main).id, spot && placeOf(spot).id, cleaned]);
   if (state === undefined) return null;
   /** Bản sao đang nối giữ bản duy nhất của phần cũ */
-  const only = !!away && !!spot && placeOf(spot).id === away.where.id;
+  const only = !!old?.where && !!spot && placeOf(spot).id === old.where.id;
   const show = (what: typeof open) => { setNote(null); setAsk(null); task.say(""); set(what); }, place = spot && placeOf(spot);
 
   const use = async (next: Next, said: string) => {
     if (await tooClose(main, next)) return setNote({ text: "Bản sao phải nằm ở chỗ khác kho chính. Nằm chung hay lồng vào nhau thì hỏng một là mất cả hai.", bad: true });
-    const home = placeOf(main).open(), old = await loadAway(home), to = placeOf(next);
-    if (old && old.where.id !== to.id) {
-      if (!(await holdsOld(home, to.open(), old))) return setNote({ text: `Tin cũ tới ngày ${vn(old.since)} chỉ có ở ${old.where.label}, nên bản sao phải là nơi đó. Muốn dùng nơi khác thì lấy ${old.where.label} làm kho chính trước, rồi thêm bản sao mới.`, bad: true });
+    const home = placeOf(main).open(), old = await loadBeyond(home), to = placeOf(next);
+    if (old.where && old.where.id !== to.id) {
+      if (!(await holdsOld(home, to.open(), old))) return setNote({ text: `${partOf(old)} chỉ có ở ${old.where.label}, nên bản sao phải là nơi đó. Muốn dùng nơi khác thì lấy ${old.where.label} làm kho chính trước, rồi thêm bản sao mới.`, bad: true });
       // Vẫn là kho đó nhưng đã đổi chỗ hoặc đổi địa chỉ
-      await home.read(AWAY);
-      await writeJson(home, AWAY, { ...old, where: { id: to.id, label: to.label } } satisfies Away);
+      const where = { id: to.id, label: to.label };
+      for (const [path, was] of [[AWAY, old.away], [CLEANED, old.cleaned]] as const) if (was) { await home.read(path); await writeJson(home, path, { ...was, where }); }
     }
     const now = await loadCopy(), same = !!now && (await sameSpot(now, next));
     await send({ to: "bg", type: "copy-halt" });
@@ -51,14 +52,14 @@ export function CopyCard({ main, spot, promote, reload }: { main: Spot; spot: Sp
     await use(r.spot, said(r.accounts));
   };
   /** Phải gọi ngay trong cú bấm, vì có thể phải xin quyền */
-  const go = (force?: true) => void task.run(async () => {
+  const go = (o: { force?: true; forget?: true } = {}) => void task.run(async () => {
     setNote(null);
     for (const p of [placeOf(main), place!]) if ((await p.allowed()) !== "granted" && (await p.allow().catch(() => "denied")) !== "granted") throw new Error(`Chưa dùng được ${p.label}. ${p.need} Bấm lại để thử lần nữa.`);
-    await send({ to: "bg", type: "copy", force });
+    await send({ to: "bg", type: "copy", ...o });
   });
   const drop = () => void task.run(async () => {
-    const old = await loadAway(placeOf(main).open());
-    if (old?.where.id === place!.id) throw new Error(`Chưa gỡ được: tin cũ tới ngày ${vn(old.since)} chỉ có ở đây.`);
+    const old = await loadBeyond(placeOf(main).open());
+    if (old.where?.id === place!.id) throw new Error(`Chưa gỡ được. ${partOf(old)} chỉ có ở đây.`);
     await send({ to: "bg", type: "copy-halt" });
     await dropCopy();
     await chrome.storage.local.remove("copy");
@@ -72,7 +73,7 @@ export function CopyCard({ main, spot, promote, reload }: { main: Spot; spot: Sp
       <section className="daily">
         <Head title="Bản sao" />
         <p>Chưa có. {main.kind === "local" ? "Hỏng máy này là mất hết backup." : "Mất kho này là mất hết backup."}</p>
-        {away && <p className="warn">Tin cũ tới ngày {vn(away.since)} nằm ở {away.where.label}. Thêm đúng nơi đó làm bản sao thì mới xem được.</p>}
+        {old?.where && <p className="warn">{partOf(old)} nằm ở {old.where.label}. Thêm đúng nơi đó làm bản sao thì mới xem được.</p>}
         {open !== "form" && <div className="row"><button onClick={() => show("form")}>Thêm bản sao</button></div>}
       </section>
       {open === "form" && <Form {...{ ask, setAsk, use, enter, setNote, reload }} spot={null} first={main.kind === "s3" && __DRIVE__ ? "drive" : "s3"} lost={false} close={() => show(null)} />}
@@ -94,12 +95,12 @@ export function CopyCard({ main, spot, promote, reload }: { main: Spot; spot: Sp
             <p className="hint">{state?.done ? `Chép xong lần cuối lúc ${when(state.done)}. Tin mới hơn chỉ có ở kho chính cũ.` : "Bản sao này chưa chép xong lần nào, nên còn thiếu."} Sau đó bạn sẽ chưa có bản sao, nhớ thêm lại.</p>
             <div className="row"><button className="main" disabled={task.busy} onClick={() => void task.run(async () => { if ((await place.allowed()) !== "granted" && (await place.allow().catch(() => "denied")) !== "granted") throw new Error(place.need); await promote(spot); })}>Dùng làm kho chính</button><button disabled={task.busy} onClick={() => show(null)}>Huỷ</button></div>
           </>
-        ) : <Status {...{ state, main, spot, go, show, away, only }} busy={task.busy} open={open === "form"} />}
+        ) : <Status {...{ state, main, spot, go, show, beyond: old, only }} busy={task.busy} open={open === "form"} />}
         {task.said}
       </section>
       {open === "form" && (
         <>
-          {only && <p className="hint">Nơi này đang giữ bản duy nhất của tin cũ nên không gỡ hay thay ngay được. Bấm "Dùng làm kho chính" trước, rồi thêm bản sao mới. Ở mẫu dưới đây bạn vẫn sửa được kết nối.</p>}
+          {only && <p className="hint">Nơi này đang giữ những thứ kho chính không có, nên không gỡ hay thay ngay được. Bấm "Dùng làm kho chính" trước, rồi thêm bản sao mới. Ở mẫu dưới đây bạn vẫn sửa được kết nối.</p>}
           <div className="row">{!only && <button onClick={() => show("drop")}>Gỡ bản sao</button>}<button onClick={() => show("promote")}>Dùng làm kho chính</button></div>
           <Form {...{ ask, setAsk, use, enter, setNote, reload, spot }} first={spot.kind} lost={state?.error?.side === "copy" && ["key", "permission"].includes(state.error.code)} close={() => show(null)} />
         </>
@@ -123,14 +124,30 @@ function Form({ ask, setAsk, use, close, ...props }: FormBits) {
   );
 }
 
-function Status({ state, main, spot, go, show, busy, open, away, only }: { away: Away | null; only: boolean; state: CopyState | null; main: Spot; spot: Spot; go: (force?: true) => void; show: (what: "form" | "promote" | null) => void; busy: boolean; open: boolean }) {
+/** Mất ở đâu thì tìm lại ở đó */
+const BACK: Record<Spot["kind"], string> = {
+  drive: "Google giữ file đã xoá trong Thùng rác 30 ngày. Hãy mở Thùng rác của Google Drive, tìm và khôi phục chúng về chỗ cũ.",
+  s3: "Nếu bucket có bật lưu nhiều phiên bản (versioning) thì bạn khôi phục được bản trước khi xoá trong trang quản lý S3.",
+  local: "Hãy xem trong Thùng rác của máy, hoặc trong bản lưu khác của ổ đĩa đó, rồi trả chúng về chỗ cũ.",
+};
+function LostNote({ lost, spot, busy, go }: { lost: Lost; spot: Spot; busy: boolean; go: (o?: { forget?: true }) => void }) {
+  return (
+    <>
+      <p className="bad" role="alert"><strong>Bản sao vừa mất {number(lost.files)} file mà kho chính không có{lost.from && (lost.from === lost.to ? `, gửi ngày ${vn(lost.from)}` : `, gửi từ ${vn(lost.from)} đến ${vn(lost.to!)}`)}.</strong>{lost.days > 0 && ` Trong đó có tin nhắn của ${number(lost.days)} ngày.`}</p>
+      <p>{BACK[spot.kind]} Lấy lại xong thì bấm "Xem lại".</p>
+      <div className="row"><button className="main" disabled={busy} onClick={() => go()}>Xem lại</button><button disabled={busy} title="Coi như những file này đã mất, thôi nhắc" onClick={() => go({ forget: true })}>Không cần nữa</button></div>
+    </>
+  );
+}
+
+function Status({ state, main, spot, go, show, busy, open, beyond, only }: { beyond: Beyond | null; only: boolean; state: CopyState | null; main: Spot; spot: Spot; go: (o?: { force?: true; forget?: true }) => void; show: (what: "form" | "promote" | null) => void; busy: boolean; open: boolean }) {
   const copying = useCopying(), { error, last, done } = state ?? {}, roof = sameRoof(main, spot) && <p className="hint">Đang chung {spot.kind === "s3" ? "bucket" : "tài khoản Google"} với kho chính, nên lỡ mất chỗ đó là mất cả hai.</p>;
-  const old = away && (only ? <p className="warn">Tin cũ tới ngày {vn(away.since)} chỉ có ở đây, kho chính không giữ. Đừng xoá nơi này.</p> : <p className="bad" role="alert">Tin cũ tới ngày {vn(away.since)} nằm ở {away.where.label}, không phải ở đây, nên đang không xem được.</p>);
+  const old = beyond?.where && (only ? <p className="warn">{partOf(beyond)} chỉ có ở đây, kho chính không giữ. Đừng xoá nơi này.</p> : <p className="bad" role="alert">{partOf(beyond)} nằm ở {beyond.where.label}, không phải ở đây, nên đang không xem được.</p>);
   if (copying) {
     const p = copying.progress;
     return (
       <>
-        <p>{copying.stopping ? "Đang dừng…" : !p?.totalFiles ? "Đang xem hai bên có gì khác nhau…" : p.checking ? "Đang kiểm tra lại…" : `Đang chép${done ? "" : " lần đầu"}: ${number(p.files)}/${number(p.totalFiles)} file, ${size(p.bytes)}/${size(p.totalBytes)}`}</p>
+        <p>{copying.stopping ? "Đang dừng…" : copying.cleaning === "now" ? `Đã đủ như kho chính, đang dọn máy: ${number(p?.files ?? 0)}/${number(p?.totalFiles ?? 0)} file` : !p?.totalFiles ? "Đang xem hai bên có gì khác nhau…" : p.checking ? "Đang kiểm tra lại…" : `Đang chép${done ? "" : " lần đầu"}: ${number(p.files)}/${number(p.totalFiles)} file, ${size(p.bytes)}/${size(p.totalBytes)}`}</p>
         <progress max={p?.totalBytes || 1} value={p?.totalBytes ? p.bytes : undefined} aria-label="Tiến độ chép bản sao" />
         <p className="hint">Đóng trang này cũng được, backup vẫn chạy bình thường trong lúc chép. Tắt Chrome thì lần sau chép tiếp từ chỗ dở.</p>
         {old}
@@ -148,22 +165,24 @@ function Status({ state, main, spot, go, show, busy, open, away, only }: { away:
         {error.code === "permission" && spot.kind === "local" && <p className="hint">Khi Chrome hỏi, chọn "Cho phép mỗi lần truy cập" (Allow on every visit) để bản sao tự chép được.</p>}
         {old}
         <div className="row">
-          {shrunk ? <><button className="main" disabled={busy} onClick={() => show("promote")}>Dùng bản sao</button><button disabled={busy} onClick={() => go(true)}>Vẫn chép tiếp</button></> : <button className="main" disabled={busy} onClick={() => go()}>{error.code === "permission" ? "Cho phép" : "Thử lại"}</button>}
+          {shrunk ? <><button className="main" disabled={busy} onClick={() => show("promote")}>Dùng bản sao</button><button disabled={busy} onClick={() => go({ force: true })}>Vẫn chép tiếp</button></> : <button className="main" disabled={busy} onClick={() => go()}>{error.code === "permission" ? "Cho phép" : "Thử lại"}</button>}
           {change}
         </div>
       </>
     );
   }
-  const failed = last?.failed ?? [];
+  const failed = last?.failed ?? [], lost = last?.lost;
   return (
     <>
+      {lost && <LostNote {...{ lost, spot, busy, go }} />}
       {!done ? <p>{state?.stopped ? "Đã dừng, chưa chép xong lần đầu." : "Đang đợi chép lần đầu."}</p>
         : !last?.totalFiles ? <p>Kho chính chưa có gì để chép. Backup lần đầu xong thì bản sao tự chép.</p>
         : failed.length ? <p className="warn">Còn {number(failed.length)} file chưa chép được, lần tới sẽ thử lại.</p>
-        : <p className="good">✓ Đủ như kho chính, chép xong {when(done)}</p>}
-      {!!last?.totalFiles && <p className="hint">{number(last.totalFiles)} file, {size(last.totalBytes)}.{last.opened > 0 && ` Đã mở thử ${last.opened} file: đọc được.`}{last.left > 0 && ` ${number(last.left)} file vừa đổi trong lúc chép, để lần tới.`} Tự chép mỗi ngày một lần sau lượt backup.</p>}
+        : <p className={lost ? "" : "good"}>{!lost && "✓ "}Đủ như kho chính, chép xong {when(done)}</p>}
+      {!!last?.totalFiles && <p className="hint">{number(last.totalFiles)} file, {size(last.totalBytes)}.{last.opened > 0 && ` Đã mở thử ${last.opened} file: đọc được.`}{last.left > 0 && ` ${number(last.left)} file vừa đổi trong lúc chép, để lần tới.`} Tự chép mỗi ngày một lần sau lượt backup, và xem lại toàn bộ mỗi tuần một lần.</p>}
       {failed.length > 0 && <details><summary>Xem các file này</summary><ul>{failed.map((f) => <li key={f.path}>{f.path.split("/").at(-1)}<small>{f.reason}</small></li>)}</ul></details>}
       {!!last?.mended && <p className="hint">Kho chính từng thiếu tin ở {number(last.mended)} ngày, đã được bù lại từ bản sao.</p>}
+      {!!last?.healed && <p className="hint">Bản sao từng thiếu {number(last.healed)} file, đã chép lại từ kho chính.</p>}
       {!!last?.held && !only && <p className="hint">Bản sao còn giữ thêm {number(last.held)} file mà kho chính không còn. Bản sao không xoá theo.</p>}
       {old}
       {roof}

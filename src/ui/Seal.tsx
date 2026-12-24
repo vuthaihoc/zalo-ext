@@ -246,7 +246,7 @@ export function OldCopy() {
   return (
     <section className="daily">
       <h2 className="warn">Bản cũ chưa mã hoá vẫn còn ở {path}</h2>
-      <p>Còn bản đó thì ai vào được kho vẫn đọc được tin nhắn. ZaloKeep Pro không bao giờ xoá file backup, nên bạn cần tự xoá{left?.length ? <>: {left.map((a) => <span key={a}>thư mục <code>{a}</code>, </span>)}và thư mục <code>_logs</code></> : " các thư mục tên toàn số và thư mục _logs ở đó"}. Hãy mở Thư viện xem thử bản mới trước khi xoá.</p>
+      <p>Còn bản đó thì ai vào được kho vẫn đọc được tin nhắn. ZaloKeep Pro không tự xoá bản này, nên bạn cần tự xoá{left?.length ? <>: {left.map((a) => <span key={a}>thư mục <code>{a}</code>, </span>)}và thư mục <code>_logs</code></> : " các thư mục tên toàn số và thư mục _logs ở đó"}. Hãy mở Thư viện xem thử bản mới trước khi xoá.</p>
       <p className="hint">{HOW[old.kind]} Máy khác còn đang lưu vào chỗ cũ thì chuyển hết các máy rồi mới xoá.</p>
       {task.said}
       <div className="row"><button disabled={task.busy} onClick={() => void task.run(() => look(old))}>{task.busy ? "Đang xem…" : "Kiểm tra lại"}</button></div>

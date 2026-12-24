@@ -108,7 +108,7 @@ type ConvState = "pending" | "reading" | "scrolling" | "uploading"
                | "done" | "partial" | "skipped" | "failed";
 ```
 
-Không có hàm xoá trong `StorageDriver`. Đây là chủ ý: lỗi phần mềm không thể xoá mất kho.
+Không có hàm xoá trong `StorageDriver`. Đây là chủ ý: lỗi phần mềm không thể xoá mất kho. Chỗ duy nhất xoá được file là `src/storage/remove.ts`, dành riêng cho nút Dọn máy: chỉ nhận ảnh, video, tin thoại và tệp trong thư mục trên máy.
 
 Thư mục trên máy không có `etag`, nên driver ghép từ thời điểm sửa cuối và kích thước file.
 
@@ -227,7 +227,9 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Bản sao thứ hai (0.18.0): kho chính nhanh (thư mục hoặc S3), mỗi ngày chép phần mới sang kho kia ở nền, bật mã hoá riêng được. Chép xong thì file nào kho chính có, bản sao cũng có và giống hệt; kho chính thiếu tin thì được bù lại. `src/engine/mirror.ts`, `src/engine/union.ts`, `src/engine/mend.ts`, giao diện ở `src/ui/CopyCard.tsx`, hướng dẫn ở [docs/ban-sao.md](docs/ban-sao.md). Không chia hot/cold, vì kho không có chức năng xoá và Thư viện sẽ phải tìm ở hai nơi. Chưa thử với AWS, R2, Google Drive thật.
 - [x] Đổi kho chính mà không chép kho cũ (0.18.0): kho mới chỉ có phần khung, đồ cũ đọc thẳng từ bản sao. `src/engine/leave.ts`, `src/storage/reach.ts`. Đo trên Google giả: 40 cuộc, 1.200 ngày hết 51 lượt gọi. Thiết kế ở [docs/muc-luc.md](docs/muc-luc.md). Chưa thử với Google Drive thật.
 - [x] Tìm trong tin cũ không cần đọc lại cả kho (0.19.0): gói chữ theo tháng ở `_index/`, lập ở nền. `src/library/pack.ts`, `src/library/gather.ts`. Đo với 10 năm dữ liệu bịa: mở trên máy mới 4,4 giây. Chưa thử với Google Drive thật.
-- [ ] Chạy lâu dài: chép bản sao mỗi ngày không liệt kê cả kho, phát hiện bản sao bị mất, Thư viện mở theo tháng, nút Dọn máy.
+- [x] Chạy lâu dài (0.20.0). Chép bản sao mỗi ngày chỉ xem phần vừa đổi, mỗi tuần xem toàn bộ (`src/engine/near.ts`). Phát hiện bản sao bị mất (`src/engine/lost.ts`). Thư viện mở theo năm (`src/library/years.ts`). Nút Dọn máy (`src/engine/clean.ts`, `src/storage/remove.ts`, `src/ui/Clean.tsx`). Số đo ở [docs/muc-luc.md](docs/muc-luc.md). Đã bấm thử trên Chrome với kho S3 giả; **chưa thử** với Google Drive thật, S3 thật, và chưa dọn trên thư mục thật.
+- [ ] Lấy ngược ảnh đã dọn về máy.
+- [ ] Quản lý nơi lưu theo kết nối: nối trước, chọn kho chính hay bản sao sau, chép giữa hai nơi bất kỳ. Đề xuất ở [docs/ket-noi.md](docs/ket-noi.md), chờ chốt.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
 

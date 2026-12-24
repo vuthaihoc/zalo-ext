@@ -57,8 +57,12 @@ export const closeDay = (day: string, ranBefore: string | undefined) => addDays(
 
 // ---- Bản sao ----
 
-export interface Copied { /** Lúc bắt đầu lượt chép gần nhất */ tried?: number; /** Số lần bắt đầu mà chưa lần nào xong */ tries?: number; /** Lần gần nhất chép đủ */ done?: number; /** Người dùng bấm Dừng */ stopped?: true }
+export interface Copied { /** Lúc bắt đầu lượt chép gần nhất */ tried?: number; /** Số lần bắt đầu mà chưa lần nào xong */ tries?: number; /** Lần gần nhất chép đủ */ done?: number; /** Người dùng bấm Dừng */ stopped?: true; /** Mọi thứ đổi trước lúc này đã sang bản sao: lúc bắt đầu lần gần nhất chép đủ */ seen?: number; /** Lần gần nhất xem lại toàn bộ hai nơi */ full?: number }
 const DAY = 24 * 60 * MINUTE;
+/** Mỗi tuần xem lại toàn bộ một lần. Trừ bớt nửa ngày để lượt hôm đó chạy sớm hơn tuần trước một chút thì vẫn tính */
+const WEEK = 7 * DAY - DAY / 2;
+/** Chỉ cần xem những gì đổi từ lúc nào. null là phải xem toàn bộ. Lùi lại một ngày, phòng khi đồng hồ của các máy lệch nhau */
+export const copySince = (now: number, s: Copied) => (s.seen && s.full && s.full <= now && now - s.full < WEEK ? Math.min(s.seen, now) - DAY : null);
 /** Chép hỏng thì thử lại sau từng này, rồi cứ 6 giờ một lần: ổ cứng rời có thể mấy ngày mới cắm lại */
 const COPY_RETRY = [10, 30, 120, 360].map((m) => m * MINUTE);
 /** Lúc tự chép sang bản sao, nếu không có lượt backup nào gọi trước. Bị ngắt giữa chừng thì chép tiếp sớm; bấm Dừng thì đợi tới hôm sau. */

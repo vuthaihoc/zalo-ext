@@ -288,7 +288,7 @@ export const loadPlace = async (): Promise<Main | null> => {
 };
 export const loadS3 = () => get<S3Config>("s3");
 /** Lần đếm dung lượng gần nhất, và của nơi lưu nào. Để ở đây vì mã nơi lưu có địa chỉ máy chủ S3, mã thư mục Drive */
-export type SavedUsed = Used & { place: string; at: number; /** Phần cũ nằm ở nơi khác nên không nằm trong số này */ away?: { since: string; label: string } };
+export type SavedUsed = Used & { place: string; at: number; /** Phần cũ nằm ở nơi khác nên không nằm trong số này */ away?: { since: string; label: string }; /** Đã dọn khỏi máy bao nhiêu */ cleaned?: { files: number; bytes: number; before: string; label: string } };
 export const loadUsed = async () => (await get<SavedUsed>("used")) ?? null;
 export const saveUsed = (u: SavedUsed) => put("used", u);
 /** Thư mục đã chọn trước khi chuyển sang nơi khác */

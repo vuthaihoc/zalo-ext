@@ -52,7 +52,7 @@ describe("phần cũ hơn tin Zalo đang có", () => {
   it("đếm từ mục lục đã cất khi chưa được đọc thư mục", () => {
     const row = (id: string, t: number) => ({ id, t, f: 0, k: "text" as const, s: "" });
     const saved = { v: 2 as const, people: [], days: { "2026-12-03": { at: "", rows: [row("5", at("2026-12-03", 8)), row("6", at("2026-12-03", 9))] }, "2026-12-01": { at: "", rows: [row("1", at("2026-12-01"))] } } };
-    expect(countCached(saved, { id: "6", ts: at("2026-12-03", 9) })).toEqual({ count: 2, from: "2026-12-01" });
-    expect(countCached(saved, { id: "1", ts: at("2026-12-01") })).toBeNull();
+    expect(countCached([saved], { id: "6", ts: at("2026-12-03", 9) })).toEqual({ count: 2, from: "2026-12-01" });
+    expect(countCached([saved], { id: "1", ts: at("2026-12-01") })).toBeNull();
   });
 });

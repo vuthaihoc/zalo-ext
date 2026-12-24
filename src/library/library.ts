@@ -14,6 +14,7 @@ import { isAway } from "../storage/reach.ts";
 import { exists, readJson, type Store } from "../storage/store.ts";
 import { monthOf, readPack, rehome, type Pack } from "./pack.ts";
 import type { Query } from "./query.ts";
+import { cacheKey, coverOf, partOf, readCovers, readYears, writeYears, yearOf, type Cover } from "./years.ts";
 
 type Shown = Pick<Media, "kind" | "status" | "path" | "name" | "width" | "height" | "size" | "duration">;
 /** Một tin trong mục lục. Tên trường ngắn vì có hàng trăm nghìn dòng. */
@@ -29,15 +30,15 @@ export interface Row {
   /** Nhãn dán: khoá trong stickers.json */
   n?: string;
 }
-/** Bản cất trong trình duyệt của một cuộc trò chuyện */
+/** Bản cất trong trình duyệt của một cuộc trò chuyện trong một năm, xem years.ts */
 export interface Saved { v: typeof VERSION; people: [string, string][]; days: Record<string, { at: string; rows: Row[] }> }
 export const VERSION = 2;
-export interface Cache { get(key: string): Promise<unknown>; put(key: string, value: Saved): Promise<void> }
+export interface Cache { get(key: string): Promise<unknown>; put(key: string, value: unknown): Promise<void>; drop?(key: string): Promise<void> }
 
-export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"] }
+export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"]; /** Những năm chưa mở, và vài điều đã biết về chúng. Ngày của những năm này có mặt trong days nhưng không có dòng nào */ asleep?: Map<string, Cover | null> }
 export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: { url: string; title?: string }; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
 export interface Loading { done: number; total: number }
-export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Những ngày chưa có chữ để tìm, vì đang nằm ở nơi giữ phần cũ. newest: ngày mới nhất trong số đó */ away?: { days: number; newest: string }; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null; /** Chữ và hình của nhãn dán */ stickers: Stickers | null }
+export interface Archive { store: Store; account: string; root: string; /** Lúc tạo kho, để không lẫn mục lục của kho khác */ createdAt?: string; /** Những năm mở sẵn với mọi cuộc */ years: Set<string>; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Những ngày chưa có chữ để tìm, vì đang nằm ở nơi giữ phần cũ. newest: ngày mới nhất trong số đó */ away?: { days: number; newest: string }; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null; /** Chữ và hình của nhãn dán */ stickers: Stickers | null }
 
 /** Đổi khi nội dung của ngày đó đổi */
 export const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
@@ -78,16 +79,26 @@ export function upgrade(kept: Omit<Saved, "v"> & { v: number }): Saved | null {
 
 /** Ngày có tin mà chữ chưa có trong máy: nằm ở nơi giữ phần cũ, và chưa có trong gói nào */
 const WAITING: Row[] = [];
+/** Ngày thuộc năm chưa mở: đọc được, chỉ là chưa cần tới */
+const ASLEEP: Row[] = [];
 function waiting(convs: Conv[]): Pick<Archive, "away"> {
   let days = 0, newest = "";
   for (const c of convs) for (const [day, rows] of c.days) if (rows === WAITING) { days++; if (day > newest) newest = day; }
   return { away: days ? { days, newest } : undefined };
 }
-/** Chỗ cất bản mục lục của một cuộc trong trình duyệt */
-export const cacheKey = (account: string, createdAt: string | undefined, dir: string) => `${account}/${createdAt ?? ""}/${dir}`;
+/** Mở sẵn tới chừng này tin, khoảng 100 MB bộ nhớ. Kho nhỏ hơn thì mở hết như thường */
+const BUDGET = 200_000;
+/** Mở sẵn những năm nào: năm mới nhất, rồi lùi dần tới khi đủ nhiều */
+function recent(infos: ConversationInfo[], budget: number) {
+  const n = new Map<string, number>(), out = new Set<string>();
+  for (const i of infos) for (const [day, d] of Object.entries(i.days)) n.set(yearOf(day), (n.get(yearOf(day)) ?? 0) + d.messages);
+  let sum = 0;
+  for (const y of [...n.keys()].sort().reverse()) { sum += n.get(y)!; if (out.size && sum > budget) break; out.add(y); }
+  return out;
+}
+/** Năm cuối của cuộc này luôn mở, để có tin mới nhất hiện dưới tên */
+const lastYear = (i: ConversationInfo) => Object.keys(i.days).reduce((a, d) => (yearOf(d) > a ? yearOf(d) : a), "");
 
-/** Một cuộc đang mở dở: đã biết cần những ngày nào, chưa đọc */
-interface Opening { info: ConversationInfo; key: string; dir: string; path: string; id: string; next: Saved; at: Map<string, number>; /** Trình duyệt chưa có, hoặc có bản cũ */ stale: string[]; /** Trong số đó, những ngày nằm ở nơi giữ phần cũ */ old: Set<string> }
 /** Lấy từ gói chữ những ngày đang cần của một cuộc. Trả về ngày nào không đọc được ở nơi cũ */
 function take(pack: Pack, key: string, want: Iterable<string>, info: ConversationInfo, people: Saved["people"], at: Map<string, number>, put: (day: string, rows: Row[]) => void) {
   const mine = pack.convs[key], kept = mine && upgrade({ v: pack.v, ...mine }), bad: string[] = [];
@@ -99,63 +110,111 @@ function take(pack: Pack, key: string, want: Iterable<string>, info: Conversatio
   return bad;
 }
 
-/** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. */
-export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive): Promise<Archive> {
+/** Mở một cuộc: cần những năm nào. had là bản đang mở, ngày nào không đổi thì dùng lại */
+interface Ask { info: ConversationInfo; key: string; dir: string; wanted: (year: string) => boolean; had?: Conv }
+/** Một cuộc đang mở dở: đã biết cần những ngày nào, chưa đọc hết */
+interface Opening extends Ask { path: string; base: string; people: Saved["people"]; at: Map<string, number>; rows: Map<string, Row[]>; asleep: NonNullable<Conv["asleep"]>; /** Trình duyệt chưa có, hoặc có bản cũ */ stale: string[]; /** Trong số đó, những ngày nằm ở nơi giữ phần cũ */ old: Set<string>; bad: Set<string> }
+async function load(x: Pick<Archive, "store" | "account" | "createdAt">, cache: Cache, asks: Ask[], tick: () => void): Promise<{ convs: Conv[]; broken: string[] }> {
+  const { store, account } = x, broken: string[] = [], opening: Opening[] = [], convs: Conv[] = [];
+  await lanes(12, asks, async (ask) => {
+    const { info: i, dir, had } = ask, people = (had?.people ?? []).map(([uid, name]): [string, string] => [uid, name]), at = new Map(people.map(([uid], n) => [uid, n]));
+    const o: Opening = { ...ask, path: `${account}/conversations/${dir}`, base: cacheKey(account, x.createdAt, dir), people, at, rows: new Map(), asleep: new Map(), stale: [], old: new Set(), bad: new Set() }, want: string[] = [];
+    for (const [day, d] of Object.entries(i.days)) {
+      const y = yearOf(day), rows = had?.days.get(day), was = had?.info.days[day];
+      if (!ask.wanted(y)) o.asleep.set(y, null);
+      else if (rows && rows !== WAITING && rows !== ASLEEP && was && stampOf(was) === stampOf(d)) o.rows.set(day, rows);
+      else want.push(day);
+    }
+    if (want.length) {
+      const parts = await readYears(cache, o.base, new Set(want.map(yearOf))).catch(() => new Map<string, Saved>());
+      for (const day of want) { const part = parts.get(yearOf(day)), have = part?.days[day]; if (have?.at === stampOf(i.days[day]!)) o.rows.set(day, rehome(have.rows, part!.people, people, at)); else o.stale.push(day); }
+      o.stale.sort();
+      if (o.stale.length) o.old = (await store.oldDays?.(o.path, o.stale)) ?? o.old;
+    }
+    if (o.asleep.size) { const covers = await readCovers(cache, o.base).catch(() => null); for (const y of o.asleep.keys()) o.asleep.set(y, covers?.[y] ?? had?.asleep?.get(y) ?? null); }
+    opening.push(o);
+  });
+
+  // Ngày cũ nằm ở nơi khác thì lấy chữ từ gói theo tháng, không đọc từng ngày. Gói chưa có thì để đó, gather.ts lập dần ở nền
+  const months = [...new Set(opening.flatMap((o) => [...o.old].map(monthOf)))].sort().reverse();
+  await lanes(4, months, async (month) => {
+    const pack = await readPack(store, account, month).catch(() => null);
+    if (pack) for (const o of opening) for (const day of take(pack, o.key, [...o.old].filter((d) => monthOf(d) === month), o.info, o.people, o.at, (day, rows) => void o.rows.set(day, rows))) o.bad.add(day);
+  });
+
+  await lanes(12, opening, async (o) => {
+    const { info: i, key, dir, had, rows, asleep, people, at } = o, wait = new Set<string>(), failed = new Set<string>();
+    for (const day of o.bad) broken.push(`${dir}/${day}.json`);
+    await lanes(8, o.stale.filter((d) => !rows.has(d) && !o.bad.has(d)), async (day) => {
+      if (o.old.has(day)) return void wait.add(day);
+      try {
+        const f = await readJson<DayFile>(store, `${o.path}/${yearOf(day)}/${day}.json`);
+        if (f) rows.set(day, rowsOf(f, people, at));
+      } catch (e) {
+        if (isAway(e)) wait.add(day); else { failed.add(yearOf(day)); broken.push(`${dir}/${day}.json`); }
+      }
+    });
+    // Năm nào vừa đọc thêm được gì thì cất lại cả năm đó
+    const fresh = new Set(o.stale.filter((d) => rows.has(d)).map(yearOf)), parts = new Map([...fresh].filter((y) => !failed.has(y)).map((y) => [y, partOf([...rows].filter(([d]) => yearOf(d) === y).map(([d, r]) => [d, stampOf(i.days[d]!), r]), people)]));
+    await writeYears(cache, o.base, parts).catch(() => {}); // hết chỗ thì lần sau đọc lại, không sao
+    // Ngày chưa có chữ vẫn có mặt, chỉ là chưa có dòng nào: vẫn thấy trong lịch, bấm vào thì đọc thẳng ngày đó
+    const days = new Map(Object.keys(i.days).sort().flatMap((d): [string, Row[]][] => { const r = rows.get(d) ?? (asleep.has(yearOf(d)) ? ASLEEP : wait.has(d) ? WAITING : null); return r ? [[d, r]] : []; }));
+    convs.push(had && !o.stale.length && had.days.size === days.size && [...days].every(([d, r]) => had.days.get(d) === r) ? { ...had, info: i, name: i.name, asleep } : { dir, key, info: i, people, name: i.name, type: i.type, days, asleep });
+    tick();
+  });
+  return { convs, broken };
+}
+
+/** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. budget: mở sẵn nhiều nhất chừng này tin */
+export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive, budget = BUDGET): Promise<Archive> {
   const root = `${account}/`, [info, folders, avatars, stickers] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null), readJson<Avatars>(store, avatarsPath(root)).catch(() => null), readJson<Stickers>(store, stickersPath(root)).catch(() => null)]);
-  const broken: string[] = [], convs: Conv[] = [], opening: Opening[] = [];
-  const dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
+  const missed: string[] = [], found: Pick<Ask, "info" | "key" | "dir">[] = [], dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
   const tick = () => { step.done++; onStep({ ...step }); };
   onStep(step);
   await store.peek?.(dirs.map(([, dir]) => `${root}conversations/${dir}`));
   await lanes(12, dirs, async ([key, dir]) => {
     try {
-      const path = `${root}conversations/${dir}`, i = await readJson<ConversationInfo>(store, `${path}/info.json`);
-      if (i) return void opening.push(await begin(i, key, dir, path));
-    } catch { broken.push(`${dir}/info.json`); }
+      const i = await readJson<ConversationInfo>(store, `${root}conversations/${dir}/info.json`);
+      if (i) return void found.push({ info: i, key, dir });
+    } catch { missed.push(`${dir}/info.json`); }
     tick();
   });
-
-  async function begin(i: ConversationInfo, key: string, dir: string, path: string): Promise<Opening> {
-    const id = cacheKey(account, info?.createdAt, dir), kept = await cache.get(id).catch(() => null) as Saved | null | undefined, usable = kept && upgrade(kept);
-    const people: [string, string][] = usable?.people ?? [], next: Saved = { v: VERSION, people, days: {} }, stale: string[] = [];
-    for (const [day, d] of Object.entries(i.days)) {
-      const have = usable?.days[day];
-      if (have?.at === stampOf(d)) next.days[day] = have; else stale.push(day);
-    }
-    return { info: i, key, dir, path, id, next, at: new Map(people.map(([uid], n) => [uid, n])), stale: stale.sort(), old: (await store.oldDays?.(path, stale)) ?? new Set() };
-  }
-
-  // Ngày cũ nằm ở nơi khác thì lấy chữ từ gói theo tháng, không đọc từng ngày. Gói chưa có thì để đó, gather.ts lập dần ở nền
-  const months = [...new Set(opening.flatMap((o) => [...o.old].map(monthOf)))].sort().reverse(), lost = new Map<Opening, string[]>();
-  await lanes(4, months, async (month) => {
-    const pack = await readPack(store, account, month).catch(() => null);
-    if (pack) for (const o of opening) {
-      const bad = take(pack, o.key, [...o.old].filter((d) => monthOf(d) === month), o.info, o.next.people, o.at, (day, rows) => { o.next.days[day] = { at: stampOf(o.info.days[day]!), rows }; });
-      if (bad.length) lost.set(o, [...(lost.get(o) ?? []), ...bad]);
-    }
-  });
-
-  await lanes(12, opening, async (o) => { convs.push(await finish(o)); tick(); });
-  async function finish({ info: i, key, dir, path, id, next, at, stale, old }: Opening): Promise<Conv> {
-    const had = before?.byKey.get(key), bad = new Set(lost.get(opening.find((o) => o.key === key)!)), wait: string[] = [];
-    for (const day of bad) broken.push(`${dir}/${day}.json`);
-    let failed = false;
-    await lanes(8, stale.filter((d) => !next.days[d] && !bad.has(d)), async (day) => {
-      if (old.has(day)) return void wait.push(day);
-      try {
-        const f = await readJson<DayFile>(store, `${path}/${day.slice(0, 4)}/${day}.json`);
-        if (f) next.days[day] = { at: stampOf(i.days[day]!), rows: rowsOf(f, next.people, at) };
-      } catch (e) {
-        if (isAway(e)) wait.push(day); else { failed = true; broken.push(`${dir}/${day}.json`); }
-      }
-    });
-    if (stale.length > wait.length + bad.size && !failed) await cache.put(id, next).catch(() => {}); // hết chỗ thì lần sau đọc lại, không sao
-    if (had && !stale.length) return { ...had, info: i, name: i.name };
-    // Ngày chưa có chữ vẫn có mặt, chỉ là chưa có dòng nào: vẫn thấy trong lịch, bấm vào thì đọc thẳng ngày đó
-    return { dir, key, info: i, people: next.people, name: i.name, type: i.type, days: new Map([...Object.keys(next.days), ...wait].sort().map((d) => [d, next.days[d]?.rows ?? WAITING])) };
-  }
+  const years = recent(found.map((f) => f.info), budget), createdAt = info?.createdAt;
+  const { convs, broken } = await load({ store, account, createdAt }, cache, found.map((f): Ask => {
+    const had = before?.byKey.get(f.key), last = lastYear(f.info), open = new Set(had && [...had.days.keys()].map(yearOf).filter((y) => !had.asleep?.has(y)));
+    return { ...f, had, wanted: (y) => years.has(y) || y === last || open.has(y) };
+  }), tick);
   convs.sort(byNewest);
-  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, ...waiting(convs), folders, avatars, stickers };
+  return { store, account, root, createdAt, years, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken: [...missed, ...broken], ...waiting(convs), folders, avatars, stickers };
+}
+
+/** Cần những năm nào của những cuộc nào */
+export type Needed = (c: Conv, year: string) => boolean;
+/** Năm mới nhất đang cần mà chưa mở */
+export function hungry(a: Archive, need: Needed): string | undefined {
+  let newest: string | undefined;
+  for (const c of a.convs) for (const y of c.asleep?.keys() ?? []) if ((!newest || y > newest) && need(c, y)) newest = y;
+  return newest;
+}
+const swap = (a: Archive, changed: Map<string, Conv>, broken = a.broken): Archive => { const convs = a.convs.map((c) => changed.get(c.key) ?? c); return { ...a, broken, convs, byKey: new Map(convs.map((c) => [c.key, c])), ...waiting(convs) }; };
+/** Đọc thêm những năm đang cần vào bộ nhớ. Không đổi gì trên bản cũ. */
+export async function wake(a: Archive, cache: Cache, need: Needed): Promise<Archive> {
+  const asks = a.convs.filter((c) => [...(c.asleep?.keys() ?? [])].some((y) => need(c, y))).map((c): Ask => ({ info: c.info, key: c.key, dir: c.dir, had: c, wanted: (y) => !c.asleep?.has(y) || need(c, y) }));
+  if (!asks.length) return a;
+  const { convs, broken } = await load(a, cache, asks, () => {});
+  return swap(a, new Map(convs.map((c) => [c.key, c])), [...new Set([...a.broken, ...broken])]);
+}
+/** Bỏ khỏi bộ nhớ những năm không mở sẵn mà cũng không còn cần. Trong trình duyệt vẫn còn nên mở lại rất nhanh. */
+export function doze(a: Archive, need: Needed): Archive {
+  const changed = new Map<string, Conv>();
+  for (const c of a.convs) {
+    const last = lastYear(c.info), idle = new Set([...c.days.keys()].map(yearOf).filter((y) => !a.years.has(y) && y !== last && !c.asleep?.has(y) && !need(c, y)));
+    if (!idle.size) continue;
+    const asleep = new Map(c.asleep);
+    for (const y of idle) asleep.set(y, coverOf([...c.days].filter(([d]) => yearOf(d) === y).map(([, r]) => r), c.people));
+    changed.set(c.key, { ...c, asleep, days: new Map([...c.days].map(([d, r]) => [d, idle.has(yearOf(d)) ? ASLEEP : r])) });
+  }
+  return changed.size ? swap(a, changed) : a;
 }
 
 /** Vừa có thêm gói chữ của mấy tháng này: điền vào những ngày đang thiếu. Không đổi gì trên bản cũ. */
@@ -172,9 +231,7 @@ export async function addWords(a: Archive, months: string[]): Promise<Archive> {
       changed.set(c.key, { ...now, people, days });
     }
   }
-  if (!changed.size) return a;
-  const convs = a.convs.map((c) => changed.get(c.key) ?? c);
-  return { ...a, broken, convs, byKey: new Map(convs.map((c) => [c.key, c])), ...waiting(convs) };
+  return changed.size ? swap(a, changed, broken) : a;
 }
 
 /** Giống hệt thì giữ đối tượng cũ, để giao diện không phải vẽ lại */
@@ -192,12 +249,13 @@ export async function refreshArchive(a: Archive, dirs: string[], around: boolean
     const people = (old?.people ?? []).map(([uid, name]): [string, string] => [uid, name]), at = new Map(people.map(([uid], n) => [uid, n])), days = new Map(old?.days), had = old?.info.days ?? {};
     const stamps = { ...info.days };
     await lanes(8, Object.keys(info.days).filter((d) => !had[d] || stampOf(had[d]) !== stampOf(info.days[d]!)).sort(), async (day) => {
+      if (old?.asleep?.has(yearOf(day))) return void days.set(day, ASLEEP); // lúc mở năm đó ra sẽ đọc
       const f = await readJson<DayFile>(a.store, `${path}/${day.slice(0, 4)}/${day}.json`).catch(() => null);
       if (f) days.set(day, rowsOf(f, people, at));
       // Chưa đọc được thì giữ dấu cũ, để lần sau biết là còn phải đọc
       else if (had[day]) stamps[day] = had[day]; else delete stamps[day];
     });
-    changed.set(key, { dir, key, info: { ...info, days: stamps }, people, name: info.name, type: info.type, days: new Map([...days].sort(([x], [y]) => (x < y ? -1 : 1))) });
+    changed.set(key, { dir, key, info: { ...info, days: stamps }, people, name: info.name, type: info.type, days: new Map([...days].sort(([x], [y]) => (x < y ? -1 : 1))), asleep: old?.asleep });
   });
   const [folders, avatars, stickers] = around ? await Promise.all([readJson<Folders>(a.store, foldersPath(a.root)).catch(() => null), readJson<Avatars>(a.store, avatarsPath(a.root)).catch(() => null), readJson<Stickers>(a.store, stickersPath(a.root)).catch(() => null)]) : [null, null, null];
   const next = { folders: fresher(a.folders, folders), avatars: fresher(a.avatars, avatars), stickers: fresher(a.stickers, stickers) };

@@ -21,6 +21,7 @@ class Raw implements ListedStore {
   async has(p: string) { return !!this.map.get(p)?.data.size; }
   async list(dir: string) { this.before("list", dir); const at = dir && `${dir}/`; return [...new Set([...this.map.keys()].filter((k) => k.startsWith(at)).map((k) => k.slice(at.length).split("/")[0]!))]; }
   async files(dir: string) { const at = dir && `${dir}/`; return [...this.map].filter(([k]) => k.startsWith(at)).map(([path, f]) => ({ path, size: f.data.size, mark: f.mark })); }
+  async stat(p: string) { const f = this.map.get(p); return f ? { path: p, size: f.data.size, mark: f.mark } : null; }
   peeked: string[][] = [];
   async peek(dirs: string[]) { this.peeked.push(dirs); }
 }
@@ -40,6 +41,8 @@ describe("Kho mã hoá", () => {
     expect((await s.read("999/media/images/a.jpg"))!.type).toBe("image/jpeg");
     expect((await s.list("")).sort()).toEqual(["999", "_logs"]); expect((await s.list("999")).sort()).toEqual(["conversations", "media", "rong"]); expect(await s.list("999/conversations")).toEqual(["g_1__nhom-gia-dinh"]); expect(await s.list("khong-co")).toEqual([]);
     expect((await s.files("999")).map(({ path, size }) => [path, size]).sort()).toEqual([[path, 25], ["999/media/images/a.jpg", 3], ["999/rong", 0]]);
+    for (const f of await s.files("999")) expect(await s.stat(f.path)).toEqual(f);
+    expect(await s.stat("999/khong-co")).toBeNull();
     const seen = [...raw.map.keys()].filter((p) => p !== KEY_FILE).join("\n") + (await Promise.all([...raw.map].filter(([p]) => p !== KEY_FILE).map(([, f]) => f.data.text()))).join("\n");
     for (const word of ["999", "conversations", "nhom", "2026", "json", "tiền", "media", "logs"]) expect(seen).not.toContain(word);
   });
@@ -61,7 +64,7 @@ describe("Kho mã hoá", () => {
   it("chuyển tiếp peek bằng tên đã mã hoá; kho không có has và peek thì lớp bọc cũng không có", async () => {
     await s.peek!(["999/conversations/g_1__nhom"]);
     expect(raw.peeked[0]![0]!.split("/").map((n) => openName(k, n))).toEqual(["999", "conversations", "g_1__nhom"]);
-    const bare: ListedStore = { read: (p) => raw.read(p), write: (p, d) => raw.write(p, d), list: (d) => raw.list(d), files: (d) => raw.files(d) }, over = new SealedStore(bare, k, file);
+    const bare: ListedStore = { read: (p) => raw.read(p), write: (p, d) => raw.write(p, d), list: (d) => raw.list(d), files: (d) => raw.files(d), stat: (p) => raw.stat(p) }, over = new SealedStore(bare, k, file);
     expect([over.has, over.peek]).toEqual([undefined, undefined]);
     await over.write("999/a", "1"); expect(await exists(over, "999/a")).toBe(true); expect(await exists(over, "999/b")).toBe(false);
   });
@@ -143,7 +146,7 @@ describe("Cả hệ thống chạy trên kho mã hoá", () => {
 
   it("Thư viện mở và tìm được", async () => {
     const w = world(); await w.run("today", {}, { store: s });
-    const m = new Map<string, Saved>(), cache: Cache = { get: async (p) => m.get(p), put: async (p, v) => void m.set(p, v) };
+    const m = new Map<string, Saved>(), cache: Cache = { get: async (p) => m.get(p), put: async (p, v) => void m.set(p, v as Saved) };
     const book = await openArchive(new SealedStore(raw, k, file), "999", cache, () => {});
     expect(search(book, "messages", parseQuery("tien dien")).map((h) => h.row.id)).toEqual(["7000000000001"]);
   });
@@ -163,7 +166,7 @@ describe("Cả hệ thống chạy trên kho mã hoá", () => {
     const plain = new Raw(), w = world(); await w.run("today", {}, { store: plain }); plain.set("_logs/1.jsonl", "log"); plain.set("999/media/videos/v.mp4", new Uint8Array(200_000).fill(3));
     const second = new Raw(), out = new Raw(), steps: [ListedStore, ListedStore, Raw][] = [[plain, s, raw], [s, new SealedStore(second, other, otherFile), second], [new SealedStore(second, other, otherFile), out, out]];
     for (const [from, to, disk] of steps) {
-      const rows = new Map<string, Row>(), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => void rows.set(p, { ...r }), clear: async () => rows.clear() };
+      const rows = new Map<string, Row>(), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => void rows.set(p, { ...r }), putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, { ...r }); }, clear: async () => rows.clear() };
       const go = (signal = new AbortController().signal) => move({ from, to, ledger, log: () => {}, signal, onProgress: () => {} });
       const stop = new AbortController(); let n = 0; disk.before = (what) => { if (what === "write" && ++n === 4) stop.abort(); };
       expect((await go(stop.signal)).outcome).toBe("stopped"); disk.before = () => {};
@@ -182,7 +185,7 @@ describe("Cả hệ thống chạy trên kho mã hoá", () => {
     // Khoá thứ hai rút ngắn hơn nữa, như thư mục trên Windows
     const tight = await lockCode(OTHER, "sông núi biển trời", 63, LIGHT), steps: [ListedStore, ListedStore, Raw][] = [[plain, s, raw], [s, new SealedStore(second, other, tight), second], [new SealedStore(second, other, tight), out, out]];
     for (const [from, to, disk] of steps) {
-      const rows = new Map<string, Row>(), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => void rows.set(p, { ...r }), clear: async () => rows.clear() };
+      const rows = new Map<string, Row>(), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => void rows.set(p, { ...r }), putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, { ...r }); }, clear: async () => rows.clear() };
       const go = () => move({ from, to, ledger, log: () => {}, signal: new AbortController().signal, onProgress: () => {} });
       expect(await go()).toMatchObject({ outcome: "done", failed: [], totalFiles: 5 });
       disk.writes = []; expect(await go()).toMatchObject({ outcome: "done", failed: [] }); expect(disk.writes).toEqual([]);

@@ -16,7 +16,7 @@ Bản sao phải nằm ở chỗ khác kho chính: extension không cho đặt t
 
 ## Hai bên có giống nhau không
 
-**Chép xong thì mọi file kho chính có, bản sao cũng có và giống hệt.** Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại, kể cả khi kho chính không còn. Extension không xoá gì ở cả hai nơi.
+**Chép xong thì mọi file kho chính có, bản sao cũng có và giống hệt.** Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại, kể cả khi kho chính không còn. Extension không bao giờ xoá gì ở bản sao; ở kho chính thì chỉ xoá khi bạn tự bấm [Dọn máy](#dọn-máy-cho-nhẹ).
 
 | Kho chính | Khi chép |
 |---|---|
@@ -28,31 +28,43 @@ Bản sao phải nằm ở chỗ khác kho chính: extension không cho đặt t
 
 Vì vậy, muốn bỏ hẳn một tin thì phải bỏ ở cả hai nơi. Chỉ sửa file ở kho chính thì lần chép sau tin đó được bù lại.
 
-Vài chỗ hai bên khác nhau: nhật ký (`_logs`) và mục lục của phần cũ (`_index`) không được chép; giữa hai lần chép thì bản sao có thể chậm tới một ngày; bản sao mã hoá thì giống ở nội dung khi mở ra; và file bạn sửa tay thành sai định dạng thì để yên cả hai bên.
+Vài chỗ hai bên khác nhau: nhật ký (`_logs`) và thư mục `_index` không được chép; giữa hai lần chép thì bản sao có thể chậm tới một ngày; bản sao mã hoá thì giống ở nội dung khi mở ra; và file bạn sửa tay thành sai định dạng thì để yên cả hai bên.
 
 Gặp trường hợp cuối thì xem lại kho chính trước: có thể ổ đĩa chưa cắm, hoặc đang trỏ nhầm thư mục. Nếu bạn chủ ý xoá bớt thì bấm **Vẫn chép tiếp**.
 
-**Thư viện chỉ đọc kho chính**, nên thứ gì chỉ còn ở bản sao thì chưa hiện ra, trừ khi bạn đã chọn để phần cũ ở lại đó như ở mục dưới. Muốn xem thì dùng bản sao làm kho chính. Chưa có cách lấy riêng phần thiếu về lại kho chính.
+**Thư viện chỉ đọc kho chính**, nên thứ gì chỉ còn ở bản sao thì chưa hiện ra, trừ phần cũ bạn để lại đó khi đổi kho và những ảnh đã dọn khỏi máy. Muốn xem thì dùng bản sao làm kho chính. Chưa có cách lấy riêng phần thiếu về lại kho chính.
 
 Nối vào một nơi đã có backup từ trước cũng theo luật này.
+
+**Mỗi ngày chỉ xem phần vừa đổi, mỗi tuần xem lại toàn bộ một lần.** Nhờ vậy kho nhiều năm vẫn chép nhanh. Nếu bạn tự sửa hay chép tay file vào kho chính thì lượt mỗi tuần mới thấy; bấm **Chép ngay** để xem lại toàn bộ luôn.
+
+## Bản sao bị mất file
+
+Lượt xem lại mỗi tuần cũng kiểm tra bản sao. File nào kho chính còn thì được chép lại, không phải làm gì. File nào chỉ bản sao có mà nay mất thì có thông báo và dòng đỏ ở khung Bản sao, ghi mất bao nhiêu file, gửi từ ngày nào đến ngày nào.
+
+- **Google Drive:** mở Thùng rác của Drive rồi khôi phục. Google [xoá hẳn sau 30 ngày](https://support.google.com/drive/answer/2375102).
+- **S3:** khôi phục được nếu bucket có bật versioning từ trước.
+- **Thư mục:** xem Thùng rác của máy, hoặc bản lưu khác của ổ đĩa đó.
+
+Lấy lại xong thì bấm **Xem lại**. Không lấy lại được, hoặc bạn chủ ý xoá, thì bấm **Không cần nữa** để thôi nhắc.
 
 ## Đổi kho chính mà vẫn dùng tiếp nơi cũ
 
 Ví dụ đang lưu trên Google Drive, nay muốn kho chính nằm trên máy cho nhanh. Vào **Cài đặt → Nơi lưu → Đổi nơi lưu**, chọn thư mục, rồi chọn một trong hai cách:
 
-| | Để phần cũ ở lại Google Drive | Chép hết sang thư mục |
+| | Để nguyên ở đó, không chép | Chép hết sang thư mục |
 |---|---|---|
 | Lúc đổi | Nhanh, chỉ đọc danh sách ngày của từng cuộc | Kho lớn thì mất vài giờ |
 | Chỗ trên máy | Gần như không tốn | Bằng cả kho cũ |
 | Tin mới | Lưu ở máy, mỗi ngày chép sang Drive | Như bên |
 | Xem tin cũ | Đọc từ Drive, cần có mạng | Đọc từ máy |
-| Phần cũ có mấy bản | **Một**, ở Drive | Hai, nếu để tích ô **Giữ Google Drive làm bản sao** |
+| Tin cũ có mấy bản | **Một**, ở Drive | Hai, nếu để tích ô **Giữ Google Drive làm bản sao** |
 
-Cách nào thì những gì đang có trên Drive cũng được dùng tiếp, không phải tải lên lại. Muốn bỏ hết đồ cũ thì bấm **Bắt đầu kho trống**.
+Cách nào thì những gì đang có trên Drive cũng được dùng tiếp, không phải tải lên lại. Muốn bắt đầu lại từ đầu thì chọn **Không dùng tin cũ nữa**: Thư viện không còn thấy tin cũ, còn những gì ở Drive vẫn nguyên.
 
-Khi để phần cũ ở lại:
+Khi để nguyên tin cũ ở đó:
 
-- **Đừng xoá thư mục đó trên Drive.** Phần cũ chỉ có một bản ở đấy, giống như trước khi đổi.
+- **Đừng xoá thư mục đó trên Drive.** Tin cũ chỉ có một bản ở đấy, giống như trước khi đổi.
 - Không gỡ hay thay được bản sao này. Muốn dùng nơi khác thì bấm **Dùng làm kho chính** trước, rồi thêm bản sao mới.
 - Tin tới muộn cho một ngày cũ thì extension đọc ngày đó về, gộp rồi ghi vào máy. Mất mạng thì để lại cho lượt sau, không ghi bản thiếu.
 - Tìm được cả trong tin cũ, kể cả lúc mất mạng: chữ của tin cũ được gói theo tháng và cất ở kho chính, ngay sau khi đổi. Máy chưa từng mở Thư viện thì phải đọc chữ đó từ Drive một lần ở nền; trong lúc đợi, Thư viện ghi rõ đang tìm được từ ngày nào.
@@ -61,6 +73,19 @@ Khi để phần cũ ở lại:
 - Đang có bản sao rồi, hoặc vừa bật mã hoá cho nơi mới, thì không có cách này.
 
 Vì sao làm như vậy và những bước sau: [muc-luc.md](muc-luc.md).
+
+## Dọn máy cho nhẹ
+
+Dùng khi kho chính là thư mục trên máy và bản sao đã chép xong. Vào **Dung lượng → Dọn máy**, chọn giữ lại 3 tháng, 6 tháng, 1 năm hay 2 năm gần nhất, xem trước số file và dung lượng, rồi bấm **Xoá khỏi máy**.
+
+- **Chỉ xoá ảnh, video, tin thoại và tệp** cũ hơn mốc đã chọn, và chỉ ở thư mục trên máy. Tin nhắn, ảnh đại diện, nhãn dán vẫn ở lại. Bản sao không bị đụng tới.
+- **So trước khi xoá.** Extension chép và xem lại toàn bộ hai nơi trước, rồi so từng file với bản sao. File nào không giống hệt thì để lại, và lần sau chép lại. Bản sao có bật mã hoá, hoặc file trên 32 MB ở S3, thì phải tải về mới so được, nên lâu và có thể tốn phí tải.
+- **Dọn xong thì những file đó chỉ còn một bản**, ở bản sao. Thư viện vẫn hiện, đọc từ đó nên cần có mạng, hoặc phải cắm ổ cứng rời.
+- Từ đó không gỡ hay thay được bản sao này nữa, như khi để phần cũ ở lại.
+- File xoá đi không nằm trong Thùng rác của máy. Nếu thư mục này đang được Google Drive for desktop, Dropbox hay chương trình tương tự đồng bộ thì bản ở đó cũng bị xoá theo.
+- Bấm **Dừng** lúc nào cũng được; phần chưa dọn còn nguyên.
+
+Chưa có nút lấy ngược ảnh đã dọn về máy. Cần thì mở bản sao mà chép tay về đúng chỗ.
 
 ## Kho chính hỏng
 

@@ -191,7 +191,7 @@ describe("Kho Google Drive", () => {
     const from = open(newKnown());
     g.put("goc2", { name: "Moi", mimeType: "application/vnd.google-apps.folder" });
     for (const [p, d] of Object.entries(files)) await from.write(p, d);
-    const to = new DriveStore("goc2", token(), undefined, wait), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => { rows.set(p, r); }, clear: async () => rows.clear() };
+    const to = new DriveStore("goc2", token(), undefined, wait), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => { rows.set(p, r); }, putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, r); }, clear: async () => rows.clear() };
     expect(await move({ from: s, to, ledger, log: () => {}, signal: new AbortController().signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [], files: 4 });
     for (const [p, d] of Object.entries(files)) expect(g.text(`Moi/${p}`)).toBe(d);
   });

@@ -2,7 +2,8 @@ import type { ErrorCode } from "../core/errors.ts";
 import type { Overrides } from "../core/rules.ts";
 import type { Account, ZaloConversation } from "../core/types.ts";
 import type { Copied, Tried } from "../core/schedule.ts";
-import type { MirrorReport } from "../engine/mirror.ts";
+import type { CleanReport } from "../engine/clean.ts";
+import type { MirrorReport, Near } from "../engine/mirror.ts";
 import type { MoveProgress, MoveReport } from "../engine/move.ts";
 import type { Only, Progress, Reach, RunKind, RunReport, Settings } from "../engine/types.ts";
 import type { GatherProgress, GatherReport } from "../library/gather.ts";
@@ -16,12 +17,12 @@ export type ToBackground =
   | { to: "bg"; type: "move"; /** Chỉ chép ra, vẫn dùng nơi cũ: xuất bản thường từ kho mã hoá */ keep?: true }
   /** place: tên nơi mới, chỉ có khi đã chuyển xong */
   | { to: "bg"; type: "moved"; report: MoveReport; place?: { name: string; always: true | null } }
-  /** Người dùng bảo chép sang bản sao ngay. force: kho chính đang thiếu nhiều file mà vẫn chép */
-  | { to: "bg"; type: "copy"; force?: true }
+  /** Người dùng bảo chép sang bản sao ngay. clean: chép xong thì dọn khỏi máy những gì gửi trước ngày này. force: kho chính đang thiếu nhiều file mà vẫn chép. forget: đã biết bản sao mất những file cũ nào */
+  | { to: "bg"; type: "copy"; force?: true; forget?: true; clean?: string }
   /** stop: người dùng bấm Dừng. halt: sắp đổi kho chính hoặc bản sao, trả lời khi đã dừng hẳn */
   | { to: "bg"; type: "copy-stop" | "copy-halt" }
   | { to: "bg"; type: "copying"; copying: Copying }
-  | { to: "bg"; type: "copied"; report: MirrorReport }
+  | { to: "bg"; type: "copied"; report: MirrorReport; cleaned?: CleanReport }
   /** Thư viện thấy tin cũ còn chưa có chữ để tìm. hand: người dùng vừa bấm */
   | { to: "bg"; type: "words"; hand?: true }
   | { to: "bg"; type: "words-stop" }
@@ -48,7 +49,7 @@ export type ToBackground =
 /** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true. saved: Live mode vừa ghi thêm vào cuộc nằm ở thư mục này; dir rỗng là vừa xong một gói, ảnh đại diện và cách xếp có thể đã đổi */
 export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "saved"; account: string; dir: string } | { to: "pages"; type: "words"; account: string; /** Tháng vừa có chữ để tìm */ month: string } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
 
-export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; keep?: true; log: boolean; version: string } | { to: "offscreen"; type: "copy"; force?: true; log: boolean; version: string } | { to: "offscreen"; type: "words"; /** Mở lại từng gói ra xem */ check?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" | "copy-stop" | "copy-halt" | "words-stop" } | ToLive;
+export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; keep?: true; log: boolean; version: string } | { to: "offscreen"; type: "copy"; force?: true; forget?: true; clean?: string; /** Chỉ xem phần vừa đổi */ near?: Near; log: boolean; version: string } | { to: "offscreen"; type: "words"; /** Mở lại từng gói ra xem */ check?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" | "copy-stop" | "copy-halt" | "words-stop" } | ToLive;
 /** live: ghi một gói nhỏ, xong thì trả lời LiveReply. rest: hết theo dõi, dừng gói đang dở và ghi nốt nhật ký. running: có lượt backup hoặc chuyển kho đang chạy không. mirroring: có đang chép sang bản sao không. gathering: có đang lấy chữ của tin cũ không */
 export type ToLive = { to: "offscreen"; type: "live"; target: Target; account: Account; batch: Batch; settings: Settings; rules: Overrides; version: string } | { to: "offscreen"; type: "rest" | "running" | "mirroring" | "gathering" };
 export type LiveReply = BatchResult;
@@ -89,7 +90,9 @@ export interface Job { kind: RunKind | "move"; only?: Only; startedAt: number; s
 /** Lần chuyển kho gần nhất. report là null khi đang chạy hoặc bị tắt giữa chừng. Nằm ở storage.local.move, người dùng xem xong thì xoá */
 export interface MoveState { from: string; to: string; startedAt: number; report: MoveReport | null; /** Chỉ chép ra, không chuyển */ keep?: true; /** Nơi cũ ở lại làm bản sao */ stay?: true; /** Phần cũ không chép sang, nằm lại ở nơi cũ. Số file trong report là số cuộc trò chuyện */ leave?: true }
 /** Đang chép sang bản sao. Chạy song song với backup nên không nằm trong Job. Nằm ở storage.session.copying */
-export interface Copying { startedAt: number; stopping?: true; progress: MoveProgress | null }
+export interface Copying { startedAt: number; stopping?: true; /** Chép xong thì dọn máy. true khi đang chép, "now" khi đang dọn, tiến độ lúc đó là của việc dọn */ cleaning?: true | "now"; progress: MoveProgress | null }
+/** Lần dọn máy gần nhất. Nằm ở storage.local.cleaned */
+export type CleanedState = CleanReport & { at: number };
 /** Đang lấy chữ của tin cũ về để tìm. Nằm ở storage.session.wording */
 export interface Wording { startedAt: number; stopping?: true; progress: GatherProgress | null }
 /** Lần lấy chữ gần nhất chưa xong. Xong rồi thì không có. Nằm ở storage.local.words */
@@ -99,7 +102,7 @@ export interface CopyState extends Copied {
   /** Lúc thêm bản sao */
   at: number;
   /** Số đo của lần gần nhất chép đủ */
-  last?: Pick<MirrorReport, "totalFiles" | "totalBytes" | "opened" | "held" | "left" | "failed"> & Partial<Pick<MirrorReport, "mended">>;
+  last?: Pick<MirrorReport, "totalFiles" | "totalBytes" | "opened" | "held" | "left" | "failed"> & Partial<Pick<MirrorReport, "mended" | "healed" | "lost">>;
   /** Lần gần nhất không chép được. wait: còn chừng này file đợi chép */
   error?: NonNullable<MirrorReport["error"]> & { wait: number };
   /** Lúc báo ra ngoài gần nhất, để không báo đi báo lại */

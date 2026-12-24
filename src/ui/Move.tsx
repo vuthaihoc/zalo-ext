@@ -2,7 +2,7 @@ import { useState } from "react";
 import { send, type Job, type MoveState } from "../app/messages.ts";
 import { accountsOf } from "../engine/move.ts";
 import { openLedger } from "../storage/ledger.ts";
-import { loadAway } from "../storage/reach.ts";
+import { loadBeyond } from "../storage/reach.ts";
 import { loadCopy, loadNext, loadSpot, placeOf, saveNext, sameSpot, tooClose, type Next, type Spot } from "../storage/place.ts";
 import { messageOf } from "../core/errors.ts";
 import { number } from "./hooks.ts";
@@ -41,7 +41,7 @@ export async function survey(now: Spot, next: Next): Promise<Change> {
   // Vừa bật mã hoá thì không giữ bản thường làm bản sao, vì như vậy vẫn còn nguyên một bản đọc được
   const stay = !(await loadCopy()) && !(next.seal && !now.seal) && !(await tooClose(next, now)), change: Change = { now, next, any: true, clash: false, stay, thin: false };
   try {
-    if (await loadAway(placeOf(now).open())) Object.assign(change, { thin: true, stay: false });
+    if ((await loadBeyond(placeOf(now).open())).where) Object.assign(change, { thin: true, stay: false });
     const here = await accountsOf(placeOf(now).open()), there = await accountsOf(placeOf(next).open()), before = await loadNext();
     const ours = !!before && (await sameSpot(before, next)) && (await openLedger().all()).size > 0;
     return { ...change, any: here.length > 0, clash: !ours && there.some((a) => here.includes(a)) };
@@ -60,34 +60,38 @@ export async function copy(now: Spot, next: Next, keep?: true): Promise<Change |
   return null;
 }
 
-/** Hỏi phần cũ để lại hay chép sang nơi mới. */
+/** Đổi nơi lưu thì hỏi làm gì với tin cũ: để nguyên ở nơi cũ, chép hết sang, hay thôi không dùng nữa. */
 export function AskMove({ change, busy, set, adopt }: { change: Change; busy: boolean; set: (c: Change | null) => void; adopt: (s: Next) => void }) {
   const { now, clash, stay, thin } = change, from = placeOf(now).label, to = placeOf(change.next).label, far = now.kind !== "local";
-  const [said, say] = useState(""), [leave, setLeave] = useState(far), [keepOld, setKeepOld] = useState(far), apart = stay && !clash && leave;
+  const [said, say] = useState(""), [way, setWay] = useState<"leave" | "all" | "none">(stay && far ? "leave" : "all"), [keepOld, setKeepOld] = useState(far), apart = stay && !clash && way === "leave";
   const next: Next = { ...change.next, ...(stay && (apart || keepOld) && { stay: true }), ...(apart && { leave: true }) };
   const go = async () => {
     say("");
     const r = await copy(now, next).catch(messageOf);
     if (typeof r === "string") say(r); else set(r);
   };
-  const second = <label className="check"><input type="checkbox" checked={keepOld} onChange={(e) => setKeepOld(e.target.checked)} /><span>Giữ {from} làm bản sao<small>Mỗi ngày tự chép phần mới sang đó. Những gì đang có ở đó được dùng tiếp, không phải chép lên lại.</small></span></label>;
+  const choice = (value: typeof way, title: string, about: string) => <label className="check"><input type="radio" name="old" checked={way === value} onChange={() => setWay(value)} /><span>{title}<small>{about}</small></span></label>;
   return (
     <section className="daily">
       <h2>Chuyển sang {to}?</h2>
-      {clash ? <p>Ở đó đã có bản backup của chính tài khoản Zalo này. Chép vào sẽ ghi đè lên nhau, nên chỉ có thể dùng luôn bản ở đó. Những tin chỉ có ở {from} vẫn nằm lại đó.</p>
-        : stay ? (
-          <div className="kinds" role="radiogroup" aria-label="Phần đã lưu ở nơi cũ">
-            <label className="check"><input type="radio" name="old" checked={leave} onChange={() => setLeave(true)} /><span>Để phần cũ ở lại {from}<small>Nhanh, không tốn chỗ ở nơi mới. Tin mới lưu ở {to}. {from} thành bản sao, xem tin cũ thì đọc từ đó.</small></span></label>
-            <label className="check"><input type="radio" name="old" checked={!leave} onChange={() => setLeave(false)} /><span>Chép hết sang {to}<small>Chép từng file rồi kiểm tra đủ mới chuyển. Kho lớn thì lâu và tốn chỗ. Bản cũ giữ nguyên.</small></span></label>
+      {clash ? <p>Ở đó đã có bản backup của chính tài khoản Zalo này. Chép vào sẽ ghi đè lên nhau, nên chỉ có thể dùng luôn bản ở đó. Những tin chỉ có ở {from} vẫn nằm lại đó.</p> : (
+        <>
+          <p>Từ giờ tin mới lưu vào {to}. Còn tin cũ đang ở {from} thì sao?</p>
+          <div className="kinds" role="radiogroup" aria-label="Làm gì với tin cũ">
+            {stay && choice("leave", "Để nguyên ở đó, không chép", `Đổi được ngay. Thư viện vẫn xem được tin cũ, lấy từ ${from}${far ? " nên cần có mạng" : ""}. Riêng tin mới thì mỗi ngày được chép thêm sang đó, nên có hai bản.`)}
+            {choice("all", `Chép hết sang ${to}`, `Tin cũ và tin mới nằm chung một chỗ. Nhiều ảnh, video thì chép lâu và tốn chỗ. ${next.seal && !now.seal ? "Bản chép sang được mã hoá. " : ""}Bản cũ vẫn giữ nguyên.${thin ? " Phần chỉ có ở bản sao thì vẫn nằm ở đó như hiện nay." : ""}`)}
+            {!thin && choice("none", "Không dùng tin cũ nữa", `Bắt đầu lại từ đầu, Thư viện sẽ không thấy tin cũ. Những gì đang ở ${from} không bị xoá.`)}
           </div>
-        ) : <p>Bản backup đang có ở {from} sẽ được {next.seal && !now.seal ? "mã hoá, " : ""}chép sang và kiểm tra đủ file, rồi mới chuyển. Bản cũ giữ nguyên, bạn tự xoá khi không cần nữa.{thin && " Phần tin cũ vẫn nằm ở bản sao như hiện nay."}</p>}
-      {apart ? <p className="warn">Phần cũ vẫn chỉ có một bản, ở {from}. Đừng xoá nơi đó.</p> : stay && second}
+          {apart && <p className="warn">Tin cũ chỉ có ở {from}, nên đừng xoá nơi đó.</p>}
+          {stay && way === "all" && <label className="check"><input type="checkbox" checked={keepOld} onChange={(e) => setKeepOld(e.target.checked)} /><span>Giữ {from} làm bản sao<small>Mỗi ngày tin mới cũng được chép sang đó. Những gì đang có ở đó được dùng tiếp, không phải chép lên lại.</small></span></label>}
+        </>
+      )}
       {now.seal && !next.seal && <p className="warn">Bản ở {to} sẽ không được mã hoá: ai mở được nơi đó thì đọc được tin nhắn.</p>}
       {(said || change.problem) && <p className="bad" role="alert">{said || change.problem}</p>}
       {busy && !clash && <p className="hint">Đang có một lượt backup chạy. Đợi xong rồi chuyển.</p>}
       <div className="row">
-        {!clash && <button className="main" disabled={busy} onClick={() => void go()}>{apart ? "Chuyển" : "Chép sang rồi chuyển"}</button>}
-        {clash ? <button className="main" onClick={() => adopt(next)}>Dùng luôn bản ở đó</button> : !thin && <button onClick={() => adopt(change.next)}>{stay ? "Bắt đầu kho trống" : "Chuyển luôn, không chép"}</button>}
+        {clash ? <button className="main" onClick={() => adopt(next)}>Dùng luôn bản ở đó</button>
+          : <button className="main" disabled={busy} onClick={() => (way === "none" ? adopt(change.next) : void go())}>{way === "all" ? "Chép rồi chuyển" : "Chuyển"}</button>}
         <button onClick={() => set(null)}>Huỷ</button>
       </div>
     </section>
@@ -108,7 +112,7 @@ export function MoveResult({ move, busy, close, adopt }: { move: MoveState; busy
   if (r?.outcome === "done" && !r.failed.length) return (
     <section className="daily" role="status">
       <h2 className="good">Đã chuyển sang {move.to}</h2>
-      {move.leave ? <><p>Tin mới từ giờ lưu ở đây. Tin cũ của {number(r.totalFiles)} cuộc trò chuyện vẫn nằm ở {move.from}, mở Thư viện vẫn xem được khi vào được nơi đó.</p><p className="warn">Phần cũ chỉ có một bản ở đó, đừng xoá.</p></>
+      {move.leave ? <><p>Tin mới từ giờ lưu ở đây. Tin cũ của {number(r.totalFiles)} cuộc trò chuyện vẫn nằm ở {move.from}, mở Thư viện vẫn xem được khi vào được nơi đó.</p><p className="warn">Tin cũ chỉ có ở đó, nên đừng xoá nơi đó.</p></>
       : <p>Đã chép và kiểm tra đủ {number(r.totalFiles)} file, {size(r.totalBytes)}. {move.stay ? `Bản ở ${move.from} giờ là bản sao, mỗi ngày tự nhận phần mới. Đừng xoá nó.` : `Bản cũ ở ${move.from} vẫn còn nguyên; khi thấy mọi thứ ổn, bạn có thể tự xoá.`}</p>}
       <div className="row"><button onClick={close}>Đã hiểu</button></div>
     </section>

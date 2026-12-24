@@ -133,6 +133,12 @@ export class SealedStore implements ListedStore {
     });
   }
 
+  async stat(path: string) {
+    await this.ready();
+    const f = await this.raw.stat(this.at(path).sealed);
+    return f && { path, size: plainSize(f.size) ?? f.size, mark: f.mark };
+  }
+
   private openDir(sealed: string) {
     if (!this.openDirs.has(sealed)) this.openDirs.set(sealed, openName(this.keys, sealed));
     return this.openDirs.get(sealed) as string | null;

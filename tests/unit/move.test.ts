@@ -16,12 +16,14 @@ class Disk implements ListedStore {
   async write(p: string, d: Bytes | string | Blob) { await this.before(p); const t = await new Blob([d]).text(); this.writes.push(p); this.set(p, t); }
   async list(dir: string) { const at = dir && `${dir}/`; return [...new Set([...this.files_.keys()].filter((k) => k.startsWith(at)).map((k) => k.slice(at.length).split("/")[0]!))]; }
   async files(dir: string) { return [...this.files_].filter(([k]) => k.startsWith(`${dir}/`)).map(([path, f]) => ({ path, size: new Blob([f.text]).size, mark: f.mark })); }
+  async stat(p: string) { const f = this.files_.get(p); return f ? { path: p, size: new Blob([f.text]).size, mark: f.mark } : null; }
   all() { return Object.fromEntries([...this.files_].map(([k, f]) => [k, f.text]).sort()); }
 }
 class Book implements Ledger {
   rows = new Map<string, Row>();
   async all() { return new Map(this.rows); }
   async put(p: string, r: Row) { this.rows.set(p, { ...r }); }
+  async putAll(l: Iterable<[string, Row]>) { for (const [p, r] of l) this.rows.set(p, { ...r }); }
   async clear() { this.rows.clear(); }
 }
 

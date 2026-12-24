@@ -209,6 +209,7 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 - **Bản backup:** tổng và từng loại (ảnh, video, thoại, tệp, tin nhắn, nhật ký). Đếm từ danh sách file của nơi lưu, không đọc nội dung. File khác của người dùng nằm chung thư mục thì không tính.
 - **Extension trên máy này:** mục lục Thư viện (xoá được), phần đang giữ tạm, chương trình, cài đặt.
 - Nhớ lần đếm trước để hiện ngay, và tự đếm lại khi đã có lượt backup mới hơn.
+- **Dọn máy** (0.20.0): kho chính trên máy và đã có bản sao thì bỏ được ảnh, video, tệp cũ khỏi máy. Xem 5.5.
 
 ### 4.6d Live mode
 
@@ -264,7 +265,7 @@ Mỗi lần dùng một kho. Ba loại chung một cấu trúc file, nên đổi
 ### 5.1 Thư mục trên máy
 
 - Bấm **Chọn thư mục**, ví dụ `~/ZaloBackup` hoặc một ổ cứng ngoài. Không cần tài khoản, không cần khoá, không có gì rời khỏi máy.
-- Có thể chọn thư mục đang được Google Drive for desktop, Dropbox hay Syncthing đồng bộ. Đây là cách có bản sao trên cloud mà không phải cấu hình gì trong extension.
+- Có thể chọn thư mục đang được Google Drive for desktop, Dropbox hay Syncthing đồng bộ. Đây là cách có bản sao trên cloud mà không phải cấu hình gì trong extension. Riêng **Dọn máy** thì đừng dùng ở đó: chương trình đồng bộ sẽ xoá theo ở bản của nó.
 - **Thư mục không chọn được:** chính các thư mục Documents, Desktop, Downloads bị Chrome từ chối. Hãy tạo một thư mục con bên trong. Extension hiện gợi ý này ngay cạnh nút chọn.
 - **Quyền ghi** thiết lập một lần, gồm hai bước, làm trong **tab cài đặt** (nút trong side panel sẽ mở tab này):
   1. Chọn thư mục và bấm Cho phép. Lúc này quyền chỉ có hiệu lực khi còn tab hoặc side panel của extension đang mở.
@@ -333,7 +334,7 @@ Policy tối thiểu:
 
 ### 5.4 Chuyển sang nơi lưu khác
 
-Chọn nơi mới khi đang có backup thì extension hỏi: **Để phần cũ ở lại** (xem 5.5), **Chép hết sang**, **Bắt đầu kho trống**, hay **Huỷ**. Phần dưới nói về cách chép hết.
+Chọn nơi mới khi đang có backup thì extension hỏi: **Để nguyên ở đó, không chép** (xem 5.5), **Chép hết sang**, hay **Không dùng tin cũ nữa**. Phần dưới nói về cách chép hết.
 
 - **Chỉ chuyển khi đã đủ.** Chép xong thì đọc lại danh sách file ở cả hai nơi; mọi file phải có mặt và đúng dung lượng mới đổi nơi lưu. Còn file hỏng thì liệt kê ra, người dùng chọn thử lại hay vẫn chuyển.
 - **Không xoá gì** ở cả hai nơi. Bản cũ do người dùng tự xoá.
@@ -349,6 +350,8 @@ Có từ 0.18.0. Backup và Thư viện chỉ dùng kho chính; mỗi ngày mộ
 - **Kho chính có gì thì bản sao có hết và giống hệt**, trừ nhật ký. Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại.
 - **File có ở cả hai mà kho chính thiếu tin thì được bù lại.** File kho chính không có thì không tự chép về. Kho chính mất nhiều file cùng lúc thì dừng để hỏi.
 - **Đổi kho chính mà không chép kho cũ.** Kho mới chỉ nhận danh sách ngày của từng cuộc, nơi cũ thành bản sao. File nào kho chính không có thì đọc từ đó; ghi thì luôn vào kho chính. Chữ của tin cũ được gói theo tháng ở kho chính để vẫn tìm được. Phần cũ khi đó chỉ có một bản, nên không gỡ bản sao ấy được. Thiết kế: [docs/muc-luc.md](docs/muc-luc.md).
+- **Mỗi ngày chỉ xem phần vừa đổi** (0.20.0), lần theo giờ ghi trong `info.json`; mỗi tuần xem lại toàn bộ một lần. Lượt đó cũng thấy bản sao có bị mất gì: kho chính còn thì chép lại, không còn thì báo.
+- **Dọn máy** (0.20.0). Chỉ chạy khi người dùng bấm và xác nhận. Chỉ xoá ảnh, video, tin thoại, tệp trong thư mục trên máy, sau khi so từng file với bản sao. `_index/da-don.json` ghi đã dọn tới ngày nào và chúng nằm ở đâu, để Thư viện đọc từ đó.
 - Chi tiết: [docs/ma-hoa.md, mục 8](docs/ma-hoa.md#8-kho-chính-và-bản-sao).
 
 ## 6. Cấu trúc thư mục

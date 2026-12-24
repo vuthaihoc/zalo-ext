@@ -55,7 +55,7 @@ describe.runIf(url)("Với máy chủ S3 thật", () => {
   });
   it("chuyển kho giữa hai nơi trên S3: đủ file, tên lạ, dừng rồi chép tiếp không ghi lại", async () => {
     const a = open({ prefix: `${config.prefix}cu/` }), b = open({ prefix: `${config.prefix}moi/` }), rows = new Map<string, Row>(), big = new Uint8Array(9 * 1024 * 1024).fill(7);
-    const ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => { rows.set(p, r); }, clear: async () => rows.clear() };
+    const ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => { rows.set(p, r); }, putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, r); }, clear: async () => rows.clear() };
     const name = "999/conversations/g_1__nhom/ảnh (1) & 'b'+c%20=~<x>.json", files: [string, string | Uint8Array<ArrayBuffer>][] = [["999/backup.json", "{}"], [name, "hai"], ["999/media/v.mp4", big], ["_logs/1.jsonl", "log"], ["rieng/x.txt", "không chép"], ...Array.from({ length: 1005 }, (_, i): [string, string] => [`999/conversations/g_1__nhom/2026/${i}.json`, `ngày ${i}`])];
     for (let i = 0; i < files.length; i += 100) await Promise.all(files.slice(i, i + 100).map(([p, d]) => a.write(p, d)));
     const go = (signal: AbortSignal, onProgress: (p: { files: number }) => void = () => {}) => move({ from: a, to: b, ledger, log: () => {}, signal, onProgress });

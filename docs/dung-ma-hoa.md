@@ -28,7 +28,7 @@ Mã khôi phục không đổi, nên lộ mã thì đổi mật khẩu không gi
 
 Bản mã hoá nằm riêng trong thư mục con `ma-hoa`. Extension hỏi có chép bản đang có sang không, chép xong và kiểm tra đủ file rồi mới chuyển.
 
-**Bản thường ở chỗ cũ vẫn còn**, và ai vào được kho vẫn đọc được nó. Extension không bao giờ xoá file backup, nên bạn cần tự xoá: các thư mục tên toàn số và thư mục `_logs`. Mục Nơi lưu nhắc tới khi không còn thấy bản đó nữa.
+**Bản thường ở chỗ cũ vẫn còn**, và ai vào được kho vẫn đọc được nó. Extension không tự xoá bản này, nên bạn cần tự xoá: các thư mục tên toàn số và thư mục `_logs`. Mục Nơi lưu nhắc tới khi không còn thấy bản đó nữa.
 
 - S3 có bật versioning thì phải xoá cả các phiên bản cũ.
 - Google Drive giữ file đã xoá trong Thùng rác 30 ngày.

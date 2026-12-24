@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { dayOf } from "../../core/day.ts";
 import { fold } from "../../core/naming.ts";
 import { byLikes, combine, facetOf, facets, ordered, ORDERS, peopleIn, shelve, sorted, startUp, type Filters, type Order, type Sort } from "../../library/browse.ts";
-import { search, senderOf, type Conv, type Hit, type Want } from "../../library/library.ts";
+import { hungry, search, senderOf, type Conv, type Hit, type Want } from "../../library/library.ts";
 import { parseQuery } from "../../library/query.ts";
 import type { Store } from "../../storage/store.ts";
 import { number, useStored } from "../hooks.ts";
@@ -14,7 +14,7 @@ import { OldWords } from "./OldWords.tsx";
 import { Paged, useHold } from "./parts.tsx";
 import { Conversations, FileRow, LinkRow, Messages, PhotoRow, Photos } from "./Results.tsx";
 import { Timeline, type Place } from "./Timeline.tsx";
-import { useLibrary } from "./useLibrary.ts";
+import { useLibrary, type Need } from "./useLibrary.ts";
 import { Viewer, type Photo } from "./Viewer.tsx";
 
 const MODES: Record<Want, string> = { messages: "Tin nhắn", images: "Ảnh và video", files: "Tệp", links: "Link" };
@@ -46,12 +46,13 @@ function useRoom() {
 
 /** Thư viện: tìm và duyệt những gì đã lưu. Dùng chung cho side panel và trang riêng. go: nơi đang xem nằm trong địa chỉ trang, để nút Quay lại của Chrome dùng được. */
 export function LibraryView({ store, first, go, expand }: { store: Store; first?: Place | null; go?: (p: Place | null) => void; expand?: (p: Place | null) => void }) {
-  const lib = useLibrary(store), { archive } = lib, live = useLive();
-  const [ref, room] = useRoom();
+  const live = useLive(), [ref, room] = useRoom();
   const [look, setLook] = useState(kept), { mode, text, f, facet, kind, tab, label, sort, order } = look;
   const [place, setPlace] = useState<Place | null>(first ?? null);
   const [photo, setPhoto] = useState<{ p: Photo; list?: Hit[]; at?: number } | null>(null);
   const [info, setInfo] = useState<boolean | null>(null);
+  /** Khi xem ảnh, tệp, link của cả kho: đã bấm xem ngược tới năm nào */
+  const [back, setBack] = useState("");
   const plain = useStored<boolean>("local", "photoList"), rows = mode === "images" && !!plain;
   const blur = useStored<boolean>("local", "blur"), box = useRef<HTMLInputElement>(null);
   const change = useCallback((x: Partial<Look>) => setLook((l) => ({ ...l, ...x })), []);
@@ -69,13 +70,20 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
     return () => removeEventListener("keydown", key);
   }, []);
 
+  const slow = useDeferredValue(text), typed = useMemo(() => parseQuery(slow), [slow]), q = useMemo(() => combine(typed, f), [typed, f]);
+  const asking = !!slow.trim() || f.who !== undefined || !!f.since || !!f.until || !!f.liked;
+  // Kho nhiều năm thì chỉ mở sẵn vài năm gần đây. Đang tìm thì mở dần tới năm cũ nhất; xem riêng một cuộc thì mở hết cuộc đó
+  const needs: Need[] = [
+    ...(asking ? [{ since: q.since, until: q.until, only: f.conv }] : mode === "messages" ? [] : f.conv ? [{ only: f.conv }] : back ? [{ since: back }] : []),
+    ...(place && (info ?? room === 2) ? [{ only: place.conv }] : []),
+  ];
+  const lib = useLibrary(store, needs), { archive } = lib;
+
   // Bộ lọc nhớ từ trước có thể trỏ tới cuộc không có trong kho này (vừa đổi nơi lưu)
   useEffect(() => { if (archive && f.conv && !archive.byKey.has(f.conv)) change({ f: {} }); }, [archive, f.conv]);
   // Đi tới kết quả bên cạnh thì dòng đó trong danh sách cũng phải nhìn thấy được
   useEffect(() => { document.querySelector(".results [aria-current=true]")?.scrollIntoView({ block: "nearest" }); }, [place]);
 
-  const slow = useDeferredValue(text), typed = useMemo(() => parseQuery(slow), [slow]), q = useMemo(() => combine(typed, f), [typed, f]);
-  const asking = !!slow.trim() || f.who !== undefined || !!f.since || !!f.until || !!f.liked;
   const found = useMemo(() => (archive && (mode !== "messages" || asking) ? search(archive, mode, q, f.conv) : []), [archive, mode, q, f.conv, asking]);
   const groups = useMemo(() => (mode === "files" || mode === "links" ? facets(found) : []), [found, mode]);
   const chosen = groups.some(([g]) => g === facet) ? facet : "";
@@ -83,7 +91,9 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
   const convs = useMemo(() => archive?.convs.filter((c) => c.info.totals.messages) ?? [], [archive]);
   const people = useMemo(() => peopleIn(f.conv ? convs.filter((c) => c.key === f.conv) : convs), [convs, f.conv]);
   const shelves = useMemo(() => shelve(archive?.folders ?? null, convs), [archive, convs]);
-  const liked = useMemo(() => convs.some((c) => [...c.days.values()].some((d) => d.some((r) => r.r))), [convs]);
+  const liked = useMemo(() => convs.some((c) => [...(c.asleep?.values() ?? [])].some((x) => x?.liked) || [...c.days.values()].some((d) => d.some((r) => r.r))), [convs]);
+  /** Năm mới nhất chưa mở, và năm cũ nhất đã mở cho mọi cuộc */
+  const older = useMemo(() => archive && hungry(archive, (c) => !f.conv || c.key === f.conv), [archive, f.conv]);
   const tagged = shelves.labels.find((l) => l.id === label), split = shelves.other.size > 0;
   const listed = useMemo(() => sorted(convs.filter((c) => (f.conv ? c.key === f.conv : (kind === "all" || c.type === kind) && (!split || tab === "all" || shelves.other.has(c.key) === (tab === "other")) && (!tagged || tagged.keys.has(c.key)))), sort, shelves.pinned), [convs, f.conv, kind, tab, tagged, split, sort, shelves]);
   const named = asking && mode === "messages" && typed.words.length ? convs.filter((c) => (!f.conv || c.key === f.conv) && typed.words.every((w) => fold(c.name).includes(w))).slice(0, 5) : [];
@@ -120,7 +130,7 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
       <button className="icon" aria-label="Lịch, ảnh và tệp của cuộc này" title="Lịch, ảnh và tệp của cuộc này" aria-expanded={aside} onClick={() => setInfo(!aside)}><Glyph d="M4 5h16v14H4zM14.5 5v14M17 9h.5M17 12h.5" /></button>
     </>
   );
-  const none = asking || f.conv ? "Không tìm thấy gì. Thử bớt chữ, hoặc bỏ bộ lọc." : `Kho chưa có ${UNIT[mode]} nào.`;
+  const none = lib.waking ? "" : asking || f.conv ? "Không tìm thấy gì. Thử bớt chữ, hoặc bỏ bộ lọc." : `Kho chưa có ${UNIT[mode]} nào.`;
 
   return (
     <Faces.Provider value={faces}><div ref={ref} className={`library room${room} ${wide ? "split" : ""} ${blur ? "blur" : ""}`} onKeyDown={(e) => { if (!(e.target as Element).closest(".flow, .about, .welcome, .menu, dialog, select")) walk(e, ".results .conv, .results .name"); }}>
@@ -163,7 +173,7 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
           {(mode !== "messages" || asking) && (
             <>
               {groups.length > 0 && <div className="filters" role="group" aria-label={mode === "files" ? "Loại tệp" : "Trang web"}>{groups.map(([g, n]) => <button key={g} aria-pressed={g === chosen} onClick={() => change({ facet: g === chosen ? "" : g })}>{g} {number(n)}</button>)}</div>}
-              <div className="line order"><p className="hint" role="status">{hits.length ? `${number(hits.length)} ${UNIT[mode]}${f.liked && mode !== "images" ? ", nhiều lượt thích nhất trước" : ""}` : none}</p>
+              <div className="line order"><p className="hint" role="status">{hits.length ? `${number(hits.length)} ${UNIT[mode]}${f.liked && mode !== "images" ? ", nhiều lượt thích nhất trước" : ""}${older && !asking && !f.conv ? ` từ năm ${Number(older) + 1}` : ""}` : none}{lib.waking && ` ${asking ? "Đang tìm trong" : "Đang mở"} tin năm ${lib.waking}…`}</p>
                 {mode === "images" && plain !== undefined && <span className="views" role="group" aria-label="Cách xem">
                   <button className="icon" aria-pressed={!plain} aria-label="Dạng lưới" title="Dạng lưới, có ảnh thu nhỏ" onClick={() => void chrome.storage.local.set({ photoList: false })}><Glyph d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" /></button>
                   <button className="icon" aria-pressed={!!plain} aria-label="Dạng danh sách" title="Dạng danh sách, không tải ảnh nên nhẹ hơn" onClick={() => void chrome.storage.local.set({ photoList: true })}><Glyph d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01" /></button>
@@ -179,10 +189,11 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
           {rows && <Paged list={hits} size={60} view={sight}>{(part) => <ul className="list">{part.map((h, i) => <PhotoRow key={h.item!.path} h={h} archive={archive} store={store} words={typed.words} on={h.row.id === place?.id && h.conv.key === place.conv} go={() => to(h)} open={() => zoom(hits, i)} />)}</ul>}</Paged>}
           {mode === "images" && plain !== undefined && !rows && <Photos hits={hits} view={sight} liked={!!f.liked} archive={archive} store={store} open={(n) => zoom(hits, n)} />}
           {(mode === "files" || mode === "links") && <Paged list={hits} size={60} view={sight}>{(part) => <ul className="list">{part.map((h, i) => { const p = { h, archive, words: typed.words, go: () => to(h), on: h.row.id === place?.id && h.conv.key === place.conv }; return h.link ? <LinkRow key={h.conv.key + h.row.id + i} {...p} /> : <FileRow key={h.conv.key + h.row.id + i} {...p} store={store} />; })}</ul>}</Paged>}
+          {mode !== "messages" && !asking && !f.conv && older && <div className="row"><button disabled={!!lib.waking} onClick={() => setBack(older)}>Xem cả năm {older}</button></div>}
         </div>
         {conv ? <Timeline key={`${conv.key}/${place.day}/${place.id}`} archive={archive} conv={conv} place={place} words={place.id ? typed.words : []} back={wide && mode === "messages" ? undefined : () => move(null)} view={(p) => setPhoto({ p })} bar={bar} noCalendar />
           : wide && <Welcome archive={archive} store={store} open={zoom} all={(w) => all(w)} />}
-        {aside && <About archive={archive} conv={conv!} store={store} at={place!.day ?? [...conv!.days.keys()].at(-1) ?? today} pick={(day) => { move({ conv: conv!.key, day }); if (!room) setInfo(false); }} open={zoom} go={(h) => { to(h); if (!room) setInfo(false); }} all={(w) => { if (!room) setInfo(null); all(w, conv!.key); }} close={() => setInfo(false)} />}
+        {aside && <About archive={archive} conv={conv!} waking={!!lib.waking && !!conv!.asleep?.size} store={store} at={place!.day ?? [...conv!.days.keys()].at(-1) ?? today} pick={(day) => { move({ conv: conv!.key, day }); if (!room) setInfo(false); }} open={zoom} go={(h) => { to(h); if (!room) setInfo(false); }} all={(w) => { if (!room) setInfo(null); all(w, conv!.key); }} close={() => setInfo(false)} />}
       </div>
       {photo && <Viewer photo={photo.p} root={archive.root} store={store} tz={tz} close={() => setPhoto(null)} count={photo.list && `${number(photo.at! + 1)}/${number(photo.list.length)}`} step={photo.list && ((n) => zoom(photo.list!, photo.at! + n))} show={photo.list && (() => { setPhoto(null); if (!room) setInfo(false); move({ conv: photo.p.conv.key, day: photo.p.day, id: photo.p.id }); })} />}
     </div></Faces.Provider>

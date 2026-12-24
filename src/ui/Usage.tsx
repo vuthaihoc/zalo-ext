@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { openPlace } from "../app/go.ts";
-import type { Job, LastRun } from "../app/messages.ts";
+import type { CleanedState, Job, LastRun } from "../app/messages.ts";
+import { dayOf } from "../core/day.ts";
 import { messageOf } from "../core/errors.ts";
 import { KINDS, type UsedKind } from "../core/usage.ts";
 import { measure } from "../engine/usage.ts";
 import { openCache } from "../library/cache.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { loadUsed, saveUsed, type SavedUsed } from "../storage/place.ts";
-import { loadAway } from "../storage/reach.ts";
+import { loadBeyond } from "../storage/reach.ts";
 import { askPlace } from "./Allow.tsx";
+import { vn } from "./beyond.ts";
+import { Clean } from "./Clean.tsx";
 import { number, useHome, useStored, when, type Home } from "./hooks.ts";
 import { sizeOf } from "./library/parts.tsx";
 
 /** Dung lượng bản backup. Nhớ lần đếm trước, và tự đếm lại khi đã có lượt backup mới hơn. */
 export function useUsed(home: Home | null | undefined) {
-  const last = useStored<LastRun>("local", "lastRun"), job = useStored<Job>("session", "job");
+  const last = useStored<LastRun>("local", "lastRun"), job = useStored<Job>("session", "job"), cleaned = useStored<CleanedState>("local", "cleaned");
   const [used, set] = useState<SavedUsed | null>(null), [counting, setCounting] = useState(false), [problem, setProblem] = useState("");
   const [asked, ask] = useState(0), force = useRef(false);
-  const place = home?.place, granted = home?.state === "granted", busy = !!job, ready = last !== undefined && job !== undefined, finished = last ? Date.parse(last.finishedAt) : 0;
+  const place = home?.place, granted = home?.state === "granted", busy = !!job, ready = last !== undefined && job !== undefined && cleaned !== undefined, finished = Math.max(last ? Date.parse(last.finishedAt) : 0, cleaned?.at ?? 0);
   useEffect(() => {
     if (!place || !ready) return;
     const stop = new AbortController(), off = () => stop.signal.aborted;
@@ -25,13 +28,13 @@ export function useUsed(home: Home | null | undefined) {
       const saved = await loadUsed(), old = saved?.place === place.id ? saved : null;
       if (off()) return;
       set(old);
-      if (!granted || busy || (old && old.at > finished && !force.current)) return;
+      if (!granted || busy || (old?.months && old.at > finished && !force.current)) return;
       force.current = false;
       setCounting(true); setProblem("");
       const at = Date.now(); // lượt backup xong trong lúc đang đếm thì lần sau phải đếm lại
       try {
-        const store = place.open(stop.signal), old = await loadAway(store);
-        const now: SavedUsed = { ...(await measure(store)), place: place.id, at, ...(old && { away: { since: old.since, label: old.where.label } }) };
+        const store = place.open(stop.signal), { away, cleaned } = await loadBeyond(store), gone = Object.values(cleaned?.accounts ?? {});
+        const now: SavedUsed = { ...(await measure(store)), place: place.id, at, ...(away && { away: { since: away.since, label: away.where.label } }), ...(cleaned && { cleaned: { files: gone.reduce((n, a) => n + a.files, 0), bytes: gone.reduce((n, a) => n + a.bytes, 0), before: cleaned.before, label: cleaned.where.label } }) };
         if (off()) return;
         await saveUsed(now);
         set(now);
@@ -87,7 +90,8 @@ export function UsageView() {
         {!home ? <><p>Chưa chọn nơi lưu.</p><button className="main" onClick={() => void openPlace()}>Chọn nơi lưu</button></> : (
           <>
             {used && <p className="total">{sizeOf(used.bytes)}<small>{number(used.files)} file trong {home.place.label}</small></p>}
-            {used?.away && <p className="hint">Chưa tính tin cũ tới ngày {used.away.since.split("-").reverse().join("/")}, đang nằm ở {used.away.label}.</p>}
+            {used?.away && <p className="hint">Chưa tính tin cũ tới ngày {vn(used.away.since)}, đang nằm ở {used.away.label}.</p>}
+            {!!used?.cleaned?.files && <p className="hint">Chưa tính {number(used.cleaned.files)} file ({sizeOf(used.cleaned.bytes)}) gửi trước ngày {vn(used.cleaned.before)} đã dọn khỏi máy, đang nằm ở {used.cleaned.label}.</p>}
             {used && used.files > 0 && (
               <table><tbody>
                 {KINDS.filter((k) => used.kinds[k].files).sort((a, b) => used.kinds[b].bytes - used.kinds[a].bytes).map((k) => <Line key={k} name={NAMES[k]} count={`${number(used.kinds[k].files)} file`} bytes={used.kinds[k].bytes} />)}
@@ -100,6 +104,7 @@ export function UsageView() {
           </>
         )}
       </section>
+      {used && home?.state === "granted" && <Clean used={used} today={dayOf(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone)} />}
       <section>
         <h2>Extension trên máy này</h2>
         {here === null && <p className="bad" role="alert">Chrome chưa cho biết dung lượng. Hãy tải lại trang này.</p>}

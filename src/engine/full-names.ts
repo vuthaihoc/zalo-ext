@@ -8,7 +8,7 @@ import { readJson, type FileEntry, type ListedStore } from "../storage/store.ts"
 const SHORT = /~[0-9a-f]{12}(\.[^/]*)?$/, DAY = /^\d+\/conversations\/[^/]+\/\d{4}\/[^/]+\.json$/;
 
 /** Mọi chuỗi trong file ngày trỏ tới media, dù nằm ở đâu: ảnh trong tin, trong album, trong phần trả lời */
-function* mediaIn(x: unknown): Generator<string> {
+export function* mediaIn(x: unknown): Generator<string> {
   if (typeof x === "string") { if (x.startsWith("media/")) yield x; } else if (x && typeof x === "object") for (const v of Object.values(x)) yield* mediaIn(v);
 }
 
@@ -32,5 +32,5 @@ export function fullNames(s: ListedStore): ListedStore {
     });
     return all.map((f) => ({ ...f, path: full.get(f.path) ?? f.path }));
   };
-  return { read: (p) => s.read(p), write: (p, d) => s.write(p, d), list: (d) => s.list(d), files };
+  return { read: (p) => s.read(p), write: (p, d) => s.write(p, d), list: (d) => s.list(d), stat: (p) => s.stat(p), ...(s.peek && { peek: (d) => s.peek!(d) }), files };
 }

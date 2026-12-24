@@ -1,7 +1,7 @@
 import type { Cache } from "./library.ts";
 
 /** Mục lục cất trong trình duyệt. Mất cũng không sao, dựng lại từ kho. */
-export async function openCache(): Promise<Cache & { clear(): Promise<void>; find(prefix: string): Promise<string[]> }> {
+export async function openCache(): Promise<Required<Cache> & { clear(): Promise<void>; find(prefix: string): Promise<string[]> }> {
   const db = await new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open("kho-chat-library", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("conversations");
@@ -16,6 +16,7 @@ export async function openCache(): Promise<Cache & { clear(): Promise<void>; fin
   return {
     get: (key) => run("readonly", (s) => s.get(key)),
     put: async (key, value) => { await run("readwrite", (s) => s.put(value, key)); },
+    drop: async (key) => { await run("readwrite", (s) => s.delete(key)); },
     find: async (prefix) => (await run("readonly", (s) => s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))) as string[],
     clear: async () => { await run("readwrite", (s) => s.clear()); },
   };

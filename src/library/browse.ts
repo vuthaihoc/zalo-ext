@@ -3,6 +3,7 @@ import { addDays } from "../core/day.ts";
 import type { Folders } from "../core/types.ts";
 import { senderOf, type Archive, type Conv, type Hit, type Row } from "./library.ts";
 import type { Query } from "./query.ts";
+import { coverOf } from "./years.ts";
 
 /** Bộ lọc chọn bằng nút. since, until tính cả hai đầu */
 export interface Filters { conv?: string; who?: string; since?: string; until?: string; /** Chỉ tin có người thích, nhiều nhất trước */ liked?: true }
@@ -34,18 +35,13 @@ export function latest(c: Pick<Conv, "days">): Row | null {
 
 export interface Person { uid: string; name: string; count: number }
 /** Người đã nhắn, nhiều tin nhất trước. Một người có thể đổi tên giữa các nhóm: lấy tên ở nơi họ nhắn nhiều nhất. */
-export function peopleIn(convs: Pick<Conv, "days" | "people">[]): Person[] {
+export function peopleIn(convs: Pick<Conv, "days" | "people" | "asleep">[]): Person[] {
   const all = new Map<string, Person & { best: number }>();
-  for (const c of convs) {
-    const n = new Array<number>(c.people.length).fill(0);
-    for (const rows of c.days.values()) for (const r of rows) if (r.k !== "system") n[r.f]!++;
-    c.people.forEach(([uid, name], i) => {
-      if (!n[i]) return;
-      const p = all.get(uid) ?? { uid, name: "", count: 0, best: 0 };
-      if (name && n[i]! > p.best) { p.name = name; p.best = n[i]!; }
-      p.count += n[i]!;
-      all.set(uid, p);
-    });
+  for (const c of convs) for (const cover of [coverOf(c.days.values(), c.people), ...(c.asleep?.values() ?? [])]) for (const [uid, name, n] of cover?.people ?? []) {
+    const p = all.get(uid) ?? { uid, name: "", count: 0, best: 0 };
+    if (name && n > p.best) { p.name = name; p.best = n; }
+    p.count += n;
+    all.set(uid, p);
   }
   return [...all.values()].map(({ uid, name, count }) => ({ uid, name: name || uid, count })).sort((a, b) => b.count - a.count);
 }
