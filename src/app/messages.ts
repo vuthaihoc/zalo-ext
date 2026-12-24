@@ -5,6 +5,7 @@ import type { Tried } from "../core/schedule.ts";
 import type { MoveProgress, MoveReport } from "../engine/move.ts";
 import type { Only, Progress, Reach, RunKind, RunReport, Settings } from "../engine/types.ts";
 import type { Command, Reply, Target } from "../zalo/protocol.ts";
+import type { Batch, BatchResult } from "./live.ts";
 
 /** Tin gửi tới service worker */
 export type ToBackground =
@@ -29,10 +30,13 @@ export type ToBackground =
   | { to: "bg"; type: "finished"; run: LastRun; held: Held | null };
 
 /** Gửi tới các trang giao diện */
-/** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true */
-export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
+/** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true. saved: Live mode vừa ghi thêm vào cuộc nằm ở thư mục này; dir rỗng là vừa xong một gói, ảnh đại diện và cách xếp có thể đã đổi */
+export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "saved"; account: string; dir: string } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
 
-export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" };
+export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" } | ToLive;
+/** live: ghi một gói nhỏ, xong thì trả lời LiveReply. rest: hết theo dõi, dừng gói đang dở và ghi nốt nhật ký. running: có lượt backup hoặc chuyển kho đang chạy không */
+export type ToLive = { to: "offscreen"; type: "live"; target: Target; account: Account; batch: Batch; settings: Settings; rules: Overrides; version: string } | { to: "offscreen"; type: "rest" | "running" };
+export type LiveReply = BatchResult;
 export type ToPanel = { to: "panel"; cmd: Command; args: unknown };
 export type Connected = Reply<{ target: Target; account: Account }>;
 /** Nơi cuộc trò chuyện vừa được mở */

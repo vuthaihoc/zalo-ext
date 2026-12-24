@@ -209,9 +209,43 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 - **Extension trên máy này:** mục lục Thư viện (xoá được), phần đang giữ tạm, chương trình, cài đặt.
 - Nhớ lần đếm trước để hiện ngay, và tự đếm lại khi đã có lượt backup mới hơn.
 
+### 4.6d Live mode
+
+Thư viện đang mở thì tin mới bên Zalo tự được backup và hiện ra, không phải bấm gì.
+
+- **Chỉ chạy khi có Thư viện đang mở** (tab, side panel hay trang Cài đặt). Mặc định bật, có công tắc ở đầu Thư viện.
+- **Nhận ra thay đổi:** 5 giây một lần hỏi tin cuối của từng cuộc rồi so với mục lục trong kho, chỉ đọc những cuộc đã đổi. Lượt thích và tin thu hồi không làm tin cuối đổi nên hỏi riêng, mỗi phút một lần. Zalo trả lời chậm thì tự hỏi thưa đi.
+- **Gom lại rồi ghi:** thư mục trên máy cách nhau ít nhất 4 giây, S3 là 10 giây. Tin mình đang gửi thì đợi 2 giây rồi đọc, và đọc lại thưa dần cho tới khi gửi xong. Mỗi gói tối đa 20 cuộc, cuộc mới nhất trước. Không ghi báo cáo `_runs/`; nhật ký ở `_logs/live-<giờ>.jsonl`, nửa giờ một file, hôm sau ghi đè.
+- **Chạy bù** khi vừa mở Thư viện và khi nối lại được với Zalo, tối đa bảy ngày. Xa hơn là việc của các lượt backup thường.
+- **Không chồng lên việc khác:** có lượt backup hay chuyển kho thì nhường, xong mới làm tiếp phần còn dở.
+- **Thư viện đứng yên khi cập nhật:** đang đọc ở giữa thì dòng đang nhìn không trôi, có nút "Có tin mới"; đang ở cuối thì đi theo tin mới. Bộ lọc, chữ đang tìm và chỗ cuộn của danh sách giữ nguyên.
+- **Dòng trạng thái** nói đang theo dõi, lưu lần gần nhất lúc nào, hoặc vướng gì kèm nút để xử lý: chưa mở Zalo, chưa đăng nhập, chưa ghi được vào nơi lưu, Zalo đang mở tài khoản khác.
+- Mọi luật khác như lượt backup thường: chưa đồng ý thì không đọc, theo luật từng nhóm, bỏ cuộc Chặn chia sẻ, tin mã hoá, tin tự xoá, không đánh dấu đã xem. Không tự mở tab Zalo, và không tự tạo kho cho tài khoản chưa backup lần nào.
+
 ### 4.7 Ngoài phạm vi
 
 Nhắn/kết bạn hàng loạt, chatbot, xuất cookie, dịch, dark mode cho Zalo. Chính sách Chrome Web Store yêu cầu extension có một mục đích duy nhất, và nhóm spam làm tăng nguy cơ khoá tài khoản. Có thể dùng song song với ZaDark.
+
+### 4.8 Ý tưởng, chưa làm
+
+Ghi lại để xem sau (24/12/2026). Chưa có trong extension và chưa có lịch. Nếu làm thì cả hai nằm trong mục **Tính năng thử nghiệm**: mặc định tắt, mỗi cái một công tắc, bật lên thì nói rõ rủi ro và phải xác nhận.
+
+**Gửi tin từ Thư viện**
+
+- Cần Live mode chạy ổn trước, vì nhờ nó tin vừa gửi mới hiện lại trong Thư viện.
+- Người dùng tự gõ, tự bấm gửi; extension gọi hàm gửi của Zalo ngay trong tab đang đăng nhập. Ô soạn tin ghi rõ gửi cho ai.
+- Bản đầu chỉ gửi chữ, mỗi lần một cuộc. Không gửi hàng loạt, không hẹn giờ, không tự trả lời, không tự gửi lại khi lỗi. Bỏ qua cuộc mã hoá đầu cuối, vì đi đường gửi khác.
+- Rủi ro: điều khoản Zalo (mục 4.7) không cho dùng phần mềm chưa được chấp thuận; Web Store đòi người dùng xác nhận nội dung và người nhận, và có thể hỏi về nguyên tắc một mục đích; Zalo đổi mã thì hỏng, phải báo rõ là chưa gửi được.
+- Thử trước với "Cloud của tôi". Khi làm phải sửa README, vì đang ghi là không gửi tin.
+
+**Xem Thư viện trên điện thoại qua WebRTC**
+
+- Một trang tĩnh trên GitHub Pages làm client, nối thẳng tới extension, chỉ đọc. Không thêm máy chủ nào, để dữ liệu không đi qua bên thứ ba.
+- Ghép bằng mã hai chiều: điện thoại quét QR trên máy tính, máy tính nhận lại mã bằng webcam hoặc dán. Một mã ngắn gõ tay thì không đủ nếu không có máy chủ.
+- Vì không có máy chủ nên thực tế chỉ dùng được khi hai máy cùng Wi-Fi, và mất kết nối là phải ghép lại. Xem từ ngoài mạng nhà thì cách này không đáp ứng được.
+- Rủi ro: ai cầm điện thoại đã ghép đọc được cả kho; tài khoản GitHub bị chiếm thì trang có thể bị sửa để lấy tin; mọi trang `vuthaihoc.github.io` dùng chung bộ nhớ trình duyệt.
+- Giảm rủi ro: bấm đồng ý trên máy tính mỗi lần ghép, luôn hiện thiết bị đang xem kèm nút ngắt, tự ngắt khi để lâu, trang không lưu gì và không dùng mã của bên thứ ba.
+- Nếu làm thì thử nhỏ trước: điện thoại có nối được với máy tính qua Wi-Fi nhà không, vì một số mạng chặn các máy thấy nhau.
 
 ---
 
@@ -668,6 +702,7 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 
 - **Service worker bị Chrome tắt sau 30 giây rảnh**, nên không giữ trạng thái trong bộ nhớ: hàng đợi và mốc luôn ghi xuống đĩa.
 - **Việc nặng nằm ở offscreen document**, vì nó không bị giới hạn thời gian như service worker.
+- **Live mode** quyết định trong service worker, chỉ thức khi còn Thư viện nối vào. Bị Chrome tắt giữa chừng cũng không mất gì, vì lần sau so lại với mục lục trong kho. Offscreen document giữ mở suốt lúc theo dõi và dùng chung với lượt backup thường.
 - **Khoá và token không bao giờ đi vào trang Zalo.**
 - **Tìm kiếm quét chữ đã bỏ dấu ngay trong trang Thư viện**, không dùng cơ sở dữ liệu. Đơn giản hơn SQLite và vẫn đủ nhanh với 300.000 tin. Chữ `đ` phải tự đổi thành `d`.
 

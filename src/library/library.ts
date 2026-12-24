@@ -32,7 +32,8 @@ export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp
 export interface Loading { done: number; total: number }
 export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null }
 
-const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
+/** Đổi khi nội dung của ngày đó đổi */
+export const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
 const text = (r: Row) => r.z ?? r.s;
 
 /** Các tài khoản có trong kho. */
@@ -102,9 +103,39 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
     if (old && !stale.length) return { ...old, info: i, name: i.name };
     return { dir, key, info: i, people, name: i.name, type: i.type, days: new Map(Object.keys(next.days).sort().map((d) => [d, next.days[d]!.rows])) };
   }
-  convs.sort((a, b) => (b.info.newest?.time ?? "").localeCompare(a.info.newest?.time ?? ""));
+  convs.sort(byNewest);
   return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders, avatars };
 }
+
+/** Giống hệt thì giữ đối tượng cũ, để giao diện không phải vẽ lại */
+const fresher = <T>(old: T | null, next: T | null) => (!next || JSON.stringify(old) === JSON.stringify(next) ? old : next);
+/**
+ * Đọc lại đúng những cuộc vừa có gì mới, giữ nguyên phần còn lại đang có trong bộ nhớ. Không đổi gì trên bản cũ.
+ * around: đọc lại cả cách xếp và ảnh đại diện. Không cất vào trình duyệt: lần mở sau tự đọc bù mấy ngày này.
+ */
+export async function refreshArchive(a: Archive, dirs: string[], around: boolean): Promise<Archive> {
+  const changed = new Map<string, Conv>();
+  await pool(dirs, 8, async (dir) => {
+    const key = dir.split("__")[0]!, old = a.byKey.get(key), path = `${a.root}conversations/${dir}`;
+    const info = await readJson<ConversationInfo>(a.store, `${path}/info.json`).catch(() => null);
+    if (!info) return; // lượt mở sau đọc lại
+    const people = (old?.people ?? []).map(([uid, name]): [string, string] => [uid, name]), at = new Map(people.map(([uid], n) => [uid, n])), days = new Map(old?.days), had = old?.info.days ?? {};
+    const stamps = { ...info.days };
+    await pool(Object.keys(info.days).filter((d) => !had[d] || stampOf(had[d]) !== stampOf(info.days[d]!)).sort(), 8, async (day) => {
+      const f = await readJson<DayFile>(a.store, `${path}/${day.slice(0, 4)}/${day}.json`).catch(() => null);
+      if (f) days.set(day, rowsOf(f, people, at));
+      // Chưa đọc được thì giữ dấu cũ, để lần sau biết là còn phải đọc
+      else if (had[day]) stamps[day] = had[day]; else delete stamps[day];
+    });
+    changed.set(key, { dir, key, info: { ...info, days: stamps }, people, name: info.name, type: info.type, days: new Map([...days].sort(([x], [y]) => (x < y ? -1 : 1))) });
+  });
+  const [folders, avatars] = around ? await Promise.all([readJson<Folders>(a.store, foldersPath(a.root)).catch(() => null), readJson<Avatars>(a.store, avatarsPath(a.root)).catch(() => null)]) : [null, null];
+  const next = { folders: fresher(a.folders, folders), avatars: fresher(a.avatars, avatars) };
+  if (!changed.size && next.folders === a.folders && next.avatars === a.avatars) return a;
+  const convs = changed.size ? [...a.convs.filter((c) => !changed.has(c.key)), ...changed.values()].sort(byNewest) : a.convs;
+  return { ...a, ...next, convs, byKey: changed.size ? new Map(convs.map((c) => [c.key, c])) : a.byKey };
+}
+const byNewest = (a: Conv, b: Conv) => (b.info.newest?.time ?? "").localeCompare(a.info.newest?.time ?? "");
 
 /** images gồm cả video, files gồm cả tin nhắn thoại */
 export type Want = "messages" | "images" | "files" | "links";

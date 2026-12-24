@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { LastRun, Roster } from "../../app/messages.ts";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import type { LastRun, Roster, ToPages } from "../../app/messages.ts";
 import { messageOf } from "../../core/errors.ts";
 import { openCache } from "../../library/cache.ts";
-import { accountsIn, openArchive, type Archive, type Loading } from "../../library/library.ts";
+import { accountsIn, openArchive, refreshArchive, type Archive, type Loading } from "../../library/library.ts";
 import type { Store } from "../../storage/store.ts";
 import { useStored } from "../hooks.ts";
 
 export interface Library { archive: Archive | null; accounts: string[]; loading: Loading | null; problem: string | null; choose: (account: string) => void; reload: () => void }
 
-/** Mở mục lục của kho, và đọc thêm phần mới sau mỗi lượt backup. */
+/** Hai lần vẽ lại do Live mode cách nhau ít nhất chừng này: kho lớn thì mỗi lần vẽ phải quét lại mọi tin */
+const REST = 1500;
+
+/** Mở mục lục của kho, đọc thêm phần mới sau mỗi lượt backup, và đọc lại đúng những cuộc Live mode vừa ghi. */
 export function useLibrary(store: Store | null): Library {
   const [archive, setArchive] = useState<Archive | null>(null);
   const [accounts, setAccounts] = useState<string[]>([]);
@@ -21,9 +24,38 @@ export function useLibrary(store: Store | null): Library {
   const finished = last?.finishedAt, mine = roster?.account.id;
   const ready = !!store && roster !== undefined && last !== undefined;
 
+  /** Những thư mục Live mode vừa ghi mà ở đây chưa đọc lại. "": cách xếp và ảnh đại diện */
+  const dirty = useRef(new Map<string, Set<string>>()), opening = useRef(0), pumping = useRef(false);
+  const pump = useCallback(async () => {
+    if (pumping.current) return;
+    pumping.current = true;
+    try {
+      for (let base = now.current; base && !opening.current; base = now.current) {
+        const list = dirty.current.get(base.account);
+        if (!list?.size) break;
+        dirty.current.delete(base.account);
+        const next = await refreshArchive(base, [...list].filter(Boolean), list.has("")).catch(() => null);
+        // Kho vừa được mở lại từ đầu trong lúc đang đọc: làm lại trên bản mới
+        if (now.current !== base || opening.current) { dirty.current.set(base.account, new Set([...list, ...(dirty.current.get(base.account) ?? [])])); continue; }
+        if (next && next !== base) { now.current = next; startTransition(() => setArchive(next)); }
+        await new Promise((r) => setTimeout(r, REST));
+      }
+    } finally { pumping.current = false; }
+  }, []);
+  useEffect(() => {
+    const hear = (m: ToPages) => {
+      if (m?.to !== "pages" || m.type !== "saved") return;
+      dirty.current.set(m.account, (dirty.current.get(m.account) ?? new Set()).add(m.dir));
+      void pump();
+    };
+    chrome.runtime.onMessage.addListener(hear);
+    return () => chrome.runtime.onMessage.removeListener(hear);
+  }, [pump]);
+
   useEffect(() => {
     if (!ready) return;
     let alive = true, shown = 0;
+    opening.current++;
     (async () => {
       setProblem(null);
       const all = await accountsIn(store!);
@@ -41,9 +73,9 @@ export function useLibrary(store: Store | null): Library {
       if (!alive) return;
       now.current = a;
       setArchive(a);
-    })().catch((e) => { if (alive) setProblem(messageOf(e)); }).finally(() => { if (alive) setLoading(null); });
+    })().catch((e) => { if (alive) setProblem(messageOf(e)); }).finally(() => { opening.current--; if (alive) setLoading(null); void pump(); });
     return () => { alive = false; };
-  }, [ready, store, chosen, mine, finished, turn]);
+  }, [ready, store, chosen, mine, finished, turn, pump]);
 
   return { archive, accounts, loading, problem, choose, reload: useCallback(() => setTurn((n) => n + 1), []) };
 }

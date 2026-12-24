@@ -23,6 +23,7 @@ TÌM VÀ XEM LẠI
 • Tìm trong tin nhắn, ảnh, tệp và link, không cần gõ dấu.
 • Lọc theo cuộc trò chuyện, người gửi, thời gian và lượt thích.
 • Đọc theo dòng thời gian hoặc chọn ngày trên lịch.
+• Mở Thư viện cạnh Zalo thì tin mới tự được lưu và hiện ra sau vài giây. Tắt được.
 • Xem tiếp tin cũ từ bản sao lưu ngay trong khung chat.
 
 DỮ LIỆU THUỘC VỀ BẠN
@@ -84,7 +85,7 @@ The search index of the user's backup and any messages or photos waiting to be w
 `offscreen`
 
 ```text
-A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle.
+A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. While the user has the Library page open, it also saves new messages as they arrive; it is closed when the Library is closed or this option is switched off.
 ```
 
 `scripting`

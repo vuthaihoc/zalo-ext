@@ -16,6 +16,12 @@ class Page {
   seg: { low: string; high: string; more: number } | null = null;
   /** Bảng lượt thích, nhãn, mục Khác, ghim. Bỏ trống là Zalo đổi mã nên không tìm thấy */
   liked?: () => Promise<unknown[]>; labels?: unknown[]; faces?: { live?: Record<string, string>; friends?: unknown[]; groups?: unknown[] }; archived?: { on: boolean; list: unknown[]; broken?: boolean }; pinned?: string[];
+  /** Bảng tin cuối và danh sách cuộc. asks: những lần đọc hai bảng này */
+  previews: { convId: string; msgId: string; messageType: number; messageTime: string | number; status?: number }[] = []; rows: { userId: string }[] = []; asks: string[] = [];
+  private table = (name: string, key: string, list: () => Record<string, unknown>[]) => ({
+    getAll: async (r?: { from: string }) => { this.asks.push(r ? `${name}:gần đây` : name); return list().filter((x) => !r || (typeof x.messageTime === "string" && x.messageTime >= r.from)); },
+    getMultiIfExists: async (keys: string[]) => { this.asks.push(`${name}:${keys.join()}`); return keys.map((k) => list().find((x) => x[key] === k)); },
+  });
   private doc = Object.assign(new EventTarget(), { visibilityState: "visible", scripts: [], querySelector: () => null });
   constructor(x: Partial<Page> = {}) { Object.assign(this, x); }
 
@@ -50,12 +56,13 @@ class Page {
     };
     const page = this;
     const mods: Record<string, unknown> = {
-      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, Friend: { getAll: async () => page.faces?.friends ?? [] }, Group: { getAll: async () => page.faces?.groups ?? [] }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
+      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, PreviewMsg: page.table("PreviewMsg", "convId", () => page.previews), Conversation: page.table("Conversation", "userId", () => page.rows), Friend: { getAll: async () => page.faces?.friends ?? [] }, Group: { getAll: async () => page.faces?.groups ?? [] }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
       conf: { a: { sendToMeId: "888", storageName: "x", reactionMsgInfo: [{ rType: 5, rIcon: "/-heart" }, { rType: 3, rIcon: "/-strong" }] } },
       ...(this.archived && { arc: { a: { isEnableArchivedChat: () => this.archived!.on, getCurrentListArchivedChat: () => this.archived!.list, isArchivedChat: (k: string) => { if (page.archived!.broken) throw new Error("chưa sẵn sàng"); return k !== "g66"; } } } }),
       ...(this.pinned && { pin: { a: { getListPinnedConversation: () => this.pinned, hasPinnedConversation: () => true } } }),
       me: { a: { getUserId: () => "999", setDNameAndAvataMe() {}, getDName: (x: string) => x, getInfo: (x: string) => { if (x === "13") throw new Error("hỏng"); return page.faces?.live?.[x] ? { avatar: page.faces.live[x] } : null; } } },
-      k: { MSG_PHOTO_2: 2, MSG_FILE: 3, MSG_TEXT: 1, MSG_INFO: 9, MSG_E2EE: 3000, MSG_FAIL: 90, MSG_LOCAL: 91, MSG_CANCEL: 92 },
+      priv: { ConversationPrivacy: { GetModule: () => ({ a: { isConversationContentProtectedAsync() {}, hydrate_: async () => {}, state_: { map: { g2: true } } } }) } },
+      k: { MSG_PHOTO_2: 2, MSG_FILE: 3, MSG_TEXT: 1, MSG_INFO: 9, MSG_E2EE: 3000, MSG_FAIL: 90, MSG_LOCAL: 91, MSG_CANCEL: 92, MSG_UNDO: 70, MSG_DEL_EVERYONE: 71 },
       max: { a: { MAX_MSG_ID: MAX } },
       load: { a: { cacheMessageLoader: this.loaders, loadOldMessagesFromCloudForConversation: this.load } },
       ...(this.segments && { seg: { a: { getSegmentByConvId: async () => ({ cloudSegmentCheck: this.seg ? [[this.seg.low, this.seg.high]] : [], hasMore: this.seg?.more ?? 1, cloudFirstSmsLocalId: this.seg?.low ?? "0", maxCloudMsgId: this.seg?.high ?? "0" }), checkCloudVerifyExistedMsg() {} } } }),
@@ -213,5 +220,40 @@ describe("lượt thích và cách xếp cuộc trò chuyện", () => {
     expect(await p.ask("avatars", { people: ["7", "13", "5", "6"], groups: ["1", "2", "3"] })).toEqual({ people: { 7: "https://moi/7", 13: "https://ban/13" }, groups: { 1: "https://nhom/1" } });
     expect(await p.ask("avatars", { people: [], groups: [] })).toEqual({ people: {}, groups: {} });
     await expect(p.ask("avatars", { accountId: "khác", people: ["7"], groups: [] })).rejects.toThrow("account");
+  });
+});
+
+describe("hỏi nhẹ xem cuộc nào vừa đổi", () => {
+  const near = (convId: string, ago: number, x: Partial<Page["previews"][number]> = {}) => ({ convId, msgId: `9${convId.replace(/\D/g, "")}`, messageType: 1, messageTime: String(NOW - ago), status: 1, ...x });
+
+  it("chỉ trả tin cuối của những cuộc có tin gần đây, kèm tình trạng đang gửi và đã thu hồi", async () => {
+    const p = await new Page({ previews: [near("g1", 1000), near("22", 5000, { status: 91 }), near("g3", 2000, { messageType: 70 }), near("g4", 30 * DAY), near("filehelper", 10)] }).start();
+    const got = await p.ask<{ key: string }[]>("last", { since: NOW - 7 * DAY });
+    expect(got).toEqual([{ key: "g1", id: "91", ts: NOW - 1000, state: "" }, { key: "22", id: "922", ts: NOW - 5000, state: "sending" }, { key: "g3", id: "93", ts: NOW - 2000, state: "recalled" }]);
+    await expect(p.ask("last", { accountId: "khác", since: 0 })).rejects.toThrow("account");
+  });
+
+  it("lần đầu đọc cả bảng, các lần sau chỉ hỏi phần gần đây; phần đó trống thì đọc lại cả bảng", async () => {
+    const p = await new Page({ previews: [near("g1", 1000), near("g4", 30 * DAY)] }).start(), last = () => p.ask<unknown[]>("last", { since: NOW - 7 * DAY });
+    await last(); await last();
+    expect(p.asks).toEqual(["PreviewMsg", "PreviewMsg:gần đây"]);
+    p.previews = [near("g1", 1000, { messageTime: NOW - 1000 })]; // Zalo ghi giờ bằng số: cách tìm theo chữ không thấy
+    expect(await last()).toHaveLength(1);
+  });
+
+  it("tin bị thu hồi: chỉ những tin gửi từ mốc trở đi, trong những cuộc còn hoạt động", async () => {
+    const db = [row(say(3, NOW - 1000)), { ...row(say(2, NOW - 2000)), msgType: 70 }, { ...row(say(1, NOW - 9 * DAY)), msgType: 71 }];
+    const p = await new Page({ db, previews: [near("g1", 1000)] }).start();
+    expect(await p.ask("recalled", { since: NOW - DAY })).toEqual([{ key: "g1", id: db[1]!.msgId, ts: NOW - 2000 }]);
+    p.previews = [near("g1", 2 * DAY)];
+    expect(await p.ask("recalled", { since: NOW - DAY })).toEqual([]);
+  });
+
+  it("chỉ hỏi vài cuộc thì không đọc cả danh sách", async () => {
+    const p = await new Page({ previews: [near("g1", 1000), near("g2", 1000)], rows: [{ userId: "g1" }, { userId: "g2" }] }).start();
+    const got = await p.ask<{ key: string; last: unknown }[]>("conversations", { only: ["g2"] });
+    expect(got).toMatchObject([{ key: "g2", id: "2", type: "group", blocked: true, last: { ts: NOW - 1000 } }]);
+    expect(p.asks.sort()).toEqual(["Conversation:g2", "PreviewMsg:g2"]);
+    expect(await p.ask("conversations", {})).toHaveLength(2);
   });
 });

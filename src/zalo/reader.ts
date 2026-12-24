@@ -7,7 +7,7 @@
 import type { Account, ConvType, ZaloConversation, ZaloMessage, ZaloReaction } from "../core/types.ts";
 import type { Mark, Older } from "../engine/types.ts";
 import { Fresh } from "./fresh.ts";
-import type { Command, Commands, Reply } from "./protocol.ts";
+import type { Command, Commands, Last, Reply } from "./protocol.ts";
 
 // Module nội bộ của Zalo không có kiểu
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -74,6 +74,18 @@ function typeName(t: unknown) {
   return typeNames.get(String(t)) ?? `MSG_${t}`;
 }
 
+/** Những con số cho biết tin chưa gửi xong, tin bị thu hồi, tin mã hoá đầu cuối */
+function states() {
+  const c = constants();
+  if (c?.MSG_E2EE === undefined) throw changed("trạng thái mã hoá");
+  const values = (test: (name: string) => boolean) => new Set(Object.keys(c).filter(test).map((k) => String(c[k])));
+  return {
+    unsent: values((k) => k === "MSG_FAIL" || k === "MSG_LOCAL" || k === "MSG_CANCEL"),
+    gone: values((k) => k === "MSG_UNDO" || k === "MSG_DEL_EVERYONE"),
+    encrypted: values((k) => k.startsWith("MSG_E2EE")), // tin thường là -1
+  };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Khi chưa đăng nhập, mọi truy vấn của Zalo treo mãi, nên lần gọi nào cũng phải có hạn. */
 const within = <T>(p: Promise<T>, what: string, ms = 15_000) => Promise.race([p, sleep(ms).then(() => { throw new ReaderError("retry", `Zalo không trả lời khi ${what}.`); })]) as Promise<T>;
@@ -84,6 +96,26 @@ function core() {
   return Core;
 }
 const all = async (table: string, what: string): Promise<Any[]> => (await within(Promise.resolve(core()[table].getAll()), what)) ?? [];
+
+/** Vài dòng theo khoá. Zalo đổi cách hỏi thì đọc cả bảng */
+const some = async (table: string, keys: string[] | undefined, what: string): Promise<Any[]> => {
+  const t = core()[table], ask = t?.getMultiIfExists ?? t?.getMulti; // bảng danh bạ không có mã nhóm, nên phải cho phép thiếu
+  if (!keys || typeof ask !== "function") return all(table, what);
+  const rows = await within(Promise.resolve(ask.call(t, keys)), what).catch((e) => { if (e instanceof ReaderError) throw e; return null; }) as Any[] | null;
+  return Array.isArray(rows) ? rows.filter(Boolean) : all(table, what);
+};
+/** Tin cuối của những cuộc có tin từ `since` trở đi. Bảng này xếp sẵn theo giờ, ghi bằng chữ số cùng độ dài. Dòng nào Zalo ghi giờ kiểu khác thì cách tìm đó bỏ sót, nên mỗi phút đọc cả bảng một lần. */
+let wholeAt = -Infinity;
+const previewsSince = async (since: number): Promise<Any[]> => {
+  let rows: Any[] | null = null;
+  if (performance.now() - wholeAt < 60_000) {
+    const recent = { from: String(since), to: "9".repeat(13), excludeFrom: false, excludeTo: false };
+    rows = await within(Promise.resolve(core().PreviewMsg.getAll(recent, { index: "messageTime", direction: "next" })), "đọc tin cuối").catch((e) => { if (e instanceof ReaderError) throw e; return null; }) as Any[] | null;
+  }
+  if (!rows?.length) { rows = await all("PreviewMsg", "đọc tin cuối"); wholeAt = performance.now(); }
+  return rows.filter((p) => Number(p.messageTime) >= since && isKey(p.convId));
+};
+const isKey = (k: unknown) => /^[a-z]?\d+$/i.test(String(k));
 
 /** Tin trên máy của một cuộc, từ cũ tới mới hoặc ngược lại. */
 const rowsOf = async (key: string, from: [string, string], to: [string, string], direction: "next" | "prev", limit?: number): Promise<Any[]> =>
@@ -173,10 +205,10 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     return { id, name: text(profiles().getMyDName?.()) || "Tôi" };
   },
 
-  async conversations({ accountId }): Promise<ZaloConversation[]> {
+  async conversations({ accountId, only }): Promise<ZaloConversation[]> {
     signedIn(accountId);
     const [rows, previews, friends, groups] = await Promise.all([
-      all("Conversation", "đọc danh sách cuộc trò chuyện"), all("PreviewMsg", "đọc tin cuối"), all("Friend", "đọc danh bạ"), all("Group", "đọc danh sách nhóm"),
+      some("Conversation", only, "đọc danh sách cuộc trò chuyện"), some("PreviewMsg", only, "đọc tin cuối"), some("Friend", only, "đọc danh bạ"), some("Group", only, "đọc danh sách nhóm"),
     ]);
     const people = new Map([...friends, ...groups].map((x) => [String(x.userId), x]));
     const last = new Map(previews.map((p) => [String(p.convId), p]));
@@ -190,7 +222,7 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     await within(Promise.resolve(guard.hydrate_()), "đọc danh sách Chặn chia sẻ");
     const protectedMap = guard.state_.map;
 
-    const keys = [...new Set([...rows.map((r) => String(r.userId)), ...last.keys()])].filter((k) => /^[a-z]?\d+$/i.test(k));
+    const keys = [...new Set([...rows.map((r) => String(r.userId)), ...last.keys()])].filter((k) => isKey(k) && (!only || only.includes(k)));
     return keys.map((key): ZaloConversation => {
       const p = people.get(key), l = last.get(key);
       const type: ConvType = key.startsWith("g") ? "group" : cloud && key === cloud ? "me" : Number(p?.type) >= 1 ? "oa" : "user";
@@ -203,15 +235,27 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     });
   },
 
+  async last({ accountId, since }): Promise<Last[]> {
+    signedIn(accountId);
+    const { unsent, gone } = states();
+    return (await previewsSince(since)).map((p) => ({ key: String(p.convId), id: String(p.msgId), ts: Number(p.messageTime), state: gone.has(String(p.messageType)) ? "recalled" : unsent.has(String(p.status)) ? "sending" : "" }));
+  },
+
+  async recalled({ accountId, since }) {
+    signedIn(accountId);
+    const { gone } = states(), out: Commands["recalled"]["value"] = [];
+    for (const p of await previewsSince(since)) {
+      const key = String(p.convId);
+      for (const m of await rowsOf(key, [String(since), ""], [String(Date.now() + 864e5), maxId()], "next")) if (gone.has(String(m.msgType))) out.push({ key, id: String(m.msgId), ts: Number(m.sendDttm) });
+    }
+    return out;
+  },
+
   async messages({ accountId, key, from, to }): Promise<ZaloMessage[]> {
     signedIn(accountId);
     const rows = fresh.merge(key, await rowsOf(key, [String(from), ""], [String(to - 1), maxId()], "next"), from, to);
-    const c = constants();
-    if (c?.MSG_E2EE === undefined) throw changed("trạng thái mã hoá");
-    const values = (test: (name: string) => boolean) => new Set(Object.keys(c).filter(test).map((k) => String(c[k])));
-    const unsent = values((k) => k === "MSG_FAIL" || k === "MSG_LOCAL" || k === "MSG_CANCEL");
+    const { unsent, encrypted } = states();
     const likesOf = await likes(accountId);
-    const encrypted = values((k) => k.startsWith("MSG_E2EE")); // tin thường là -1
     return rows.filter((m) => Number(m.sendDttm) >= from && Number(m.sendDttm) < to).map((m) => {
       const sender = String(m.fromUid ?? "");
       return {

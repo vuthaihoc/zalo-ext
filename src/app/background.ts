@@ -4,8 +4,9 @@ import { loadNext, loadPlace, placeOf } from "../storage/place.ts";
 import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
 import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
+import { isLive, LIVE_PORT, Watcher, type Around, type LiveState } from "./live.ts";
 import { readReady, READY_KEYS } from "./ready.ts";
-import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
+import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
 
 const ZALO_TABS = `${ZALO_URL}*`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,27 +44,27 @@ async function ask(target: Target, cmd: Command, args: unknown): Promise<Reply> 
 }
 
 /** Kết nối, và nhớ kết quả cho danh sách việc còn thiếu. Zalo chỉ đang đóng thì không đổi gì. */
-async function connect(): Promise<Connected> {
+async function connect(tries?: number, wake?: boolean): Promise<Connected> {
   if (!(await agreed())) return NOT_AGREED;
-  const c = await findZalo();
+  const c = await findZalo(tries, wake);
   // Trang đang tải cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
   const ok = c.ok || (c.code === "login" && (await signedOut()) ? false : null);
   if (ok !== null && (await chrome.storage.local.get("zaloOk")).zaloOk !== ok) await chrome.storage.local.set({ zaloOk: ok });
   return c;
 }
 /** Tìm nơi Zalo đang mở và đã đăng nhập. Tab bị Chrome cho ngủ thì đánh thức. */
-async function findZalo(): Promise<Connected> {
+async function findZalo(tries = 10, wake = true): Promise<Connected> {
   let reply: Reply = { ok: false, code: "no-zalo", error: "Zalo chưa mở. Hãy mở Zalo ở tab hoặc trong bảng này rồi chạy lại." };
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < tries; i++) {
+    if (i) await sleep(1000); // tab có đó nhưng đang tải
     const tabs = (await chrome.tabs.query({ url: ZALO_TABS })).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
-    if (i === 0) for (const t of tabs) if (t.discarded && t.id) await chrome.tabs.reload(t.id);
+    if (i === 0 && wake) for (const t of tabs) if (t.discarded && t.id) await chrome.tabs.reload(t.id);
     for (const target of [...tabs.map((t) => t.id!), "panel" as const]) {
       const r = await ask(target, "account", {});
       if (r.ok) return { ok: true, value: { target, account: r.value as { id: string; name: string } } };
       if (r.code !== "no-zalo") reply = r; // lý do cụ thể hơn
     }
     if (reply.code !== "no-zalo" || !tabs.length) break;
-    await sleep(1000); // tab có đó nhưng đang tải
   }
   if (reply.code === "no-zalo" && (await signedOut())) return { ok: false, code: "login", error: "Zalo chưa đăng nhập." };
   return reply;
@@ -168,22 +169,33 @@ chrome.permissions.onRemoved.addListener(repaint);
 // ---- Lượt backup chạy trong offscreen document ----
 
 const hasOffscreen = async () => (await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT" as chrome.runtime.ContextType] })).length > 0;
-const toOffscreen = (m: ToOffscreen) => chrome.runtime.sendMessage(m);
+const toOffscreen = <T = unknown>(m: ToOffscreen) => chrome.runtime.sendMessage<ToOffscreen, T>(m);
+/** Mở và đóng trang ẩn thì xếp hàng: Chrome chỉ cho có một, và Live mode với lượt backup dùng chung nó */
+let door: Promise<unknown> = Promise.resolve();
+const atDoor = <T>(fn: () => Promise<T>): Promise<T> => { const p = door.catch(() => {}).then(fn); door = p; return p; };
+const openOffscreen = () => atDoor(async () => {
+  if (!(await hasOffscreen())) await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS" as chrome.offscreen.Reason], justification: "Tải ảnh và ghi file backup vào thư mục đã chọn" });
+});
+/** Đóng khi không còn ai cần tới. Gói live còn dở thì cho nó dừng và ghi nốt nhật ký trước */
+const closeOffscreen = () => atDoor(async () => {
+  const needed = async () => watching || !!(await jobNow());
+  if (!(await hasOffscreen()) || (await needed())) return;
+  await toOffscreen({ to: "offscreen", type: "rest" }).catch(() => {});
+  if (!(await needed())) await chrome.offscreen.closeDocument().catch(() => {});
+});
+const jobNow = async () => (await chrome.storage.session.get<{ job?: Job }>("job")).job;
+/** Trang ẩn mở chưa chắc là có lượt đang chạy, vì Live mode cũng giữ nó mở */
+const running = async () => (await hasOffscreen()) && !!(await toOffscreen({ to: "offscreen", type: "running" }).catch(() => false));
 const setJob = (job: Job | null) => (job ? chrome.storage.session.set({ job }) : chrome.storage.session.remove("job"));
 
 let starting: Promise<unknown> | null = null;
 /** Mỗi lúc chỉ một lượt, dù là backup hay chuyển kho */
 const lock = (fn: () => Promise<unknown>) => (starting ??= fn().finally(() => { starting = null; }));
-async function busy() {
-  if (!(await hasOffscreen())) return false;
-  if ((await chrome.storage.session.get("job")).job) return true;
-  await chrome.offscreen.closeDocument().catch(() => {}); // sót lại từ lượt trước
-  return false;
-}
+const busy = async () => !!(await jobNow()) && (await running());
 async function launch(job: Job, message: ToOffscreen) {
   await setJob(job);
   await paint(false);
-  await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS" as chrome.offscreen.Reason], justification: "Tải ảnh và ghi file backup vào thư mục đã chọn" });
+  await openOffscreen();
   await toOffscreen(message);
 }
 
@@ -213,7 +225,7 @@ async function finished(run: LastRun, held: Held | null) {
 async function wrapUp(trouble: boolean) {
   await setJob(null);
   await paint(trouble);
-  await chrome.offscreen.closeDocument().catch(() => {});
+  await closeOffscreen();
   await releaseZalo().catch(console.error);
   if (starting) await starting;
   await plan();
@@ -248,8 +260,8 @@ async function keepPlace(job: Job) {
 /** Lượt chạy bị ngắt đột ngột thì trạng thái "đang chạy" còn sót lại; dọn khi mở giao diện và khi service worker khởi động. */
 async function sync() {
   if (starting) await starting;
-  if (!(await hasOffscreen())) { await setJob(null); await releaseZalo().catch(console.error); }
-  if ((await chrome.storage.session.get("job")).job) return;
+  if (!(await running())) { await setJob(null); void closeOffscreen().catch(console.error); await releaseZalo().catch(console.error); }
+  if (await jobNow()) return;
   await paint(!!(await chrome.storage.local.get<{ held?: Held | null }>("held")).held);
 }
 
@@ -266,7 +278,7 @@ const dailySettings = async (): Promise<Settings["daily"]> => readSettings((awai
 
 /** Tính lại lần chạy kế tiếp. Gọi bao nhiêu lần cũng được: mỗi lần service worker thức dậy, đổi cài đặt, hay chạy xong. */
 async function plan() {
-  if (starting || (await chrome.storage.session.get("job")).job) return; // chạy xong sẽ tính lại
+  if (starting || (await jobNow())) return; // chạy xong sẽ tính lại
   const { on, time, every } = await dailySettings();
   if (!on || !(await agreed())) { await chrome.alarms.clear(ALARM); return void (await change({ next: undefined, problem: undefined })); }
   const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily");
@@ -320,6 +332,71 @@ chrome.runtime.onStartup.addListener(() => {}); // chỉ để Chrome đánh th�
 chrome.storage.local.onChanged.addListener((c) => { if (c.settings || c.agreed) void plan(); });
 /** Mỗi lần thức dậy: dọn lượt bị ngắt rồi tính lại lịch. Lượt mới phải đợi xong việc này, nếu không sẽ bị dọn nhầm. */
 const ready = sync().then(plan).catch(console.error);
+
+// ---- Live mode ----
+
+/** Các Thư viện đang mở. Hết thì thôi theo dõi */
+const libraries = new Set<chrome.runtime.Port>();
+let watching = false, liveState: LiveState = { at: "starting" }, nudge: () => void = () => {}, off = false;
+const showLive = (s: LiveState) => {
+  liveState = s;
+  for (const p of libraries) try { p.postMessage(s); } catch { libraries.delete(p); }
+};
+const liveOn = async () => isLive((await chrome.storage.local.get("live")).live);
+const wantLive = async () => libraries.size > 0 && (await liveOn());
+
+const around: Around = {
+  now: Date.now,
+  busy: async () => !!starting || !!(await jobNow()),
+  connect: async (wake) => {
+    const c = await connect(1, wake);
+    // Trang đang tải cũng trả lời là chưa đăng nhập
+    return !c.ok && c.code === "login" && !(await signedOut()) ? { ...c, code: "silent" } : c;
+  },
+  ask: (target, cmd, args) => ask(target, cmd, args) as Promise<Reply<never>>,
+  place: loadPlace,
+  choices: async (id) => { const { settings, rules } = await chrome.storage.local.get<{ settings?: unknown; rules?: Rules }>(["settings", "rules"]); return { base: readSettings(settings).base, own: rules?.[id] ?? {} }; },
+  save: async (target, account, batch) => {
+    const { settings, rules } = await chrome.storage.local.get<{ settings?: unknown; rules?: Rules }>(["settings", "rules"]);
+    await openOffscreen();
+    const r = await toOffscreen<LiveReply | undefined>({ to: "offscreen", type: "live", target, account, batch, settings: readSettings(settings), rules: rules?.[account.id] ?? {}, version: VERSION });
+    if (!r) throw new Error("Phần chạy ngầm vừa bị tắt. Đang thử lại.");
+    return r;
+  },
+  show: (s) => { if (!off) showLive(s); }, // vừa tắt mà gói cuối chưa ghi xong
+};
+
+/** Theo dõi cho tới khi Thư viện cuối cùng đóng lại. Chrome tắt service worker rảnh 30 giây, nên thỉnh thoảng gọi nó một tiếng. */
+async function watch() {
+  if (watching) return nudge();
+  if (!(await wantLive())) return showLive({ at: "off" });
+  if (watching) return;
+  watching = true;
+  const beat = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000), watcher = new Watcher(around);
+  showLive({ at: "starting" });
+  try {
+    await ready;
+    while (await wantLive()) {
+      const wait = await watcher.tick();
+      await new Promise<void>((ok) => { const t = setTimeout(ok, wait); nudge = () => { clearTimeout(t); ok(); }; });
+    }
+  } finally { clearInterval(beat); watching = false; }
+  await closeOffscreen();
+  if (await wantLive()) return watch();
+  showLive({ at: "off" });
+}
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== LIVE_PORT || !port.sender?.url?.startsWith(chrome.runtime.getURL(""))) return;
+  libraries.add(port);
+  port.onDisconnect.addListener(() => { libraries.delete(port); if (!libraries.size) nudge(); });
+  port.postMessage(liveState);
+  void watch().catch(console.error);
+});
+// Vừa đổi nơi lưu, nhóm, đồng ý: xét lại ngay thay vì đợi hết nhịp
+chrome.storage.local.onChanged.addListener((c) => {
+  if (c.live) { off = !isLive(c.live.newValue); showLive({ at: off ? "off" : "starting" }); }
+  if (c.live || (libraries.size && (c.agreed || c.placeName || c.rules || c.settings))) void watch().catch(console.error);
+});
 
 // ---- Quyền ghi lâu dài ----
 

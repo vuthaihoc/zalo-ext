@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState, type ReactNode } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { highlight } from "../../library/query.ts";
 import { readKept } from "../../library/keep.ts";
 import type { Store } from "../../storage/store.ts";
@@ -40,6 +40,27 @@ export function useNear<T extends Element>(margin = "600px"): [React.RefObject<T
     return () => o.disconnect();
   }, [margin]);
   return [ref, near];
+}
+
+/**
+ * Danh sách có thêm dòng ở trên do vừa có tin mới thì giữ nguyên dòng đang nhìn. Đang ở đầu danh sách thì để dòng mới hiện ra.
+ * data: đổi là danh sách vừa được cập nhật. view: đổi là người dùng vừa chọn xem thứ khác, khi đó không giữ. shown: danh sách đang ẩn thì để lúc hiện lại mới chỉnh.
+ */
+export function useHold(box: React.RefObject<HTMLElement | null>, rows: string, data: unknown, view: string, shown: boolean) {
+  const seen = useRef<{ el: Element; top: number; view: string } | null>(null);
+  const mark = () => {
+    const b = box.current;
+    if (!b) return;
+    const top = b.getBoundingClientRect().top, el = b.scrollTop > 0 ? [...b.querySelectorAll(rows)].find((x) => x.getBoundingClientRect().bottom > top) : undefined;
+    seen.current = el ? { el, top: el.getBoundingClientRect().top - top, view } : null;
+  };
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const b = box.current, s = seen.current;
+    if (b && s && s.view === view && s.el.isConnected && b.scrollTop > 0) b.scrollTop += s.el.getBoundingClientRect().top - b.getBoundingClientRect().top - s.top;
+    mark();
+  }, [data, view, shown]);
+  return mark;
 }
 
 /** Đường dẫn tạm tới một file trong kho; tự thu hồi để không giữ hết ảnh trong bộ nhớ. */
@@ -91,11 +112,11 @@ export async function openFile(store: Store, path: string) {
   return !!b;
 }
 
-/** Danh sách dài: hiện thêm mỗi khi cuộn gần tới cuối. */
-export function Paged<T>({ list, size, children }: { list: T[]; size: number; children: (part: T[]) => ReactNode }) {
-  const [shown, set] = useState({ list, n: size });
-  const n = shown.list === list ? shown.n : size;
+/** Danh sách dài: hiện thêm mỗi khi cuộn gần tới cuối. view: đang xem cái gì; còn giữ nguyên thì danh sách có thêm tin mới cũng không co lại. */
+export function Paged<T>({ list, size, view, children }: { list: T[]; size: number; view: string; children: (part: T[]) => ReactNode }) {
+  const [shown, set] = useState({ view, n: size });
+  const n = shown.view === view ? shown.n : size;
   const [end, near] = useNear<HTMLDivElement>("800px");
-  useEffect(() => { if (near && n < list.length) { const t = setTimeout(() => set({ list, n: n + size }), 30); return () => clearTimeout(t); } }, [near, n, list, size]);
+  useEffect(() => { if (near && n < list.length) { const t = setTimeout(() => set({ view, n: n + size }), 30); return () => clearTimeout(t); } }, [near, n, list.length, view, size]);
   return <>{children(n < list.length ? list.slice(0, n) : list)}<div ref={end} /></>;
 }

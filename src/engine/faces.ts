@@ -24,8 +24,8 @@ function sourceOf(address: string): { url: string; src: string } | null {
 
 const nameOf = async (b: Bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].slice(0, 6).map((x) => x.toString(16).padStart(2, "0")).join("");
 
-/** Mỗi lượt backup dùng một bộ này: gọi bao nhiêu lần cũng được, mỗi người và nhóm chỉ xét một lần. */
-export function faceSaver(deps: Deps, root: string, today: string, at: () => string) {
+/** Mỗi lượt backup dùng một bộ này: gọi bao nhiêu lần cũng được, mỗi người và nhóm chỉ xét một lần. met: những ai các lượt trước đã xét rồi, để khỏi xét lại */
+export function faceSaver(deps: Deps, root: string, today: string, at: () => string, met?: Set<string>) {
   const asked: Record<Kind, Set<string>> = { people: new Set(), groups: new Set() }, store = deps.store;
   let have: Avatars | null | undefined, tired = 0;
 
@@ -35,10 +35,11 @@ export function faceSaver(deps: Deps, root: string, today: string, at: () => str
     try {
       have ??= await readJson<Avatars>(store, avatarsPath(root));
       const known = all && !have?.swept ? (await deps.known?.().catch(() => [])) ?? [] : [];
-      const fresh = (k: Kind, list: Iterable<string>) => [...new Set(list)].filter((id) => /^[1-9]\d*$/.test(id) && !asked[k].has(id) && asked[k].add(id));
+      const fresh = (k: Kind, list: Iterable<string>) => [...new Set(list)].filter((id) => /^[1-9]\d*$/.test(id) && !asked[k].has(id) && asked[k].add(id) && !met?.has(`${k}/${id}`));
       const want = { people: fresh("people", [...ask.people, ...known]), groups: fresh("groups", ask.groups) };
       if (!want.people.length && !want.groups.length) return;
       const urls = await deps.zalo.avatars(want.people, want.groups);
+      for (const k of ["people", "groups"] as const) for (const id of want[k]) met?.add(`${k}/${id}`);
 
       const jobs = (["people", "groups"] as const).flatMap((kind) => want[kind].flatMap((id) => {
         const s = sourceOf(urls[kind][id] ?? ""), old = have?.[kind][id];

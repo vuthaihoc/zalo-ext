@@ -1,6 +1,6 @@
 # Kế hoạch triển khai
 
-> Cập nhật: 22/12/2026. Thiết kế tính năng và định dạng lưu trữ nằm ở [IDEA.MD](IDEA.MD).
+> Cập nhật: 24/12/2026. Thiết kế tính năng và định dạng lưu trữ nằm ở [IDEA.MD](IDEA.MD).
 > Cỡ việc: **S** nhỏ, **M** vừa, **L** lớn. Đây là so sánh tương đối, không phải số ngày.
 
 ## 1. Thứ tự làm
@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.12.2:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.14.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -312,6 +312,19 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 **Vì sao không chép tin vào kho của Zalo:** Zalo mã hoá kho đó, tự dọn và tự đồng bộ. Tin lạ chép vào có thể làm hỏng đồng bộ của tài khoản hoặc bị xoá bất cứ lúc nào.
 
 **Chờ tài khoản thật:** mới thử trên khung chat dựng lại theo mã của Zalo, vì phiên thử không đăng nhập được.
+
+### Giai đoạn 7c: Live mode (0.14.0)
+
+- [x] Lệnh nhẹ `last` và `recalled` trong `src/zalo/reader.ts`: tin cuối của từng cuộc, tin vừa bị thu hồi.
+- [x] Bộ theo dõi: so với mục lục trong kho, gom gói, thử lại, chạy bù, nhường lượt khác. `src/app/live.ts`, test ở `tests/unit/live.test.ts`.
+- [x] Backup từng phần dùng chung `src/engine/backup.ts` (`Options.part`), không ghi `_runs/`.
+- [x] Offscreen document giữ mở lúc theo dõi, dùng chung với lượt thường; lượt thường luôn được ưu tiên.
+- [x] Thư viện chỉ đọc lại cuộc vừa đổi (`refreshArchive`), giữ chỗ đang đọc, bộ lọc và chữ đang tìm.
+- [x] Công tắc và dòng trạng thái. `src/ui/library/Live.tsx`.
+- [x] Thử trên Chrome thật với phiên Zalo giả: tin mới hiện sau khoảng 4 giây; đóng Zalo, mở lại, chạy bù; tắt và bật; service worker bị tắt giữa chừng; backup thường và chuyển kho chen ngang; thu hồi; lượt thích.
+- [ ] Nghe sự kiện tin mới của Zalo để nhanh hơn 5 giây. Chưa làm, vì không có tài khoản thật để kiểm chứng sự kiện đó.
+
+**Chờ tài khoản thật:** nhịp hỏi 5 giây với kho tin lớn, tin tới dồn dập, tin tới lúc tab Zalo bị ẩn lâu, và kho S3.
 
 ### Giai đoạn 9: Hoàn thiện và phát hành
 

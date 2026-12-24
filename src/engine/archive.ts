@@ -11,7 +11,7 @@ export const FATAL = new Set<ErrorCode>(["no-folder", "permission", "missing", "
 
 export interface ArchiveInfo { schema: "khochat/archive@1"; accountId: string; timezone: string; createdAt: string }
 interface IndexEntry extends Pick<ConversationInfo, "id" | "type" | "name" | "dir" | "newest" | "coverage" | "totals"> {}
-interface ConversationIndex { schema: "khochat/conversations@1"; updatedAt: string; conversations: IndexEntry[] }
+export interface ConversationIndex { schema: "khochat/conversations@1"; updatedAt: string; conversations: IndexEntry[] }
 
 /** Thư mục đã có, theo mã, vì tên cuộc trò chuyện có thể đã đổi. */
 export const conversationDirs = async (store: Store, root: string) => new Map((await store.list(`${root}conversations`)).map((d) => [d.split("__")[0]!, d]));

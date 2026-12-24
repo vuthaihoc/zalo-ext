@@ -9,7 +9,12 @@ export interface Commands {
   /** Tình trạng trang Zalo, chỉ dùng cho nhật ký */
   health: { args: Record<string, never>; value: Record<string, unknown> };
   account: { args: Record<string, never>; value: Account };
-  conversations: { args: { accountId: string }; value: ZaloConversation[] };
+  /** only: chỉ những cuộc này (khoá của Zalo), để khỏi đọc cả danh bạ */
+  conversations: { args: { accountId: string; only?: string[] }; value: ZaloConversation[] };
+  /** Tin cuối của những cuộc có tin từ `since` trở đi, để biết cuộc nào vừa đổi. Đọc nhẹ, hỏi vài giây một lần được */
+  last: { args: { accountId: string; since: number }; value: Last[] };
+  /** Những tin đã bị thu hồi, trong số tin gửi từ `since` trở đi */
+  recalled: { args: { accountId: string; since: number }; value: { key: string; id: string; ts: number }[] };
   messages: { args: { accountId: string; key: string; from: number; to: number }; value: ZaloMessage[] };
   oldest: { args: { accountId: string; key: string }; value: Mark | null };
   /** Nhờ Zalo tải thêm một trang tin cũ về máy, bằng chính hàm Zalo dùng cho mục Ảnh/Video. Không mở cuộc trò chuyện nên không gửi "Đã xem". */
@@ -26,6 +31,8 @@ export interface Commands {
   /** Mở cuộc trò chuyện trên màn hình Zalo, y như tự bấm vào nó: Zalo sẽ báo đã xem. Chỉ gọi khi người dùng bấm nút. */
   open: { args: { accountId: string; key: string }; value: true };
 }
+/** state đổi mà mã tin giữ nguyên: vừa gửi xong, hoặc vừa bị thu hồi */
+export interface Last { key: string; id: string; ts: number; state: "" | "sending" | "recalled" }
 export type Command = keyof Commands;
 /** Hạn trả lời của từng lệnh. Zalo tự thử lại vài lần khi tải tin cũ, mỗi lần tới 25 giây. */
 export const limitOf = (cmd: string) => (cmd === "older" ? 90_000 : 20_000);

@@ -4,7 +4,7 @@ import { messageOf } from "../../core/errors.ts";
 import { emojiOf, summary } from "../../core/reactions.ts";
 import type { DayFile, Media, Message, Reaction } from "../../core/types.ts";
 import type { Mark } from "../../engine/types.ts";
-import { dayPath, dayState, type Archive } from "../../library/library.ts";
+import { dayPath, dayState, stampOf, type Archive } from "../../library/library.ts";
 import { isBefore, type Shelf } from "../../library/shelf.ts";
 import { readJson, type Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
@@ -23,20 +23,34 @@ export interface Before { until: Mark | null; title: string; note: string; tools
 export function Timeline({ archive, conv, place, words, back, view, before, bar, noCalendar }: { archive: Pick<Archive, "store" | "root" | "timezone">; conv: Shelf; place: Place; words: string[]; back?: () => void; view: (p: Photo) => void; before?: Before; /** Nút thêm ở đầu */ bar?: React.ReactNode; /** Lịch đã hiện ở cột bên cạnh */ noCalendar?: boolean }) {
   const days = useMemo(() => [...conv.days.keys()].filter((d) => conv.days.get(d)!.length), [conv]);
   const start = (place.day && days.includes(place.day) ? place.day : days.at(-1)) ?? "";
-  const [target, setTarget] = useState<{ day: string; id?: string; /** Tới cuối ngày */ end?: number }>({ day: start, id: place.id });
-  const [range, setRange] = useState<[number, number]>(() => around(days.indexOf(start)));
-  const [files, setFiles] = useState<Record<string, DayFile | string>>({});
-  const [cal, setCal] = useState(false), [far, setFar] = useState(false);
-  const box = useRef<HTMLDivElement>(null), keep = useRef<{ day: string; top: number } | null>(null), landed = useRef(""), pinned = useRef(true);
-  function around(i: number): [number, number] { return [Math.max(0, i - 1), Math.max(0, i)]; }
-  const shown = days.slice(range[0], range[1] + 1), missing = shown.filter((d) => !(d in files));
+  const [target, setTarget] = useState<{ day: string; id?: string; /** Tới cuối cuộc */ end?: number }>({ day: start, id: place.id, ...(!place.id && !place.day && { end: 0 }) });
+  // Nhớ theo ngày chứ không theo thứ tự, vì trong lúc đang xem có thể có thêm ngày mới
+  const [span, setSpan] = useState<[string, string]>(() => around(start));
+  const [files, setFiles] = useState<Record<string, { at: string; file: DayFile | string }>>({});
+  const [cal, setCal] = useState(false), [far, setFar] = useState(false), [news, setNews] = useState(false);
+  const box = useRef<HTMLDivElement>(null), keep = useRef<{ el: Element; top: number; /** Vừa thêm ngày cũ ở trên */ up?: true } | null>(null), landed = useRef(""), pinned = useRef(true), stuck = useRef(!before);
+  function around(day: string): [string, string] { return [days[Math.max(0, days.indexOf(day) - 1)] ?? day, day]; }
+  const from = Math.max(0, days.findIndex((d) => d >= span[0])), until = days.findLastIndex((d) => d <= span[1]), to = until < 0 ? days.length - 1 : until;
+  const shown = days.slice(from, to + 1), missing = shown.filter((d) => !(d in files));
+  // Ngày đang xem vừa được ghi thêm thì đọc lại; trong lúc đọc vẫn hiện bản cũ
+  const stamp = (d: string) => (conv.info.days[d] ? stampOf(conv.info.days[d]) : ""), stale = shown.filter((d) => files[d]?.at !== stamp(d));
+  /** Nhớ dòng đang nhìn, để thêm bớt gì ở trên nó cũng không trôi */
+  const hold = () => {
+    const b = box.current, top = b?.getBoundingClientRect().top ?? 0, el = b && [...b.querySelectorAll("article, .system, section > h3 + *")].find((x) => x.getBoundingClientRect().bottom > top);
+    if (el) keep.current = { el, top: el.getBoundingClientRect().top };
+  };
 
   useEffect(() => {
     let alive = true;
-    void Promise.all(missing.map(async (d) => [d, await readJson<DayFile>(archive.store, dayPath(archive, conv, d)).then((f) => (f ? (before ? { ...f, messages: f.messages.filter((m) => isBefore(m, before.until)) } : f) : "Không thấy file của ngày này trong kho."), messageOf)] as const))
-      .then((list) => { if (alive && list.length) setFiles((f) => ({ ...f, ...Object.fromEntries(list) })); });
+    void Promise.all(stale.map(async (d) => [d, stamp(d), await readJson<DayFile>(archive.store, dayPath(archive, conv, d)).then((f) => (f ? (before ? { ...f, messages: f.messages.filter((m) => isBefore(m, before.until)) } : f) : "Không thấy file của ngày này trong kho."), messageOf)] as const))
+      .then((list) => {
+        if (!alive || !list.length) return;
+        if (!keep.current) hold();
+        // Đang hiện được mà đọc lại bị lỗi thì cứ giữ bản cũ
+        setFiles((old) => ({ ...old, ...Object.fromEntries(list.map(([d, at, file]) => [d, { at, file: typeof file === "string" && old[d] ? old[d].file : file }])) }));
+      });
     return () => { alive = false; };
-  }, [archive.store, conv.dir, missing.join()]);
+  }, [archive.store, conv.dir, stale.map((d) => d + stamp(d)).join()]);
 
   // Người dùng chưa cuộn thì bám đúng tin cần xem; cuộn rồi mà thêm ngày ở trên thì giữ nguyên chỗ đang đọc
   const ready = missing.length === 0;
@@ -47,25 +61,32 @@ export function Timeline({ archive, conv, place, words, back, view, before, bar,
       landed.current = goal;
       pinned.current = true;
       const el = target.id ? document.getElementById(`m${target.id}`) : box.current.querySelector(`[data-day="${target.day}"]`);
-      el?.scrollIntoView({ block: target.id ? "center" : "start" });
-      if (!target.id && target.day === days.at(-1) && (target.end || !place.day)) box.current.scrollTop = box.current.scrollHeight;
-    } else if (keep.current) {
-      const el = box.current.querySelector(`[data-day="${keep.current.day}"]`);
-      if (el) box.current.scrollTop += el.getBoundingClientRect().top - keep.current.top;
-    }
+      if (target.end !== undefined) box.current.scrollTop = box.current.scrollHeight;
+      else el?.scrollIntoView({ block: target.id ? "center" : "start" });
+    } else if (stuck.current && to === days.length - 1 && !keep.current?.up) box.current.scrollTop = box.current.scrollHeight; // đang ở cuối thì đi theo tin mới
+    else if (keep.current?.el.isConnected) box.current.scrollTop += keep.current.el.getBoundingClientRect().top - keep.current.top;
     keep.current = null;
-  }, [ready, range, target]);
+  }, [ready, span, target, files]);
+
+  // Có tin mới mà đang đọc ở trên thì báo ở nút, không kéo người dùng xuống
+  const size = `${days.at(-1)}/${conv.days.get(days.at(-1) ?? "")?.length}`, sized = useRef(size);
+  useEffect(() => { if (sized.current !== size && !stuck.current && !before) setNews(true); sized.current = size; }, [size]);
 
   const more = useCallback((dir: -1 | 1) => {
     if (!ready) return;
-    const first = days[range[0]]!, el = box.current?.querySelector(`[data-day="${first}"]`);
-    if (dir < 0 && el) keep.current = { day: first, top: el.getBoundingClientRect().top };
-    setRange(([a, b]) => (dir < 0 ? [Math.max(0, a - 1), b] : [a, Math.min(days.length - 1, b + 1)]));
-  }, [ready, range, days]);
+    const el = box.current?.querySelector(`[data-day="${days[from]!}"]`);
+    if (dir < 0 && el) keep.current = { el, top: el.getBoundingClientRect().top, up: true };
+    setSpan(([a, b]) => (dir < 0 ? [days[Math.max(0, from - 1)]!, b] : [a, days[Math.min(days.length - 1, to + 1)]!]));
+  }, [ready, from, to, days]);
   const free = () => { pinned.current = false; };
-  const jump = (day: string) => { setCal(false); setRange(around(days.indexOf(day))); setTarget({ day }); };
-  const last = days.at(-1)!, toEnd = () => { setRange(around(days.length - 1)); setTarget((t) => ({ day: last, end: (t.end ?? 0) + 1 })); };
-  const look = (e: React.UIEvent<HTMLElement>) => { const b = e.currentTarget; setFar(range[1] < days.length - 1 || b.scrollHeight - b.scrollTop - b.clientHeight > 900); };
+  const last = days.at(-1)!, jump = (day: string) => { setCal(false); setSpan(around(day)); setTarget({ day, ...(day === last && !place.day && { end: 0 }) }); };
+  const toEnd = () => { setNews(false); setSpan(around(last)); setTarget((t) => ({ day: last, end: (t.end ?? 0) + 1 })); };
+  const look = (e: React.UIEvent<HTMLElement>) => {
+    const b = e.currentTarget, below = b.scrollHeight - b.scrollTop - b.clientHeight, end = to === days.length - 1;
+    setFar(!end || below > 900);
+    stuck.current = !before && end && below < 60;
+    if (stuck.current) setNews(false);
+  };
 
   const title = before ? { title: before.title, note: before.note } : { title: conv.name, note: `${number(conv.info.totals.messages)} tin, ${number(conv.days.size)} ngày` };
   const edge = before?.until ? dayOf(before.until.ts, archive.timezone) : null;
@@ -75,9 +96,9 @@ export function Timeline({ archive, conv, place, words, back, view, before, bar,
       <Head {...title} back={back}>{bar}{!noCalendar && <button aria-expanded={cal} onClick={() => setCal(!cal)}>Lịch</button>}{before?.tools}</Head>
       {cal && !noCalendar && <Calendar conv={conv} at={target.day} pick={jump} />}
       <div className="flow" ref={box} tabIndex={0} onScroll={look} onWheel={free} onTouchMove={free} onKeyDown={free} onPointerDown={free} aria-label={`Tin nhắn của ${conv.name}`}>
-        {range[0] > 0 ? <Edge key={`a${range[0]}`} on={ready} act={() => more(-1)} /> : <p className="hint end">Đây là tin cũ nhất đã lưu.</p>}
+        {from > 0 ? <Edge key={`a${days[from]}`} on={ready} act={() => more(-1)} /> : <p className="hint end">Đây là tin cũ nhất đã lưu.</p>}
         {shown.map((d, i) => {
-          const f = files[d], prev = i ? shown[i - 1]! : null;
+          const f = files[d]?.file, prev = i ? shown[i - 1]! : null;
           return (
             <section key={d} data-day={d}>
               {prev && gap(conv, prev, d) && <p className="gap">{gap(conv, prev, d)}</p>}
@@ -87,10 +108,10 @@ export function Timeline({ archive, conv, place, words, back, view, before, bar,
             </section>
           );
         })}
-        {range[1] < days.length - 1 ? <Edge key={`b${range[1]}`} on={ready} act={() => more(1)} />
+        {to < days.length - 1 ? <Edge key={`b${days[to]}`} on={ready} act={() => more(1)} />
           : before && ready && <>{edge && gap(conv, days.at(-1)!, edge) && <p className="gap">{gap(conv, days.at(-1)!, edge)}</p>}{before.tail}</>}
       </div>
-      {far && !before && <button className="latest" onClick={toEnd}>Tin mới nhất ↓</button>}
+      {(far || news) && !before && <button className={`latest ${news ? "news" : ""}`} onClick={toEnd}>{news ? "Có tin mới ↓" : "Tin mới nhất ↓"}</button>}
     </div>
   );
 }

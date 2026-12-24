@@ -8,7 +8,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.13.0):**
+**Đang có (0.14.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -16,6 +16,7 @@ Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc g�
 - **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
 - **Ảnh đại diện** của người và nhóm, để Thư viện nhìn như trong Zalo mà không cần mở Zalo.
 - **Thư viện**: tìm tin nhắn, ảnh và video, tệp, link; lọc theo cuộc trò chuyện, người gửi, thời gian, lượt thích; xếp cuộc trò chuyện theo Ưu tiên, Khác và nhãn như trong Zalo; đọc theo dòng thời gian và lịch.
+- **Live mode**: Thư viện đang mở thì tin mới bên Zalo tự được lưu và hiện ra sau vài giây.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
 **Đang tạm tắt:** kho Google Drive. Mã đã viết xong nhưng không có trong bản build, đợi OAuth client của extension sau khi lên Chrome Web Store. Muốn thử thì build bằng `node build.mjs --drive` rồi làm theo [docs/drive.md](docs/drive.md).
@@ -115,6 +116,17 @@ Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Ở trang rộ
 
 Gõ không dấu cũng tìm được. Cũng có thể lọc bằng cách gõ ngay trong ô tìm: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `từ:01/12/2026`, `trước:12/2026`, `ngày:22/12/2026`. Trong lịch, ngày gạch chéo là ngày chưa backup, khác với ngày không ai nhắn; ngày viền đứt là ngày mới lưu được một phần.
 
+### Live mode
+
+Khi Thư viện đang mở, extension xem Zalo có gì mới khoảng 5 giây một lần, chỉ backup những cuộc vừa có tin, rồi hiện tin ra ngay. Lưu lên S3 thì gom lại, chừng 10 giây một lần. Tin bạn tự gửi cũng được lưu. Lượt thích và tin bị thu hồi thì chậm hơn, khoảng một phút.
+
+- **Mặc định bật.** Tắt bằng công tắc ở đầu Thư viện. Dòng chữ bên cạnh cho biết đang theo dõi, hay vướng gì: chưa mở Zalo, chưa đăng nhập, chưa ghi được vào nơi lưu.
+- Cần Zalo Web đang mở và đã đăng nhập; extension không tự mở Zalo cho việc này. Mở Zalo sau thì phần còn thiếu trong bảy ngày gần nhất tự được lưu bù. Lâu hơn thì bấm **Backup hôm nay** hoặc để tự động backup lo.
+- Đang đọc dở thì trang đứng yên, có nút **Có tin mới** để xuống cuối. Bộ lọc và chữ đang tìm giữ nguyên.
+- Theo đúng những gì bạn đã chọn ở **Chọn nhóm**. Không đánh dấu đã xem, không gửi gì vào Zalo.
+- Đang có lượt backup khác hoặc đang chuyển nơi lưu thì đợi xong mới làm tiếp.
+- Đóng hết Thư viện là thôi theo dõi. Tài khoản chưa backup lần nào thì bấm **Backup hôm nay** một lần trước đã.
+
 **Ảnh và video:** hai nút ở góc phải đổi giữa dạng lưới và dạng danh sách. Danh sách chỉ ghi loại tệp, không tải ảnh nào nên nhẹ hơn nhiều với kho lớn; xếp được theo ngày gửi, dung lượng, người gửi, loại tệp hoặc lượt thích, bấm nút bên cạnh để đảo chiều. Bấm vào một dòng thì mới tải và mở ảnh đó.
 
 **Ảnh đại diện** được lưu trong mỗi lượt backup, chỉ tải lại khi ai đó đổi ảnh; ảnh cũ vẫn giữ trong kho. Ai chưa có ảnh thì hiện chữ đầu của tên.
@@ -143,7 +155,7 @@ Gõ không dấu cũng tìm được. Cũng có thể lọc bằng cách gõ nga
 _logs/                                        nhật ký chi tiết để tìm lỗi
 ```
 
-`_logs/` có mã cuộc trò chuyện, số đếm và lỗi, không có tên hay nội dung tin; tắt được trong Cài đặt. `_runs/` có tên nhóm và tên file.
+`_logs/` có mã cuộc trò chuyện, số đếm và lỗi, không có tên hay nội dung tin; tắt được trong Cài đặt. `_runs/` có tên nhóm và tên file. Live mode không ghi báo cáo, chỉ ghi nhật ký `live-…` theo từng nửa giờ, hôm sau ghi đè.
 
 Ảnh có sẵn người gửi, giờ gửi, tên cuộc trò chuyện và đoạn chat liên quan trong EXIF/XMP, nên tìm được bằng phần mềm quản lý ảnh. **Gửi ảnh từ kho này cho người khác là gửi kèm các thông tin đó.** Tắt được trong Cài đặt. Định dạng đầy đủ ở [IDEA.MD](IDEA.MD), mục 6 đến 8.
 

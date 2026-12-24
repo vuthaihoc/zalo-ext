@@ -1,13 +1,14 @@
 /** Trang ẩn chạy lượt backup. Ở đây chỉ có chrome.runtime và IndexedDB, không có chrome.storage. */
 import { fileStamp, isoLocal } from "../core/day.ts";
 import { AppError, messageOf, type ErrorCode } from "../core/errors.ts";
+import type { Account } from "../core/types.ts";
 import { firstDay, slotName } from "../core/schedule.ts";
 import { backup } from "../engine/backup.ts";
 import { flush } from "../engine/flush.ts";
 import { createLog } from "../engine/log.ts";
 import { fetchMedia } from "../engine/fetch.ts";
 import { move, type MoveReport } from "../engine/move.ts";
-import type { Mark, Progress, ZaloSource } from "../engine/types.ts";
+import type { Mark, Progress, Settings, Tired, ZaloSource } from "../engine/types.ts";
 import { openCache } from "../library/cache.ts";
 import type { Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
@@ -15,7 +16,8 @@ import { openLedger } from "../storage/ledger.ts";
 import { loadNext, loadPlace, placeOf, useSpot } from "../storage/place.ts";
 import type { Store } from "../storage/store.ts";
 import type { Command, Commands, Reply, Target } from "../zalo/protocol.ts";
-import { send, VERSION, type Connected, type Job, type LastRun, type ToBackground, type ToOffscreen } from "./messages.ts";
+import type { BatchResult } from "./live.ts";
+import { send, VERSION, type Connected, type Job, type LastRun, type LiveReply, type ToBackground, type ToOffscreen, type ToPages } from "./messages.ts";
 
 async function call<C extends Command>(target: Target, cmd: C, args: Commands[C]["args"]): Promise<Commands[C]["value"]> {
   // Service worker bị tắt giữa chừng thì không có câu trả lời; mọi lệnh đều chỉ đọc nên cứ hỏi lại
@@ -31,6 +33,10 @@ async function call<C extends Command>(target: Target, cmd: C, args: Commands[C]
 const UNREACHABLE = new Set<ErrorCode>(["permission", "missing", "network", "key"]);
 
 let current: { job: Job; abort: AbortController } | null = null;
+/** Đã nhận một lượt backup hoặc chuyển kho, tính cả lúc còn đang đợi gói live dừng lại */
+let taken = false;
+/** Gói live đang ghi. Lượt nào cũng được ưu tiên hơn nó: dừng lại, phần dở để sau */
+let live: { abort: AbortController; done: Promise<unknown> } | null = null;
 /** Cuộc đang bị bỏ qua, tính theo thứ tự trong lượt */
 let skipped = -1;
 /** Các lần chờ đang dở, để bấm Dừng hoặc Bỏ qua thì có tác dụng ngay */
@@ -42,6 +48,24 @@ const pause = (ms: number) => new Promise<void>((ok) => {
 });
 const wake = () => { for (const end of [...waits]) end(); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const zaloOf = (target: Target, account: Account): ZaloSource => {
+  const accountId = account.id;
+  return {
+    account: async () => account,
+    conversations: () => call(target, "conversations", { accountId }),
+    messages: (key, from, to) => call(target, "messages", { accountId, key, from, to }),
+    oldest: (key) => call(target, "oldest", { accountId, key }),
+    older: (key: string, before: Mark | null) => call(target, "older", { accountId, key, before }),
+    reacted: () => call(target, "reacted", { accountId }),
+    reactions: (key, after) => call(target, "reactions", { accountId, key, after }),
+    folders: () => call(target, "folders", { accountId }),
+    avatars: (people, groups) => call(target, "avatars", { accountId, people, groups }),
+    saved: (key, from, to) => call(target, "saved", { accountId, key, from, to }),
+  };
+};
+/** Lượt không có người trông thì không tải video quá lớn */
+const lighter = (s: Settings): Settings => ({ ...s, maxMB: { ...s.maxMB, video: Math.min(s.maxMB.video, s.daily.videoMB) } });
 
 /** Zalo vừa mở thì còn đang nhận tin mới từ máy chủ. Đợi đến khi danh sách tin cuối đứng yên. */
 async function settle(target: Target, accountId: string, signal: AbortSignal) {
@@ -100,19 +124,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
     log("connected", { customised: Object.keys(rules[accountId] ?? {}).length, where: target === "panel" ? "panel" : "tab", zalo: health });
     if (kind === "daily" || kind === "all") { await settle(target, accountId, abort.signal); log("settled"); }
 
-    const zalo: ZaloSource = {
-      account: async () => account,
-      conversations: () => call(target, "conversations", { accountId }),
-      messages: (key, from, to) => call(target, "messages", { accountId, key, from, to }),
-      oldest: (key) => call(target, "oldest", { accountId, key }),
-      older: (key: string, before: Mark | null) => call(target, "older", { accountId, key, before }),
-      reacted: () => call(target, "reacted", { accountId }),
-      reactions: (key, after) => call(target, "reactions", { accountId, key, after }),
-      folders: () => call(target, "folders", { accountId }),
-      avatars: (people, groups) => call(target, "avatars", { accountId, people, groups }),
-      saved: (key, from, to) => call(target, "saved", { accountId, key, from, to }),
-    };
-    const limits = kind === "daily" ? { ...settings, maxMB: { ...settings.maxMB, video: Math.min(settings.maxMB.video, settings.daily.videoMB) } } : settings;
+    const zalo = zaloOf(target, account), limits = kind === "daily" ? lighter(settings) : settings;
     // Phần giữ tạm không cần ảnh đại diện: ảnh đó không hết hạn, và chưa biết kho đã có những ảnh nào
     const once = (to: Store) => backup({ zalo: to === main ? zalo : { ...zalo, avatars: undefined }, known: () => peopleSeen(accountId), store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max) => fetchMedia(url, max, abort.signal), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
     let report = await once(store);
@@ -130,6 +142,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
   clearTimeout(timer);
   timer = 0 as never; // không gửi tiến độ sau khi đã xong
   const bytes = await outbox.size().catch(() => 0);
+  free();
   for (let i = 0; i < 3; i++) if (await send({ to: "bg", type: "finished", run: result, held: bytes ? { bytes } : null }).then(() => true, () => false)) break;
 }
 
@@ -164,15 +177,83 @@ async function runMove({ log: logged, version }: Extract<ToOffscreen, { type: "m
   await logger?.close();
   clearTimeout(timer);
   timer = 0 as never;
+  free();
   // Danh sách file hỏng chỉ để xem, không cần gửi hết
   const m = { to: "bg", type: "moved", report: { ...report, failed: report.failed.slice(0, 200) }, place } as const;
   for (let i = 0; i < 3; i++) if (await send(m).then(() => true, () => false)) break;
 }
 
+async function haltLive() { live?.abort.abort(); wake(); await live?.done; }
+/** Xong lượt thì sẵn sàng nhận lượt sau: Live mode giữ trang này mở. Phải gọi trước khi báo xong. */
+function free() { current = null; taken = false; skipped = -1; }
+async function begin(fn: () => Promise<void>) {
+  if (taken) return;
+  taken = true;
+  await haltLive();
+  await fn();
+}
+
+// ---- Live mode: ghi từng gói nhỏ ----
+
+/** Nhớ giữa các gói: ảnh đại diện của ai đã xét, ảnh nào vừa tải hỏng. Đổi tài khoản, kho hoặc sang ngày mới thì bỏ */
+let kept = { who: "", met: new Set<string>(), tired: new Map() as Tired, until: 0 };
+/** Nửa giờ một file nhật ký, hôm sau ghi đè, như lượt lặp lại */
+let diary: { name: string; logger: ReturnType<typeof createLog>; lines: number } | null = null;
+const LINES = 3000;
+async function closeDiary() { const d = diary; diary = null; await d?.logger.close(); }
+
+async function runLive({ target, account, batch, settings, rules, version }: Extract<ToOffscreen, { type: "live" }>, signal: AbortSignal): Promise<LiveReply> {
+  const picked = Object.keys(batch.since), out: BatchResult = { done: [], again: [], blocked: [], saved: 0 }, accountId = account.id, now = Date.now();
+  // Báo thẳng cho Thư viện, không qua service worker, vì nó có thể vừa bị tắt
+  const tell = (dir: string) => void chrome.runtime.sendMessage<ToPages>({ to: "pages", type: "saved", account: accountId, dir }).catch(() => {});
+  try {
+    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions và bấm nút tải lại ở ZaloKeep Pro.");
+    const place = await loadPlace();
+    if (!place) throw new AppError("no-folder", "Chưa chọn nơi lưu backup.");
+    if ((await place.allowed()) !== "granted") throw new AppError("permission", place.need);
+    const calm = place.open(), who = `${place.id} ${accountId} ${new Date(now).toDateString()}`, name = `live-${slotName(now).slice(-4)}`;
+    if (kept.who !== who) kept = { who, met: new Set(), tired: new Map(), until: 0 };
+    if (now > kept.until) { kept.tired.clear(); kept.until = now + 600_000; }
+    if (diary && (diary.name !== `${who} ${name}` || !settings.log)) await closeDiary();
+    if (settings.log && !diary) {
+      diary = { name: `${who} ${name}`, logger: createLog(calm, `_logs/${name}.jsonl`, Date.now, 60_000), lines: 0 };
+      diary.logger.log("start", { at: isoLocal(now, Intl.DateTimeFormat().resolvedOptions().timeZone), kind: "live", version, place: place.kind });
+    }
+    const book = diary, log = (event: string, data?: Record<string, unknown>) => { if (book && book.lines++ < LINES) book.logger.log(event, data); };
+
+    const report = await backup({
+      zalo: { ...zaloOf(target, account), conversations: () => call(target, "conversations", { accountId, ...(!batch.order && { only: picked }) }), reacted: async () => batch.reacted },
+      store: place.open(signal), closing: calm, log, tired: kept.tired, fetchMedia: (url, max) => fetchMedia(url, max, signal), settings: lighter(settings), rules, now: Date.now, onProgress: () => {}, signal, pause,
+    }, "live", { part: { since: batch.since, order: batch.order, met: kept.met, note: (key, r) => {
+      (r.blocked ? out.blocked : r.again ? out.again : out.done).push(key);
+      if (!r.dir) return;
+      out.saved++;
+      tell(r.dir);
+    } } });
+    if (out.saved || batch.order) tell("");
+    if (report.outcome === "failed") out.error = report.error;
+    // Cuộc Zalo không còn nữa thì không ai nhắc tới, nhưng cũng là đã xong
+    if (report.outcome === "done") { const known = new Set([...out.done, ...out.again, ...out.blocked]); out.done.push(...picked.filter((k) => !known.has(k))); }
+    log("batch", { ms: Date.now() - now, asked: picked.length, saved: out.saved, again: out.again.length, outcome: report.outcome, error: report.error?.code });
+  } catch (e) {
+    out.error = { code: e instanceof AppError ? e.code : "other", message: messageOf(e) };
+  }
+  return out;
+}
+
 chrome.runtime.onMessage.addListener((m: ToOffscreen, _sender, reply) => {
   if (m?.to !== "offscreen") return;
-  if (m.type === "start" && !current) void run(m);
-  if (m.type === "move" && !current) void runMove(m);
+  if (m.type === "live") {
+    if (taken || live) { reply({ busy: true, done: [], again: [], blocked: [], saved: 0 } satisfies LiveReply); return; }
+    const abort = new AbortController(), done = runLive(m, abort.signal);
+    live = { abort, done };
+    void done.then((r) => { live = null; reply(r); });
+    return true;
+  }
+  if (m.type === "rest") { void haltLive().then(closeDiary).then(() => reply(true), () => reply(false)); return true; }
+  if (m.type === "running") { reply(taken); return; }
+  if (m.type === "start") void begin(() => run(m));
+  if (m.type === "move") void begin(() => runMove(m));
   if (m.type === "stop" && current) { current.job.stopping = true; current.abort.abort(); wake(); void send({ to: "bg", type: "progress", job: current.job }).catch(() => {}); }
   if (m.type === "skip" && current?.job.progress) { skipped = current.job.progress.done; wake(); }
   reply(true);

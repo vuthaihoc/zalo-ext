@@ -1,5 +1,5 @@
 import type { ErrorCode } from "../core/errors.ts";
-import type { Account, Bytes, HistoryEnd, ZaloConversation, ZaloFolders, ZaloMessage, ZaloReacted } from "../core/types.ts";
+import type { Account, Bytes, HistoryEnd, Media, ZaloConversation, ZaloFolders, ZaloMessage, ZaloReacted } from "../core/types.ts";
 import type { Log } from "./log.ts";
 import { EVERYTHING, type Overrides, type Rule } from "../core/rules.ts";
 import type { Store } from "../storage/store.ts";
@@ -77,8 +77,21 @@ export type FetchMedia = (url: string, maxBytes: number) => Promise<{ bytes: Byt
 
 export interface Progress { done: number; total: number; current: string; messages: number; images: number; files: number; /** Đang lùi tới ngày này, và số tin vừa nhận */ back?: { day: string; messages: number } }
 
-/** today: bấm nút. daily: tự chạy theo lịch. one: riêng một cuộc trò chuyện. all: lùi về tin cũ nhất có thể */
-export type RunKind = "today" | "daily" | "one" | "all";
+/** today: bấm nút. daily: tự chạy theo lịch. one: riêng một cuộc trò chuyện. all: lùi về tin cũ nhất có thể. live: vài cuộc vừa có tin mới, khi Thư viện đang mở */
+export type RunKind = "today" | "daily" | "one" | "all" | "live";
+/** Một gói nhỏ của lượt live. Không ghi báo cáo vào `_runs/`. */
+export interface Part {
+  /** Khoá của Zalo (g123, 456) → đọc từ ngày nào tới nay */
+  since: Record<string, string>;
+  /** Ghi cả mục Khác, ghim, nhãn */
+  order?: boolean;
+  /** Những người và nhóm đã xét ảnh đại diện trong lần mở Thư viện này. Dùng chung giữa các gói */
+  met: Set<string>;
+  /** Xong một cuộc. dir: thư mục của nó nếu có gì vừa được ghi. again: Zalo chưa ghi xong tin mới nhất xuống máy, hoặc cuộc này bị lỗi. blocked: bật Chặn chia sẻ nên không lưu */
+  note: (key: string, r: { dir?: string; again?: boolean; blocked?: boolean }) => void;
+}
+/** Kết quả một lần tải hỏng, để các gói live sau khỏi tải lại ngay */
+export type Tired = Map<string, Pick<Media, "status" | "reason" | "tries">>;
 /** Phạm vi của backup tất cả. since: không lùi quá ngày này; null là xa nhất có thể */
 export interface Reach { since: string | null; scope: "all" | "group" | "user" }
 /** Cuộc trò chuyện cần backup riêng: khoá như g_123, và số ngày tính cả hôm nay */
@@ -129,5 +142,7 @@ export interface Deps {
   pause: (ms: number) => Promise<void>;
   /** Người dùng vừa bấm "Bỏ qua cuộc này" */
   skip?: () => boolean;
+  /** Ảnh, tệp vừa tải hỏng thì để lúc khác. Chỉ lượt live cần, vì nó ghi lại cùng một ngày rất nhiều lần */
+  tired?: Tired;
   log: Log;
 }

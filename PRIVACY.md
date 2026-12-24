@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.13.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.14.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -17,6 +17,8 @@ Chỉ đọc trên trang `chat.zalo.me` mà bạn đã đăng nhập, và chỉ 
 - Tin nhắn trong các cuộc trò chuyện bạn để bật: nội dung, người gửi, giờ gửi, tin được trả lời, link, vị trí, danh thiếp, bình chọn, lượt thích.
 - Ảnh, video, tin thoại và tệp trong các cuộc trò chuyện đó.
 - Ảnh đại diện của những nhóm và những người có trong các cuộc trò chuyện đó.
+
+**Trong lúc Thư viện đang mở**, vài giây một lần extension xem cuộc nào vừa có tin mới rồi lưu ngay những cuộc đó, không đợi bạn bấm. Tắt việc theo dõi này bằng công tắc ở đầu Thư viện; đóng Thư viện thì cũng dừng.
 
 Cuộc trò chuyện bạn ẩn bằng mã PIN trong Zalo **cũng được sao lưu** như các cuộc khác. Không muốn thì tắt cuộc đó trong mục **Chọn nhóm**.
 
@@ -60,7 +62,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 | Kết nối tới một địa chỉ khác (tuỳ chọn) | Chỉ hỏi khi bạn dùng S3, và chỉ cho đúng địa chỉ bạn điền |
 | `storage`, `unlimitedStorage` | Cài đặt, mục lục, phần giữ tạm |
 | `sidePanel` | Hiện extension ở bảng bên cạnh |
-| `offscreen` | Chạy sao lưu ở nền |
+| `offscreen` | Chạy sao lưu ở nền, và lưu tin mới khi Thư viện đang mở |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | `alarms` | Tự động backup theo lịch bạn đặt |
 | `notifications` | Báo kết quả và lỗi; không hiện nội dung tin nhắn |
@@ -69,6 +71,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 ## Xem, tắt và xoá dữ liệu
 
 - **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
+- **Tắt theo dõi** bằng công tắc ở đầu Thư viện.
 - **Xoá mục lục** trong mục **Dung lượng**.
 - **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3.
 - **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục hoặc kho S3.
@@ -89,7 +92,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.13.0.
+Last updated: 24 December 2026. Applies from version 0.14.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -104,6 +107,8 @@ It reads only the `chat.zalo.me` page you are signed in to, and only to back up,
 - Messages in the conversations you leave switched on: content, sender, time, quoted message, links, locations, contact cards, polls and reactions.
 - Photos, videos, voice messages and files in those conversations.
 - Profile pictures of the groups and people in those conversations.
+
+**While the Library is open**, the extension checks every few seconds which conversations have new messages and saves those right away, without waiting for you to click. You can turn this tracking off with the switch at the top of the Library; closing the Library also stops it.
 
 Conversations you hide with a PIN in Zalo **are backed up too**, like any other. To exclude one, switch it off under **Chọn nhóm** (Choose conversations).
 
@@ -147,7 +152,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 | Access to another address (optional) | Requested only if you use S3, and only for the address you enter |
 | `storage`, `unlimitedStorage` | Settings, index, temporarily held data |
 | `sidePanel` | Showing the extension in the side panel |
-| `offscreen` | Running backups in the background |
+| `offscreen` | Running backups in the background, and saving new messages while the Library is open |
 | `scripting` | Reloading the reader into an open Zalo tab after an install or update |
 | `alarms` | Automatic backups on the schedule you set |
 | `notifications` | Reporting results and errors; never shows message content |
@@ -156,6 +161,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 ## Viewing, stopping and deleting
 
 - **Switch off** single conversations or content types under **Chọn nhóm**.
+- **Turn off tracking** with the switch at the top of the Library.
 - **Delete the index** under **Dung lượng** (Storage).
 - **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys.
 - **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder or S3 storage.

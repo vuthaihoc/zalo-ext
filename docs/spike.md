@@ -149,6 +149,17 @@ Tìm được khi đọc mã Zalo Web và thử trong trang thật với dữ li
 - Mục Khác: đối tượng có `isArchivedChat` và `getCurrentListArchivedChat`. Hàm đầu báo lỗi khi Zalo chưa mở xong, nên mỗi phần phải đọc riêng.
 - Ghim: `getListPinnedConversation`. Nhãn: bảng `Core.Label`, thành viên có thể là chữ hoặc đối tượng có `userId`, đôi khi thêm chữ `u` trước mã người.
 
+### Biết cuộc nào vừa có tin (cho bản 0.14.0)
+
+Đọc từ mã Zalo Web và thử trong trang thật với dữ liệu giả, ngày 24/12/2026. Chưa đối chiếu trên tài khoản thật.
+
+- Bảng `Core.PreviewMsg` giữ tin cuối của từng cuộc, khoá là `convId`, có mục lục `messageTime`. Cột này là **chữ**, 13 chữ số, nên tìm theo khoảng bằng chữ cùng độ dài thì đúng thứ tự.
+- Dòng trong bảng được Zalo mã hoá, nên đọc cả bảng nặng hơn nhiều so với đọc theo khoảng. Live mode hỏi theo khoảng, và mỗi phút đọc cả bảng một lần phòng khi có dòng ghi giờ kiểu khác.
+- Tin bị thu hồi giữ nguyên `msgId`, chỉ đổi loại thành `MSG_UNDO`. Tin không phải tin cuối thì bảng này không đổi, nên phải tìm riêng trong bảng tin.
+- `Conversation`, `Friend`, `Group` có khoá là `userId`. `getMulti` có thể báo lỗi khi thiếu khoá, `getMultiIfExists` thì bỏ qua khoá thiếu.
+- Bảng tin cuối có thể đổi trước khi tin được ghi xuống máy, nên đọc không thấy tin thì phải đợi rồi đọc lại.
+- Trong mã có sự kiện `ReceiveNewMsg`. **Không dùng**, vì phiên giả không nhận tin thật nên không kiểm chứng được nó báo lúc nào và có báo đủ không.
+
 ## 0.7 Chọn thư mục Google Drive có sẵn — BỎ
 
 **Quyết định 23/12/2026 (0.12.0):** không dùng Picker. Extension tự tạo thư mục rồi người dùng kéo nó đi đâu trong Drive cũng được, nên việc chọn thư mục có sẵn không còn cần nữa. Mã thử vẫn để ở [spikes/drive-folder](../spikes/drive-folder), không dùng trong bản chính.

@@ -9,7 +9,8 @@ import { number, useStored } from "../hooks.ts";
 import { About, Welcome } from "./About.tsx";
 import { FilterBar, walk } from "./Filters.tsx";
 import { Faces } from "./Face.tsx";
-import { Paged } from "./parts.tsx";
+import { LiveBar, useLive } from "./Live.tsx";
+import { Paged, useHold } from "./parts.tsx";
 import { Conversations, FileRow, LinkRow, Messages, PhotoRow, Photos } from "./Results.tsx";
 import { Timeline, type Place } from "./Timeline.tsx";
 import { useLibrary } from "./useLibrary.ts";
@@ -44,7 +45,7 @@ function useRoom() {
 
 /** Thư viện: tìm và duyệt những gì đã lưu. Dùng chung cho side panel và trang riêng. go: nơi đang xem nằm trong địa chỉ trang, để nút Quay lại của Chrome dùng được. */
 export function LibraryView({ store, first, go, expand }: { store: Store; first?: Place | null; go?: (p: Place | null) => void; expand?: (p: Place | null) => void }) {
-  const lib = useLibrary(store), { archive } = lib;
+  const lib = useLibrary(store), { archive } = lib, live = useLive();
   const [ref, room] = useRoom();
   const [look, setLook] = useState(kept), { mode, text, f, facet, kind, tab, label, sort, order } = look;
   const [place, setPlace] = useState<Place | null>(first ?? null);
@@ -93,6 +94,10 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
     return () => clearTimeout(t);
   }, [archive, q, f.conv, asking]);
 
+  // Tin mới tới thì danh sách dài thêm ở trên, nhưng chỗ đang xem phải đứng yên
+  const sight = JSON.stringify([mode, slow, f, chosen, kind, tab, label, sort, rows, order]), list = useRef<HTMLDivElement>(null);
+  const mark = useHold(list, ".conv, .name, .file, .photos button", archive, sight, !!archive && (room > 0 || !place || !archive.byKey.has(place.conv)));
+
   const faces = useMemo(() => archive && { store, root: archive.root, avatars: archive.avatars }, [archive, store]);
   if (lib.problem) return <div className="gate"><p className="bad" role="alert">{lib.problem}</p><button onClick={lib.reload}>Thử lại</button></div>;
   if (!archive) return <div className="gate">{lib.loading ? <><p>Đang đọc kho lần đầu, {number(lib.loading.done)}/{number(lib.loading.total)} cuộc trò chuyện…</p><progress max={lib.loading.total} value={lib.loading.done} /></> : <p>{lib.accounts.length ? "Đang đọc kho…" : "Kho chưa có gì. Hãy chạy Backup hôm nay trước."}</p>}</div>;
@@ -122,17 +127,19 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
       <div className="tools" hidden={!!conv && !room}>
         <div className="line first">
           <input ref={box} type="search" placeholder={HINT[mode]} aria-label="Tìm trong kho" value={text} onChange={(e) => change({ text: e.target.value })} />
+          {room > 0 && <LiveBar state={live} account={archive.account} />}
           {lib.accounts.length > 1 && <select aria-label="Tài khoản" value={archive.account} onChange={(e) => { move(null); setLook(START); lib.choose(e.target.value); }}>{lib.accounts.map((a) => <option key={a} value={a}>Tài khoản …{a.slice(-4)}</option>)}</select>}
           <button className="icon" aria-pressed={!!blur} aria-label="Làm mờ nội dung" title="Che chữ và ảnh khi chia sẻ màn hình; rê chuột vào để xem" onClick={() => void chrome.storage.local.set({ blur: !blur })}><Glyph d={blur ? "M4 4l16 16M9.9 5.8A9.6 9.6 0 0 1 12 5.5c5 0 8.5 6.5 8.5 6.5a16 16 0 0 1-2.6 3.3M6.4 7.6A16 16 0 0 0 3.5 12S7 18.5 12 18.5a9 9 0 0 0 4-1" : "M3.5 12S7 5.5 12 5.5 20.5 12 20.5 12 17 18.5 12 18.5 3.5 12 3.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"} /></button>
           {expand && <button className="icon" aria-label="Mở ở tab riêng" title="Mở ở tab riêng, rộng hơn" onClick={() => expand(place)}><Glyph d="M13.5 4.5h6v6M10.5 19.5h-6v-6M19.5 4.5l-7 7M4.5 19.5l7-7" /></button>}
         </div>
+        {!room && <LiveBar state={live} account={archive.account} />}
         <div className="tabs" role="group" aria-label="Xem">{(Object.keys(MODES) as Want[]).map((m) => <button key={m} aria-pressed={m === mode} onClick={() => { change({ mode: m, facet: "" }); if (m !== mode) move(null); }}>{MODES[m]}{counts[m] !== undefined && (m !== "messages" || asking) && <small>{number(counts[m]!)}</small>}</button>)}</div>
         <FilterBar f={f} set={(x) => change({ f: x, ...(!!x.liked !== !!f.liked && { order: { by: x.liked ? "likes" : "date", up: false } }) })} convs={convs} people={people} today={today} liked={liked}>
           <details className="tips"><summary>Lọc bằng cách gõ</summary><p>Gõ thêm vào ô tìm: <code>người:"Trần B"</code> <code>nhóm:"gia đình"</code> <code>có:ảnh</code> (video, tệp, link, thoại, thích) <code>từ:01/12/2026</code> <code>trước:12/2026</code> <code>ngày:22/12/2026</code>. Đặt cụm từ trong ngoặc kép để tìm đúng cụm.</p></details>
         </FilterBar>
       </div>
       <div className="panes">
-        <div className="results" hidden={!!conv && !room}>
+        <div className="results" ref={list} onScroll={mark} hidden={!!conv && !room}>
           {archive.broken.length > 0 && <p className="hint">{number(archive.broken.length)} file trong kho không đọc được, ví dụ {archive.broken[0]}.</p>}
           {mode === "messages" && !asking && (
             <>
@@ -147,10 +154,10 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
                   {shelves.labels.map((l) => <button key={l.id} aria-pressed={l === tagged} onClick={() => change({ label: l === tagged ? "" : l.id })}><i className="tag" style={l.color ? { background: l.color } : undefined} />{l.name}</button>)}
                 </div>}</>
               )}
-              {listed.length ? <Conversations list={listed} shelves={shelves} at={conv?.key} tz={tz} today={today} open={(c) => move({ conv: c.key })} /> : <p className="hint">{convs.length ? "Không có cuộc nào khớp các mục đang chọn." : "Kho chưa có tin nhắn nào."}</p>}
+              {listed.length ? <Conversations list={listed} view={sight} shelves={shelves} at={conv?.key} tz={tz} today={today} open={(c) => move({ conv: c.key })} /> : <p className="hint">{convs.length ? "Không có cuộc nào khớp các mục đang chọn." : "Kho chưa có tin nhắn nào."}</p>}
             </>
           )}
-          {named.length > 0 && <><h2>Cuộc trò chuyện</h2><Conversations list={named} shelves={shelves} at={conv?.key} words={typed.words} tz={tz} today={today} open={(c) => move({ conv: c.key })} /></>}
+          {named.length > 0 && <><h2>Cuộc trò chuyện</h2><Conversations list={named} view={sight} shelves={shelves} at={conv?.key} words={typed.words} tz={tz} today={today} open={(c) => move({ conv: c.key })} /></>}
           {(mode !== "messages" || asking) && (
             <>
               {groups.length > 0 && <div className="filters" role="group" aria-label={mode === "files" ? "Loại tệp" : "Trang web"}>{groups.map(([g, n]) => <button key={g} aria-pressed={g === chosen} onClick={() => change({ facet: g === chosen ? "" : g })}>{g} {number(n)}</button>)}</div>}
@@ -166,10 +173,10 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
               </div>}
             </>
           )}
-          {mode === "messages" && asking && <Messages hits={hits} at={place} words={typed.words} tz={tz} go={to} />}
-          {rows && <Paged list={hits} size={60}>{(part) => <ul className="list">{part.map((h, i) => <PhotoRow key={h.item!.path} h={h} archive={archive} store={store} words={typed.words} on={h.row.id === place?.id && h.conv.key === place.conv} go={() => to(h)} open={() => zoom(hits, i)} />)}</ul>}</Paged>}
-          {mode === "images" && plain !== undefined && !rows && <Photos hits={hits} liked={!!f.liked} archive={archive} store={store} open={(n) => zoom(hits, n)} />}
-          {(mode === "files" || mode === "links") && <Paged list={hits} size={60}>{(part) => <ul className="list">{part.map((h, i) => { const p = { h, archive, words: typed.words, go: () => to(h), on: h.row.id === place?.id && h.conv.key === place.conv }; return h.link ? <LinkRow key={h.conv.key + h.row.id + i} {...p} /> : <FileRow key={h.conv.key + h.row.id + i} {...p} store={store} />; })}</ul>}</Paged>}
+          {mode === "messages" && asking && <Messages hits={hits} view={sight} at={place} words={typed.words} tz={tz} go={to} />}
+          {rows && <Paged list={hits} size={60} view={sight}>{(part) => <ul className="list">{part.map((h, i) => <PhotoRow key={h.item!.path} h={h} archive={archive} store={store} words={typed.words} on={h.row.id === place?.id && h.conv.key === place.conv} go={() => to(h)} open={() => zoom(hits, i)} />)}</ul>}</Paged>}
+          {mode === "images" && plain !== undefined && !rows && <Photos hits={hits} view={sight} liked={!!f.liked} archive={archive} store={store} open={(n) => zoom(hits, n)} />}
+          {(mode === "files" || mode === "links") && <Paged list={hits} size={60} view={sight}>{(part) => <ul className="list">{part.map((h, i) => { const p = { h, archive, words: typed.words, go: () => to(h), on: h.row.id === place?.id && h.conv.key === place.conv }; return h.link ? <LinkRow key={h.conv.key + h.row.id + i} {...p} /> : <FileRow key={h.conv.key + h.row.id + i} {...p} store={store} />; })}</ul>}</Paged>}
         </div>
         {conv ? <Timeline key={`${conv.key}/${place.day}/${place.id}`} archive={archive} conv={conv} place={place} words={place.id ? typed.words : []} back={wide && mode === "messages" ? undefined : () => move(null)} view={(p) => setPhoto({ p })} bar={bar} noCalendar />
           : wide && <Welcome archive={archive} store={store} open={zoom} all={(w) => all(w)} />}

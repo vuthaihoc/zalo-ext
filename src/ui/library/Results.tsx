@@ -20,9 +20,9 @@ function brief(ts: number, tz: string, today: string) {
 
 const Tag = ({ l }: { l: Label }) => <i className="tag" title={l.name} style={l.color ? { background: l.color } : undefined}><span className="sr">{l.name}</span></i>;
 
-export function Conversations({ list, shelves, at, words = [], tz, today, open }: { list: Conv[]; shelves: Shelves; at: string | undefined; words?: string[]; tz: string; today: string; open: (c: Conv) => void }) {
+export function Conversations({ list, shelves, at, words = [], tz, today, view, open }: { list: Conv[]; view: string; shelves: Shelves; at: string | undefined; words?: string[]; tz: string; today: string; open: (c: Conv) => void }) {
   return (
-    <Paged list={list} size={80}>
+    <Paged list={list} size={80} view={view}>
       {(part) => (
         <ul className="convs">
           {part.map((c) => {
@@ -48,9 +48,9 @@ const Liked = ({ h, inline }: { h: Hit; inline?: boolean }) => (h.row.r ? inline
 
 const same = (h: Hit, p: Place | null) => !!p && h.conv.key === p.conv && h.row.id === p.id;
 
-export function Messages({ hits, at, words, tz, go }: { hits: Hit[]; at: Place | null; words: string[]; tz: string; go: (h: Hit) => void }) {
+export function Messages({ hits, at, words, tz, view, go }: { hits: Hit[]; view: string; at: Place | null; words: string[]; tz: string; go: (h: Hit) => void }) {
   return (
-    <Paged list={hits} size={60}>
+    <Paged list={hits} size={60} view={view}>
       {(part) => <ul className="list hits">{part.map((h) => (
         <li key={h.conv.key + h.row.id}><button className="name" aria-current={same(h, at) || undefined} onClick={() => go(h)}>
           <small><b className="veil">{senderOf(h)}</b>{h.conv.type !== "user" && <> trong <b className="veil">{h.conv.name}</b></>}, {when(h.row.t, tz)}</small>
@@ -76,9 +76,9 @@ export function Tile({ h, root, store, tz, open }: { h: Hit; root: string; store
   );
 }
 
-export function Photos({ hits, liked, archive, store, open }: { hits: Hit[]; /** Đang xếp theo lượt thích */ liked: boolean; archive: Archive; store: Store; open: (at: number) => void }) {
+export function Photos({ hits, liked, archive, store, view, open }: { hits: Hit[]; view: string; /** Đang xếp theo lượt thích */ liked: boolean; archive: Archive; store: Store; open: (at: number) => void }) {
   return (
-    <Paged list={hits} size={60}>
+    <Paged list={hits} size={60} view={view}>
       {(part) => {
         const groups: { title: string; from: number; list: Hit[] }[] = [];
         part.forEach((h, i) => { const title = liked ? "Nhiều lượt thích nhất" : h.rank ? "Khớp với chữ xung quanh ảnh" : `Tháng ${Number(h.day.slice(5, 7))}/${h.day.slice(0, 4)}`; const g = groups.at(-1); if (g?.title === title) g.list.push(h); else groups.push({ title, from: i, list: [h] }); });

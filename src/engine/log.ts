@@ -11,14 +11,14 @@ export const scrub = <T>(data: T): T => JSON.parse(JSON.stringify(data).replace(
  * Mỗi lúc chỉ có một lần ghi, và nghỉ lâu gấp mười lần ghi trước, để lượt dài hàng giờ không ghi dồn dập.
  * Nhật ký hỏng thì bỏ qua, không được làm hỏng lượt backup.
  */
-export function createLog(store: Store, path: string, now: () => number) {
+export function createLog(store: Store, path: string, now: () => number, /** Nghỉ ít nhất chừng này giữa hai lần ghi */ pause = 3000) {
   const lines: Record<string, unknown>[] = [];
   const start = now();
-  let timer: ReturnType<typeof setTimeout> | undefined, busy: Promise<void> | null = null, rest = 3000;
+  let timer: ReturnType<typeof setTimeout> | undefined, busy: Promise<void> | null = null, rest = pause;
   const save = async () => {
     const began = now(), n = lines.length;
     await writeJsonLines(store, path, lines).catch(() => {});
-    rest = Math.max(3000, (now() - began) * 10);
+    rest = Math.max(pause, (now() - began) * 10);
     busy = null;
     if (lines.length > n) later();
   };

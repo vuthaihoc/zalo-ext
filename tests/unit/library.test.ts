@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Bytes, ConversationInfo, DayFile, Message } from "../../src/core/types.ts";
-import { accountsIn, dayState, openArchive, search, senderOf, type Cache, type Saved, type Want } from "../../src/library/library.ts";
+import { accountsIn, dayState, openArchive, refreshArchive, search, senderOf, type Cache, type Saved, type Want } from "../../src/library/library.ts";
 import { highlight, parseQuery, readDate, snippet } from "../../src/library/query.ts";
 import type { Store } from "../../src/storage/store.ts";
 
@@ -138,5 +138,51 @@ describe("Lượt thích và cách xếp trong kho", () => {
     expect((await open()).avatars?.people["1"]?.path).toBe("media/avatars/u_1__a.jpg");
     store.files.set("999/avatars.json", "{hỏng");
     expect((await open()).avatars).toBeNull();
+  });
+});
+
+describe("Đọc lại đúng cuộc vừa đổi (Live mode)", () => {
+  const dir = "g_1__gia-dinh", texts = (a: Awaited<ReturnType<typeof open>>) => search(a, "messages", has({})).map((h) => [h.conv.name, h.row.s]);
+
+  it("chỉ đọc info.json và ngày vừa ghi; bản cũ và cuộc khác giữ nguyên", async () => {
+    const a = await open(), old = a.byKey.get("g_1")!, rest = a.convs.filter((c) => c !== old), rows = old.days.get("2026-12-01"), people = old.people.length;
+    put(dir, "Gia đình mới", { "2026-12-01": [msg("1", "2026-12-01", "1", { text: "Hoá đơn tiền điện tháng này" })], "2026-12-05": [msg("3", "2026-12-05", "999", { text: "Con đường này đẹp quá" })] });
+    // Chỉ ngày 23 là mới; hai ngày cũ giữ nguyên dấu
+    const info = JSON.parse(store.files.get(`999/conversations/${dir}/info.json`)!) as ConversationInfo;
+    put(dir, "Gia đình mới", { "2026-12-23": [msg("9", "2026-12-23", "3", { text: "Tin vừa tới" })] }, "2026-12-23T10:00:00+07:00");
+    const next = JSON.parse(store.files.get(`999/conversations/${dir}/info.json`)!) as ConversationInfo;
+    store.files.set(`999/conversations/${dir}/info.json`, JSON.stringify({ ...next, days: { ...info.days, ...next.days } }));
+    store.reads = [];
+    const b = await refreshArchive(a, [dir], false), conv = b.byKey.get("g_1")!;
+    expect(store.reads.sort()).toEqual([`999/conversations/${dir}/2026/2026-12-23.json`, `999/conversations/${dir}/info.json`]);
+    expect(conv.name).toBe("Gia đình mới");
+    expect([...conv.days.keys()]).toEqual(["2026-12-01", "2026-12-05", "2026-12-23"]);
+    expect(conv.days.get("2026-12-01")).toBe(rows);
+    expect(b.convs[0]).toBe(conv);
+    expect(rest.every((c) => b.convs.includes(c))).toBe(true);
+    expect(texts(b)[0]).toEqual(["Gia đình mới", "Tin vừa tới"]);
+    // Bản cũ không bị sửa, vì giao diện có thể đang vẽ dở với nó
+    expect([old.days.has("2026-12-23"), old.people.length, a.byKey.get("g_1") === old]).toEqual([false, people, true]);
+  });
+
+  it("cuộc mới được thêm vào; không có gì đổi thì trả về chính bản cũ", async () => {
+    const a = await open();
+    put("u_77__ban-moi", "Bạn mới", { "2026-12-24": [msg("20", "2026-12-24", "2", { text: "Chào" })] });
+    const b = await refreshArchive(a, ["u_77__ban-moi"], true);
+    expect([b.convs.length - a.convs.length, b.convs[0]!.name]).toEqual([1, "Bạn mới"]);
+    expect(await refreshArchive(b, [], true)).toBe(b);
+    expect(await refreshArchive(b, ["g_404__khong-co"], false)).toBe(b);
+  });
+
+  it("một ngày chưa đọc được thì giữ bản cũ, và lần sau vẫn biết là còn phải đọc", async () => {
+    const a = await open(), day = `999/conversations/${dir}/2026/2026-12-05.json`, good = store.files.get(day)!;
+    const info = JSON.parse(store.files.get(`999/conversations/${dir}/info.json`)!) as ConversationInfo;
+    info.days["2026-12-05"]!.at = "2026-12-24T09:00:00+07:00";
+    store.files.set(`999/conversations/${dir}/info.json`, JSON.stringify(info)); store.files.set(day, "{hỏng");
+    const b = await refreshArchive(a, [dir], false);
+    expect(b.byKey.get("g_1")!.days.get("2026-12-05")).toBe(a.byKey.get("g_1")!.days.get("2026-12-05"));
+    store.files.set(day, good); store.reads = [];
+    await refreshArchive(b, [dir], false);
+    expect(store.reads).toContain(day);
   });
 });
