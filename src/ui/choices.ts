@@ -11,6 +11,6 @@ export function choices(conv: Pick<ZaloConversation, "id" | "type" | "blocked">,
     read: !!info && info.totals.messages > 0,
     /** Lấy tin cũ: máy chủ Zalo chỉ giữ của nhóm và Cloud của tôi */
     all: conv.blocked || reached ? null : conv.type === "group" || conv.type === "me" ? "Lấy toàn bộ tin cũ" : "Lưu mọi tin có trên máy này",
-    note: conv.blocked ? "Cuộc này bật Chặn chia sẻ nên không backup được." : job?.kind === "move" ? "Đang chuyển bản backup sang nơi lưu mới. Đợi xong rồi bấm lại." : job && !own ? "Đang có một lượt backup khác. Đợi xong rồi bấm lại." : null,
+    note: conv.blocked ? "Cuộc này bật Chặn chia sẻ nên không backup được." : job?.kind === "move" ? "Đang chép bản backup sang nơi khác. Đợi xong rồi bấm lại." : job && !own ? "Đang có một lượt backup khác. Đợi xong rồi bấm lại." : null,
   };
 }

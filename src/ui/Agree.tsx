@@ -36,7 +36,7 @@ function Ask() {
         </section>
         <section>
           <h2>Lưu ở đâu</h2>
-          <p>Bản sao lưu nằm ở nơi bạn chọn: một thư mục trên máy, {__DRIVE__ && "Google Drive "}hoặc kho S3 của bạn. Mục lục để tìm kiếm và khoá kết nối nằm trong trình duyệt này. Extension không mã hoá thêm, nên ai mở được những nơi đó thì đọc được.</p>
+          <p>Bản sao lưu nằm ở nơi bạn chọn: một thư mục trên máy, {__DRIVE__ && "Google Drive "}hoặc kho S3 của bạn. Bản đó chỉ được mã hoá khi bạn bật mã hoá cho nơi lưu; nếu không, ai mở được nơi đó thì đọc được. Mục lục để tìm kiếm và khoá kết nối nằm trong trình duyệt này, không mã hoá thêm.</p>
         </section>
       </div>
       <footer>

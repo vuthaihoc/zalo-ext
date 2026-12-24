@@ -222,6 +222,8 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Tải song song tối đa 6 file cho cả lượt, gặp 429/5xx thì chờ tăng dần.
 - [x] Lưu nhiều cuộc cùng lúc (0.16.1): 6 cuộc, mỗi cuộc 4 ngày, cả lượt không quá 6 lần đọc ghi kho cùng lúc (`src/core/lanes.ts`). Zalo vẫn được hỏi từng câu một, và "Backup tất cả" vẫn lùi từng cuộc một. Mất kho hay mất Zalo thì mọi cuộc dừng lại, đợi việc đang dở xong rồi mới báo.
 - [x] Đỡ số lần gọi Drive (0.16.1): hỏi gộp 20 thư mục một lần trước khi đọc (`peek`), và lượt đang ghi thì tin vào lần liệt kê gần đây. Đo trên Google giả trễ 30 ms, 33 cuộc: lượt đầu 19,6 xuống 5,8 giây, lượt sau 8,0 xuống 2,9 giây, file lưu ra giống hệt.
+- [x] Mã hoá nơi lưu (0.17.0), bật riêng cho S3 và Drive: định dạng `rclone crypt`, mật khẩu và mã khôi phục, chuyển kho thường sang kho mã hoá, xuất bản thường. Thiết kế ở [docs/ma-hoa.md](docs/ma-hoa.md), hướng dẫn ở [docs/dung-ma-hoa.md](docs/dung-ma-hoa.md). Chưa thử với AWS, R2 và Google Drive thật.
+- [ ] Mã hoá thư mục trên máy: chờ thử đường dẫn dài trên Windows, xem [docs/ma-hoa.md](docs/ma-hoa.md).
 - [ ] Bản sao thứ hai: kho chính nhanh (thư mục hoặc S3), mỗi ngày chép phần mới sang kho kia ở nền. Không chia hot/cold, vì kho không có chức năng xoá và Thư viện sẽ phải tìm ở hai nơi.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.

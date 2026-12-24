@@ -13,7 +13,7 @@ import { openCache } from "../library/cache.ts";
 import { openArchive, type Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { openLedger } from "../storage/ledger.ts";
-import { loadNext, loadPlace, placeOf, useSpot } from "../storage/place.ts";
+import { dropNext, loadNext, loadPlace, placeOf, useSpot } from "../storage/place.ts";
 import type { Store } from "../storage/store.ts";
 import type { Command, Commands, Reply, Target } from "../zalo/protocol.ts";
 import type { BatchResult } from "./live.ts";
@@ -122,7 +122,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
     // Nằm ở gốc, vì lúc này chưa biết tài khoản nào
     if (settings.log) logger = createLog(trouble ? outbox : calm, `_logs/${name ?? fileStamp(job.startedAt, tz)}-${kind}.jsonl`, Date.now);
     const log = logger?.log ?? (() => {});
-    log("start", { at: isoLocal(job.startedAt, tz), kind, version, days: only?.days, reach, place: place.kind, browser: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], platform: navigator.platform, held: trouble?.code, settings });
+    log("start", { at: isoLocal(job.startedAt, tz), kind, version, days: only?.days, reach, place: place.kind, sealed: place.sealed, browser: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], platform: navigator.platform, held: trouble?.code, settings });
 
     if (!trouble && (await outbox.keys()).length) log("flush", await flush({ held: outbox, store, markdown: settings.markdown, now: Date.now, signal: abort.signal, log }));
 
@@ -158,8 +158,8 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
 }
 
 /** Chép kho sang nơi mới, đủ hết thì chuyển hẳn sang đó. */
-async function runMove({ log: logged, version }: Extract<ToOffscreen, { type: "move" }>) {
-  const abort = new AbortController(), job: Job = { kind: "move", startedAt: Date.now(), progress: null };
+async function runMove({ keep, log: logged, version }: Extract<ToOffscreen, { type: "move" }>) {
+  const abort = new AbortController(), job: Job = { kind: "move", startedAt: Date.now(), progress: null, keep };
   current = { job, abort };
   let timer: ReturnType<typeof setTimeout> | undefined, report: MoveReport, place: Extract<ToBackground, { type: "moved" }>["place"], logger: ReturnType<typeof createLog> | undefined;
   try {
@@ -171,15 +171,15 @@ async function runMove({ log: logged, version }: Extract<ToOffscreen, { type: "m
     const path = `_logs/${fileStamp(job.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-move.jsonl`;
     if (logged) logger = createLog(old.open(), path, Date.now);
     const log = logger?.log ?? (() => {});
-    log("start", { kind: "move", version, from: old.kind, to: target.kind });
+    log("start", { kind: "move", keep, version, from: old.kind, to: target.kind, sealed: [old.sealed, target.sealed] });
     report = await move({
       from: old.open(abort.signal), to: target.open(abort.signal), ledger, log, signal: abort.signal, skip: path,
       onProgress: (p) => { job.move = p; timer ??= setTimeout(() => { timer = undefined; void send({ to: "bg", type: "progress", job }).catch(() => {}); }, 250); },
     });
     if (report.outcome === "done" && !report.failed.length) {
-      await useSpot(next);
+      await (keep ? dropNext() : useSpot(next));
       await ledger.clear();
-      place = { name: target.path, always: target.kind === "local" ? null : true };
+      if (!keep) place = { name: target.path, always: target.kind === "local" ? null : true };
     }
   } catch (e) {
     report = { outcome: "failed", files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, ...job.move, failed: [], error: { code: e instanceof AppError ? e.code : "other", message: messageOf(e) } };

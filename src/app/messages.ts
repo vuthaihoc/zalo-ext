@@ -11,7 +11,7 @@ import type { Batch, BatchResult } from "./live.ts";
 export type ToBackground =
   | { to: "bg"; type: "start"; kind: RunKind; only?: Only; reach?: Reach }
   /** Chép kho sang nơi đã ghi bằng saveNext, rồi chuyển hẳn sang đó */
-  | { to: "bg"; type: "move" }
+  | { to: "bg"; type: "move"; /** Chỉ chép ra, vẫn dùng nơi cũ: xuất bản thường từ kho mã hoá */ keep?: true }
   /** place: tên nơi mới, chỉ có khi đã chuyển xong */
   | { to: "bg"; type: "moved"; report: MoveReport; place?: { name: string; always: true | null } }
   | { to: "bg"; type: "stop" }
@@ -35,7 +35,7 @@ export type ToBackground =
 /** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true. saved: Live mode vừa ghi thêm vào cuộc nằm ở thư mục này; dir rỗng là vừa xong một gói, ảnh đại diện và cách xếp có thể đã đổi */
 export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "saved"; account: string; dir: string } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
 
-export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" } | ToLive;
+export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; keep?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" } | ToLive;
 /** live: ghi một gói nhỏ, xong thì trả lời LiveReply. rest: hết theo dõi, dừng gói đang dở và ghi nốt nhật ký. running: có lượt backup hoặc chuyển kho đang chạy không */
 export type ToLive = { to: "offscreen"; type: "live"; target: Target; account: Account; batch: Batch; settings: Settings; rules: Overrides; version: string } | { to: "offscreen"; type: "rest" | "running" };
 export type LiveReply = BatchResult;
@@ -72,9 +72,9 @@ export interface DailyState extends Tried {
 export interface AllState { reach: Reach; startedAt: number; done: number; total: number; complete: boolean }
 
 /** Lượt đang chạy, nằm trong storage.session. kind "move" là đang chuyển kho, tiến độ nằm ở move */
-export interface Job { kind: RunKind | "move"; only?: Only; startedAt: number; stopping?: true; progress: Progress | null; move?: MoveProgress }
+export interface Job { kind: RunKind | "move"; only?: Only; startedAt: number; stopping?: true; progress: Progress | null; move?: MoveProgress; keep?: true }
 /** Lần chuyển kho gần nhất. report là null khi đang chạy hoặc bị tắt giữa chừng. Nằm ở storage.local.move, người dùng xem xong thì xoá */
-export interface MoveState { from: string; to: string; startedAt: number; report: MoveReport | null }
+export interface MoveState { from: string; to: string; startedAt: number; report: MoveReport | null; /** Chỉ chép ra, không chuyển */ keep?: true }
 /** Lượt gần nhất, nằm trong storage.local */
 export type LastRun = RunReport | { kind: RunKind; only?: Only; outcome: "failed"; startedAt: string; finishedAt: string; error: { code: ErrorCode; message: string } };
 

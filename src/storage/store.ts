@@ -14,6 +14,8 @@ export interface Store {
   list(dir: string): Promise<string[]>;
   /** Sắp đọc file trong những thư mục này. Kho nào hỏi gộp được nhiều thư mục trong một lần gọi thì làm sẵn ở đây */
   peek?(dirs: string[]): Promise<void>;
+  /** Đường dẫn mà files() sẽ báo cho một file đã ghi, khi kho phải rút ngắn những tên quá dài */
+  kept?(path: string): string;
 }
 
 /** Một file trong kho. mark đổi khi nội dung đổi: giờ sửa ở thư mục trên máy, ETag ở S3 */

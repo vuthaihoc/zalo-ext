@@ -19,6 +19,7 @@ Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc g�
 - **Ảnh đại diện** của người và nhóm, để Thư viện nhìn như trong Zalo mà không cần mở Zalo.
 - **Nhãn dán**: lưu hình và chữ của từng nhãn, tìm được theo chữ đó.
 - **Thư viện**: tìm tin nhắn, ảnh và video, tệp, link; lọc theo cuộc trò chuyện, người gửi, thời gian, lượt thích; xếp cuộc trò chuyện theo Ưu tiên, Khác và nhãn như trong Zalo; đọc theo dòng thời gian và lịch.
+- **Mã hoá**: bật riêng cho Google Drive hoặc S3 thì cả nội dung lẫn tên file được mã hoá trước khi gửi đi. Mở lại bằng mật khẩu, mã khôi phục, hoặc `rclone`.
 - **Live mode**: Thư viện đang mở thì tin mới bên Zalo tự được lưu và hiện ra sau vài giây.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
@@ -185,7 +186,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 - Không lưu: cuộc trò chuyện bật "Chặn chia sẻ", tin mã hoá đầu cuối, tin tự xoá.
 - Tin bị thu hồi sau khi đã backup vẫn còn nội dung trong kho, có đánh dấu.
 - Backup không đánh dấu đã xem, không gửi tin, và không bao giờ xoá file trong kho. Dữ liệu chỉ đi tới nơi lưu bạn chọn.
-- File trong kho không mã hoá. Khoá S3, Client secret và refresh token của Google nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
+- File trong kho chỉ được mã hoá khi bạn bật, hiện có cho Google Drive và S3: xem [docs/dung-ma-hoa.md](docs/dung-ma-hoa.md). Khoá mã hoá, khoá S3, Client secret và refresh token của Google nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
 - Thư viện giữ một bản mục lục có chữ của tin nhắn trong trình duyệt để mở nhanh; xoá được ở mục **Dung lượng**.
 - Extension dựa vào cách Zalo viết trang web của họ. Zalo đổi thì có thể phải cập nhật; khi đó extension báo rõ chứ không lưu sai.
 
@@ -195,7 +196,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 |---|---|
 | `npm run dev` | Build lại mỗi khi sửa |
 | `npm run check` | Kiểm tra kiểu |
-| `npm test` | Test phần lõi, luồng backup, tìm kiếm, S3 và Google Drive |
+| `npm test` | Test phần lõi, luồng backup, tìm kiếm, S3, Google Drive và kho mã hoá. Máy có cài `rclone` thì đối chiếu thêm với `rclone` thật |
 
 Mọi thứ phụ thuộc vào cách Zalo viết trang nằm trong `src/zalo/`. Không đưa tin nhắn thật vào repo.
 

@@ -1,9 +1,12 @@
-/** Nơi lưu đang dùng: thư mục trên máy, S3, hoặc Google Drive. Đổi nơi lưu không đụng tới dữ liệu ở nơi cũ. */
+/** Nơi lưu đang dùng: thư mục trên máy, S3, hoặc Google Drive, mỗi nơi có thể được mã hoá. Đổi nơi lưu không đụng tới dữ liệu ở nơi cũ. */
 import type { Used } from "../core/usage.ts";
 import { checkDrive, cleanPath, DriveStore, newKnown } from "./drive.ts";
 import { chromeSignIn, cleanClient, LostLogin, quietToken, renew, signIn, usePasted, type Access, type Client, type Login } from "./google.ts";
+import { lockCode, type KeyFile, type Seal } from "../seal/key.ts";
+import { keysFrom, openName } from "../seal/rclone.ts";
 import { LocalStore } from "./local.ts";
 import { S3Store, type S3Config } from "./s3.ts";
+import { countAccounts, pickHome, plainPaths, SealedStore, SUB, type Found } from "./sealed.ts";
 import { StoreError, type ListedStore } from "./store.ts";
 
 export type Kind = "local" | "s3" | "drive";
@@ -15,6 +18,8 @@ export interface Place {
   label: string;
   /** Đường dẫn đầy đủ để chỉ cho người dùng xem */
   path: string;
+  /** Mọi thứ được mã hoá trước khi ghi vào đây */
+  sealed: boolean;
   /** Cần người dùng làm gì khi allowed() chưa phải "granted" */
   need: string;
   allowed(): Promise<PermissionState>;
@@ -24,14 +29,14 @@ export interface Place {
   open(stop?: AbortSignal, sure?: boolean): ListedStore;
 }
 
-/** Quyền thư mục chỉ cất được trong IndexedDB. Khoá S3 và quyền Google cũng để ở đây, vì mã chạy trong trang Zalo đọc được chrome.storage. */
+/** Quyền thư mục chỉ cất được trong IndexedDB. Khoá S3, quyền Google và khoá mã hoá cũng để ở đây, vì mã chạy trong trang Zalo đọc được chrome.storage. */
 const db = () => new Promise<IDBDatabase>((ok, no) => {
   const r = indexedDB.open("kho-chat", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("kv");
   r.onsuccess = () => ok(r.result);
   r.onerror = () => no(r.error);
 });
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) {
+async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => { readonly result: T }) {
   const d = await db();
   try {
     return await new Promise<T>((ok, no) => {
@@ -43,11 +48,13 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 }
 const get = <T>(key: string) => tx<T | undefined>("readonly", (s) => s.get(key));
 const put = (key: string, value: unknown) => tx("readwrite", (s) => s.put(value, key));
+/** Đọc nhiều mục trong một lần, để không lẫn mục cũ với mục mới khi trang khác vừa đổi nơi lưu */
+const getAll = (...keys: string[]) => tx("readonly", (s) => { const all = keys.map((k): IDBRequest<unknown> => s.get(k)); return { get result() { return all.map((r) => r.result); } }; });
 
 // Kiểu dữ liệu DOM chưa có hai hàm này
 type WithPermission = FileSystemDirectoryHandle & Record<"queryPermission" | "requestPermission", (o: { mode: "readwrite" }) => Promise<PermissionState>>;
 const folder = (handle: FileSystemDirectoryHandle): Place => ({
-  kind: "local", id: `local:${handle.name}`, label: `thư mục ${handle.name}`, path: handle.name, need: "Chrome cần bạn cho phép ghi vào thư mục backup.",
+  kind: "local", id: `local:${handle.name}`, label: `thư mục ${handle.name}`, path: handle.name, sealed: false, need: "Chrome cần bạn cho phép ghi vào thư mục backup.",
   allowed: () => (handle as WithPermission).queryPermission({ mode: "readwrite" }),
   allow: () => (handle as WithPermission).requestPermission({ mode: "readwrite" }),
   open: () => new LocalStore(handle),
@@ -59,7 +66,7 @@ const granted = async (origins: string[]): Promise<PermissionState> => (!chrome.
 const s3 = (c: S3Config): Place => {
   const path = `${c.bucket}/${c.prefix}`.replace(/\/$/, ""), origins = [originOf(c)];
   return {
-    kind: "s3", id: `s3:${c.endpoint}/${path}`, label: `S3 ${path}`, path: `s3://${path}`, need: "Chrome cần bạn cho phép kết nối tới kho S3.",
+    kind: "s3", id: `s3:${c.endpoint}/${path}`, label: `S3 ${path}`, path: `s3://${path}`, sealed: false, need: "Chrome cần bạn cho phép kết nối tới kho S3.",
     allowed: () => granted(origins),
     allow: async () => ((await chrome.permissions.request({ origins })) ? "granted" : "denied"),
     open: (stop) => new S3Store(c, stop),
@@ -105,13 +112,13 @@ const tokenOf = (key: string) => async (fresh: boolean) => {
   access.set(key, next);
   return next.token;
 };
-const drive = (c: DriveConfig): Place => {
+const drive = (c: DriveConfig, plain?: (path: string) => string): Place => {
   const key = loginKey(c), known = newKnown();
   return {
-    kind: "drive", id: `drive:${c.rootId}`, label: `Google Drive (${c.path})`, path: `Google Drive/${c.path}`, need: "Google cần bạn đăng nhập lại để dùng Google Drive.",
+    kind: "drive", id: `drive:${c.rootId}`, label: `Google Drive (${c.path})`, path: `Google Drive/${c.path}`, sealed: false, need: "Google cần bạn đăng nhập lại để dùng Google Drive.",
     allowed: async () => { const l = await get<Login | ChromeLogin>(key); return l && !(l.lost && (await stillLost(key))) ? "granted" : "prompt"; },
     allow: () => signInAgain(c).then(() => "granted" as const, () => "denied" as const),
-    open: (stop, sure) => new DriveStore(c.rootId, tokenOf(key), stop, undefined, known, sure),
+    open: (stop, sure) => new DriveStore(c.rootId, tokenOf(key), stop, undefined, known, sure, plain),
   };
 };
 /** Cách đăng nhập người dùng chọn. refreshToken để trống thì mở cửa sổ đăng nhập. */
@@ -132,12 +139,13 @@ export async function signInAgain(c: DriveConfig) {
   // Để biểu tượng và các trang khác xét lại
   await chrome.storage.local.set({ placeAt: Date.now() });
 }
-/** Đăng nhập, tạo thư mục (hoặc tìm lại thư mục cũ), rồi thử ghi và đọc. */
-export async function connectDrive(how: SignIn, folder: string): Promise<{ config: DriveConfig; accounts: number }> {
+/** Đăng nhập, tạo thư mục (hoặc tìm lại thư mục cũ), rồi thử ghi và đọc. seal: xem pickHome. */
+export async function connectDrive(how: SignIn, folder: string, seal = false): Promise<{ config: DriveConfig; found: Found }> {
   const path = cleanPath(folder), { clientId, email, key, save } = await keep(how.by === "own" ? { by: "own", ...cleanClient(how), refreshToken: how.refreshToken.trim() } : how);
   await save();
-  const { rootId, accounts } = await checkDrive(tokenOf(key), path);
-  return { config: { clientId, email, rootId, path }, accounts };
+  const look = async (path: string, inside?: string) => { const { rootId, found } = await checkDrive(tokenOf(key), path, undefined, undefined, inside); return { config: { clientId, email, rootId, path }, found }; };
+  const here = await look(path);
+  return pickHome(here, seal, () => look(`${path}/${SUB}`, here.config.rootId));
 }
 /** Để điền sẵn vào mẫu */
 export async function loadDrive() {
@@ -147,27 +155,82 @@ export async function loadDrive() {
   return { config, clientSecret: own?.clientSecret ?? "", refreshToken: own?.pasted ? own.refreshToken : "" };
 }
 
-/** Một nơi lưu chưa chắc đang dùng: vừa chọn xong, hoặc đang được chép sang */
-export type Spot = { kind: "local"; folder: FileSystemDirectoryHandle } | { kind: "s3"; config: S3Config } | { kind: "drive"; config: DriveConfig };
-export const placeOf = (s: Spot) => (s.kind === "s3" ? s3(s.config) : __DRIVE__ && s.kind === "drive" ? drive(s.config) : folder((s as Extract<Spot, { kind: "local" }>).folder));
-/** Hai thư mục khác nhau vẫn có thể trùng tên, nên thư mục phải hỏi Chrome */
-export const sameSpot = async (a: Spot, b: Spot) => (a.kind === "local" ? b.kind === "local" && a.folder.isSameEntry(b.folder) : placeOf(a).id === placeOf(b).id);
+/** Một nơi lưu chưa chắc đang dùng: vừa chọn xong, hoặc đang được chép sang. Có seal thì nơi đó được mã hoá. */
+export type Spot = ({ kind: "local"; folder: FileSystemDirectoryHandle } | { kind: "s3"; config: S3Config } | { kind: "drive"; config: DriveConfig }) & { seal?: Seal };
+export function placeOf(s: Spot): Place {
+  const { seal } = s, keys = seal && keysFrom(seal.raw);
+  const p = s.kind === "s3" ? s3(s.config) : __DRIVE__ && s.kind === "drive" ? drive(s.config, keys && plainPaths(keys)) : folder((s as Extract<Spot, { kind: "local" }>).folder);
+  return keys ? { ...p, id: `${p.id}#${keys.id}`, sealed: true, open: (stop, sure) => new SealedStore(p.open(stop, sure), keys, seal!.file, (f) => void learn(f).catch(() => {})) } : p;
+}
+/** Cùng một chỗ, chưa xét khoá. Hai thư mục khác nhau vẫn có thể trùng tên, nên thư mục phải hỏi Chrome */
+export const sameHome = async (a: Spot, b: Spot) => (a.kind === "local" ? b.kind === "local" && a.folder.isSameEntry(b.folder) : placeOf({ ...a, seal: undefined }).id === placeOf({ ...b, seal: undefined }).id);
+/** Cùng một kho: cùng chỗ, và cùng để thường hoặc cùng một khoá */
+export const sameSpot = async (a: Spot, b: Spot) => a.seal?.file.id === b.seal?.file.id && sameHome(a, b);
 export async function loadSpot(): Promise<Spot | null> {
-  const kind = await get<Kind>("kind");
-  if (kind === "drive") { if (!__DRIVE__) return null; const config = await get<DriveConfig>("drive"); return config ? { kind, config } : null; }
-  if (kind === "s3") { const config = await loadS3(); return config ? { kind: "s3", config } : null; }
-  const root = await get<FileSystemDirectoryHandle>("root");
-  return root ? { kind: "local", folder: root } : null;
+  const [kind, root, s3, drive, seal] = (await getAll("kind", "root", "s3", "drive", "seal")) as [Kind?, FileSystemDirectoryHandle?, S3Config?, DriveConfig?, Seal?], own = seal && { seal };
+  if (kind === "drive") return __DRIVE__ && drive ? { kind, config: drive, ...own } : null;
+  if (kind === "s3") return s3 ? { kind, config: s3, ...own } : null;
+  return root ? { kind: "local", folder: root, ...own } : null;
 }
 /** Nơi đang chép sang. Còn ở đây nghĩa là chưa chuyển xong */
 export const loadNext = async () => { const s = await get<Spot>("next"); return s && (__DRIVE__ || s.kind !== "drive") ? s : null; };
 export const saveNext = (s: Spot) => put("next", s);
+export const dropNext = () => tx("readwrite", (t) => t.delete("next"));
 /** Dùng nơi này từ giờ. Ghi trong một lần, để tắt máy giữa chừng cũng không còn nơi nào dở dang. */
-export const useSpot = (s: Spot) => tx("readwrite", (t) => {
-  if (s.kind === "local") t.put(s.folder, "root"); else t.put(s.config, s.kind);
-  t.put(s.kind, "kind");
-  return t.delete("next");
-});
+export async function useSpot(s: Spot) {
+  const now = await loadSpot(), old = await loadOld();
+  // Vừa bật mã hoá mà bản thường còn nằm trên mạng thì phải nhắc xoá, xem OldCopy
+  const left = s.seal && now && !now.seal && now.kind !== "local" ? now : undefined, back = old && !s.seal && (await sameHome(old, s));
+  await tx("readwrite", (t) => {
+    if (s.kind === "local") t.put(s.folder, "root"); else t.put(s.config, s.kind);
+    t.put(s.kind, "kind");
+    if (s.seal) t.put(s.seal, "seal"); else t.delete("seal");
+    if (left) t.put(left, "old"); else if (back) t.delete("old");
+    return t.delete("next");
+  });
+}
+
+// ---- Khoá mã hoá ----
+
+/** Mọi khoá máy này từng dùng, kể cả khi đã chuyển sang kho khác. Không bao giờ tự xoá: có thể đây là nơi duy nhất còn giữ khoá đó. */
+export interface Kept extends Seal { /** Lúc bắt đầu dùng */ at: number }
+export const loadKept = async () => Object.values((await get<Record<string, Kept>>("keys")) ?? {}).sort((a, b) => b.at - a.at);
+async function remember(seal: Seal) {
+  const all = (await get<Record<string, Kept>>("keys")) ?? {}, { id } = seal.file;
+  await put("keys", { ...all, [id]: { at: all[id]?.at ?? Date.now(), code: seal.code, raw: seal.raw, file: seal.file } satisfies Kept });
+}
+/** Máy khác vừa đổi mật khẩu của kho đang dùng */
+async function learn(file: KeyFile) {
+  const seal = await get<Seal>("seal");
+  if (seal?.file.id !== file.id) return;
+  await put("seal", { ...seal, file });
+  await remember({ ...seal, file });
+}
+/** Khoá máy này đang có mà mở được kho vừa xem */
+export async function keyFor(found: Found): Promise<Seal | null> {
+  const all = await loadKept(), { lock, strange } = found;
+  if (lock) { const k = all.find((x) => x.file.id === lock.id); return k ? { code: k.code, raw: k.raw, file: lock } : null; }
+  return strange.length ? all.find((x) => { const keys = keysFrom(x.raw); return strange.some((n) => openName(keys, n) !== null); }) ?? null : null;
+}
+/** Cất khoá vào máy rồi ghi file khoá vào kho. Trả về nơi lưu đã sẵn sàng dùng, và số tài khoản đã có backup trong đó. */
+export async function sealSpot(spot: Spot, { code, raw, file }: Seal): Promise<{ spot: Spot; accounts: number }> {
+  const seal = { code, raw, file }, next = { ...spot, seal }, store = placeOf(next).open() as SealedStore;
+  await remember(seal); // trước khi ghi, để không bao giờ có kho mà máy này không giữ khoá
+  await store.settle();
+  return { spot: next, accounts: countAccounts(await store.list("")) };
+}
+/** Đổi mật khẩu của kho đang dùng. Chỉ viết lại file khoá; mã khôi phục giữ nguyên. */
+export async function changePassword(password: string) {
+  const now = await loadSpot();
+  if (!now?.seal) throw new StoreError("key", "Nơi lưu này không được mã hoá.");
+  const file = await lockCode(now.seal.code, password, now.seal.file.maxName), seal = { ...now.seal, file };
+  await (placeOf(now).open() as SealedStore).relock(file);
+  await remember(seal);
+  await put("seal", seal);
+}
+/** Bản thường còn nằm ở nơi lưu cũ sau khi bật mã hoá */
+export const loadOld = async () => (await get<Spot>("old")) ?? null;
+export const dropOld = () => tx("readwrite", (t) => t.delete("old"));
 
 export const loadPlace = async (): Promise<Place | null> => { const s = await loadSpot(); return s && placeOf(s); };
 export const loadS3 = () => get<S3Config>("s3");

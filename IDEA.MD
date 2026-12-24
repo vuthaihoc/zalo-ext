@@ -684,7 +684,7 @@ Video và file trùng nội dung (cùng `sha256`) chỉ lưu một bản. Ảnh 
 - **Tin thu hồi:** mặc định giữ bản đã lưu trước đó và đánh dấu đã thu hồi. Có tuỳ chọn xoá nội dung theo người gửi.
 - Bản backup chứa tin nhắn của **người khác**. Đặt kho ở chế độ riêng tư, không chia sẻ công khai.
 
-Để sau: mã hoá kho bằng mật khẩu riêng. Khi bật thì không tìm được ngay trong Drive và mất mật khẩu là mất dữ liệu.
+Mã hoá kho bằng mật khẩu riêng: có từ 0.17.0 cho S3 và Google Drive, xem [docs/ma-hoa.md](docs/ma-hoa.md). Khi bật thì không tìm được ngay trong Drive, và mất cả mật khẩu lẫn mã khôi phục là mất dữ liệu.
 
 ---
 

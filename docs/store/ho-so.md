@@ -29,13 +29,14 @@ TÌM VÀ XEM LẠI
 DỮ LIỆU THUỘC VỀ BẠN
 • Không có máy chủ trung gian, không thu thập số liệu, không gửi gì cho tác giả.
 • Tin nhắn lưu thành file JSON và Markdown theo ngày, ảnh và tệp giữ nguyên dạng file, mở được mà không cần extension.
+• Có thể mã hoá bản sao lưu trên Google Drive hoặc kho S3 bằng mật khẩu của bạn. Khi đó mở lại bằng extension, hoặc bằng công cụ rclone.
 • Luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá.
 
 CẦN BIẾT TRƯỚC KHI CÀI
 • Extension đọc nội dung các cuộc trò chuyện bạn để bật, gồm tên và ảnh đại diện của người gửi, tin nhắn, ảnh và tệp, chỉ để sao lưu và cho bạn tìm lại.
 • Cuộc trò chuyện ẩn bằng mã PIN cũng được sao lưu. Không muốn thì tắt cuộc đó trong mục Chọn nhóm.
 • Tin cũ của nhóm lấy lại được từ máy chủ. Chat cá nhân chỉ lưu được phần đang có trên máy, nên hãy đồng bộ tin nhắn từ điện thoại trước.
-• Bản sao lưu không được mã hoá thêm. Hãy giữ nơi lưu riêng tư.
+• Bản sao lưu chỉ được mã hoá khi bạn bật. Quên cả mật khẩu lẫn mã khôi phục thì không ai mở lại được.
 • Chrome phải đang mở thì tự động backup mới chạy. Cần Chrome 122 trở lên trên máy tính.
 
 ZaloKeep Pro là dự án độc lập, không phải sản phẩm của Zalo hay VNG. Mã nguồn công khai trên GitHub.
@@ -137,7 +138,7 @@ Optional https://*/* and http://*/*: never requested at install. S3-compatible s
 | Personally identifiable information | Có | Tên, mã tài khoản, ảnh đại diện, danh thiếp trong tin nhắn; email Google nếu dùng Google Drive |
 | Health information | Không | |
 | Financial and payment information | Không | |
-| Authentication information | Có | Khoá S3, Client secret và refresh token Google do người dùng nhập, chỉ lưu trên máy |
+| Authentication information | Có | Khoá S3, Client secret và refresh token Google do người dùng nhập, chỉ lưu trên máy. Khoá mã hoá và mã khôi phục do extension tạo khi người dùng bật mã hoá; nơi lưu của họ chỉ có một bản khoá đã khoá lại bằng mật khẩu |
 | Personal communications | Có | Tin nhắn |
 | Location | Có | Tin chia sẻ vị trí nằm trong bản sao lưu |
 | Web history | Không | |

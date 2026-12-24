@@ -234,12 +234,12 @@ async function wrapUp(trouble: boolean) {
 
 // ---- Chuyển kho ----
 
-async function startMove() {
+async function startMove(keep?: true) {
   if (await busy()) return;
   const [home, next] = [await loadPlace(), await loadNext()], startedAt = Date.now();
   if (!home || !next) return;
-  await chrome.storage.local.set({ move: { from: home.label, to: placeOf(next).label, startedAt, report: null } satisfies MoveState });
-  await launch({ kind: "move", startedAt, progress: null }, { to: "offscreen", type: "move", log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
+  await chrome.storage.local.set({ move: { from: home.label, to: placeOf(next).label, startedAt, report: null, keep } satisfies MoveState });
+  await launch({ kind: "move", startedAt, progress: null, keep }, { to: "offscreen", type: "move", keep, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
 }
 
 async function moved({ report, place }: Extract<ToBackground, { type: "moved" }>) {
@@ -247,8 +247,10 @@ async function moved({ report, place }: Extract<ToBackground, { type: "moved" }>
   if (move) await chrome.storage.local.set({ move: { ...move, report } satisfies MoveState });
   if (place) await chrome.storage.local.set({ placeName: place.name, folderAlways: place.always });
   // Chép lâu thì người dùng đã sang việc khác
-  if (move && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(place ? "Đã chuyển xong bản backup" : "Chưa chuyển xong bản backup", place ? `Từ giờ ZaloKeep Pro lưu vào ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
-  await wrapUp(!place && report.outcome !== "stopped");
+  const done = !!place || (report.outcome === "done" && !report.failed.length);
+  if (move?.keep && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(done ? "Đã xuất xong bản thường" : "Chưa xuất xong bản thường", done ? `Bản này nằm ở ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
+  else if (move && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(place ? "Đã chuyển xong bản backup" : "Chưa chuyển xong bản backup", place ? `Từ giờ ZaloKeep Pro lưu vào ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
+  await wrapUp(!done && report.outcome !== "stopped");
 }
 
 /** Nhớ backup tất cả đã tới cuộc thứ mấy, để tắt Chrome giữa chừng vẫn biết là còn dở. */
@@ -429,7 +431,7 @@ chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
   const run = (): Promise<unknown> => {
     switch (m.type) {
       case "start": return ready.then(() => begin(m.kind, m.only, m.reach));
-      case "move": return ready.then(() => lock(startMove));
+      case "move": return ready.then(() => lock(() => startMove(m.keep)));
       case "moved": return moved(m);
       case "stop": case "skip": return toOffscreen({ to: "offscreen", type: m.type });
       case "sync": return sync().then(plan);

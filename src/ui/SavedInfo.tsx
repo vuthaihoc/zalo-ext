@@ -56,7 +56,7 @@ export function SavedInfo({ home, allow, accountId, id, held, stamp }: {
         {info.coverage.length > 0 && <div><dt>Đã quét đủ</dt><dd>{info.coverage.map(range).join("; ")}</dd></div>}
         {changed && <div><dt>Thay đổi gần nhất</dt><dd>{new Date(changed).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}</dd></div>}
         {info.nameHistory.length > 0 && <div><dt>Tên cũ</dt><dd>{info.nameHistory.map((n) => n.name).join(", ")}</dd></div>}
-        <div><dt>Thư mục</dt><dd>{path}</dd></div>
+        <div><dt>Thư mục</dt><dd>{path}{home.place.sealed && <small>Tên trước khi mã hoá. Mở kho bằng phần mềm khác thì không thấy tên này.</small>}</dd></div>
       </dl>
       <details>
         <summary>Từng ngày <b>{number(days.length)}</b></summary>

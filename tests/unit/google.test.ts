@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerToken, chromeToken, hasChromeLogin, LostLogin, quietToken } from "../../src/storage/google.ts";
+import { fakeDb } from "./fake-db.ts";
 import { FakeDrive } from "./fake-drive.ts";
 
 const own = { by: "own" as const, clientId: "123-abc.apps.googleusercontent.com", clientSecret: "bi-mat", refreshToken: "" };
@@ -8,22 +9,6 @@ let g: FakeDrive, kv: Map<string, unknown>, windows: string[];
 /** Chrome giả: đang đăng nhập hay chưa, và những gì đã được gọi */
 let me: { on: boolean; error?: string; asked: boolean[]; removed: string[]; token: string; said: unknown[] };
 
-/** IndexedDB vừa đủ cho place.ts: một kho kv, đọc và ghi */
-const fakeDb = () => ({
-  open: () => {
-    const r: Record<string, unknown> = {}, done = (o: Record<string, unknown>, k: string) => setTimeout(() => (o[k] as (() => void) | undefined)?.());
-    r.result = {
-      close: () => {},
-      transaction: () => {
-        const t: Record<string, unknown> = { objectStore: () => ({ get: (k: string) => ({ result: structuredClone(kv.get(k)) }), put: (v: unknown, k: string) => { kv.set(k, structuredClone(v)); return { result: k }; }, delete: (k: string) => { kv.delete(k); return {}; } }) };
-        done(t, "oncomplete");
-        return t;
-      },
-    };
-    done(r, "onsuccess");
-    return r;
-  },
-});
 const place = async () => { vi.resetModules(); return import("../../src/storage/place.ts"); };
 
 beforeEach(() => {
@@ -44,7 +29,7 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", g.fetch);
   vi.stubGlobal("__DRIVE__", true);
-  vi.stubGlobal("indexedDB", fakeDb());
+  vi.stubGlobal("indexedDB", fakeDb(kv));
   vi.stubGlobal("chrome", { identity, runtime: { id: "abcdef", getManifest: () => ({ oauth2: { client_id: "x" } }) }, storage: { local: { set: async (x: unknown) => void me.said.push(x) } } });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -95,8 +80,8 @@ describe("Đăng nhập bằng tài khoản Google của Chrome", () => {
   });
 
   it("nối một lần là dùng được; không cất quyền nào của Google; hết quyền giữa chừng thì tự xin lại", async () => {
-    const p = await place(), { config, accounts } = await p.connectDrive({ by: "chrome" }, "Backup/Zalo");
-    expect(config).toMatchObject({ clientId: "chrome", email: "thu@example.com", path: "Backup/Zalo" }); expect(accounts).toBe(0);
+    const p = await place(), { config, found } = await p.connectDrive({ by: "chrome" }, "Backup/Zalo");
+    expect(config).toMatchObject({ clientId: "chrome", email: "thu@example.com", path: "Backup/Zalo" }); expect(found).toEqual({ accounts: 0, lock: null, strange: [], sub: false });
     expect(g.get("Backup/Zalo")!.id).toBe(config.rootId);
     await p.useSpot({ kind: "drive", config });
     expect(JSON.stringify([...kv])).not.toContain("c1");

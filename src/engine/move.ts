@@ -6,6 +6,7 @@ import { AppError, messageOf } from "../core/errors.ts";
 import type { Ledger, Row } from "../storage/ledger.ts";
 import type { FileEntry, ListedStore, Store } from "../storage/store.ts";
 import { FATAL } from "./archive.ts";
+import { fullNames } from "./full-names.ts";
 import type { Log } from "./log.ts";
 
 export interface MoveProgress { files: number; totalFiles: number; bytes: number; totalBytes: number; /** Đã chép hết, đang đối chiếu */ checking?: true }
@@ -41,7 +42,8 @@ export async function inventory(s: ListedStore, dirs: string[]) {
   return new Map(all.filter((f) => f.size > 0 && !JUNK.test(f.path)).map((f) => [f.path, f]));
 }
 
-export async function move(d: MoveDeps): Promise<MoveReport> {
+export async function move(given: MoveDeps): Promise<MoveReport> {
+  const d = { ...given, from: fullNames(given.from) };
   const report: MoveReport = { outcome: "done", files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, failed: [] };
   const tell = () => d.onProgress({ files: report.files, totalFiles: report.totalFiles, bytes: report.bytes, totalBytes: report.totalBytes, ...(report.checking && { checking: true }) });
   try {
@@ -49,7 +51,7 @@ export async function move(d: MoveDeps): Promise<MoveReport> {
     for (let round = 1; ; round++) {
       const dirs = [...(await accountsOf(d.from)), "_logs"], old = await inventory(d.from, dirs), now = await inventory(d.to, dirs);
       if (d.skip) old.delete(d.skip);
-      const todo = [...old.values()].filter((f) => stateOf(f, now.get(f.path), rows.get(f.path)) === "copy");
+      const todo = [...old.values()].filter((f) => stateOf(f, now.get(d.to.kept?.(f.path) ?? f.path), rows.get(f.path)) === "copy");
       report.totalFiles = old.size; report.totalBytes = sum(old.values());
       report.files = old.size - todo.length; report.bytes = report.totalBytes - sum(todo);
       d.log("move-round", { round, files: old.size, bytes: report.totalBytes, todo: todo.length });

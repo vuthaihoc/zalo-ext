@@ -8,7 +8,7 @@ Mở **Cài đặt → Nơi lưu → Google Drive**, rồi chọn một trong ha
 | Dùng tài khoản nào | Tài khoản đang đăng nhập trong hồ sơ Chrome này | Tài khoản nào cũng được |
 | Trình duyệt | Chrome | Chrome, và những trình duyệt khác không đăng nhập được bằng cách bên trái |
 
-Tin nhắn và ảnh đi thẳng từ máy bạn lên Drive, không qua máy chủ nào khác. Chúng **không được mã hoá thêm**: ai vào được tài khoản Google của bạn, hoặc được bạn chia sẻ thư mục, đều đọc được.
+Tin nhắn và ảnh đi thẳng từ máy bạn lên Drive, không qua máy chủ nào khác. Chúng **chỉ được mã hoá khi bạn bật**, xem [Mã hoá bản backup](dung-ma-hoa.md). Không bật thì ai vào được tài khoản Google của bạn, hoặc được bạn chia sẻ thư mục, đều đọc được.
 
 Dù chọn cách nào:
 

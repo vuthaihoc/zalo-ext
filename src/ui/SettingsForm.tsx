@@ -4,6 +4,7 @@ import { openZalo } from "../app/go.ts";
 import { DailyCard } from "./DailyCard.tsx";
 import { Setup } from "./Setup.tsx";
 import { useSettings } from "./hooks.ts";
+import { SaveLogs } from "./Logs.tsx";
 
 function Check(p: { label: string; note?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
   return (
@@ -67,6 +68,7 @@ export function SettingsForm({ part }: { part: Part }) {
         <section>
           <h2>Tìm lỗi</h2>
           <Check label="Ghi nhật ký từng lượt chạy" note="Nằm trong thư mục _logs của kho. Có mã cuộc trò chuyện, số đếm và lỗi; không có tên hay nội dung tin." on={s.log} set={set("log")} />
+          <SaveLogs />
         </section>
         <section>
           <h2>Không bao giờ lưu</h2>

@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.16.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.17.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -42,9 +42,12 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
 - khoá S3, nếu bạn dùng S3;
+- khoá mã hoá và mã khôi phục, nếu bạn bật mã hoá cho nơi lưu;
 - địa chỉ email Google đang dùng, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
 
-Extension **không mã hoá thêm** những dữ liệu này. Ai dùng được máy, hồ sơ Chrome, Google Drive hoặc kho S3 của bạn thì đọc được.
+Extension **không mã hoá thêm** những dữ liệu trong trình duyệt này, kể cả mục lục của Thư viện và khoá. Ai dùng được máy hoặc hồ sơ Chrome của bạn thì đọc được.
+
+**Mã hoá nơi lưu là tuỳ chọn**, bật riêng cho Google Drive hoặc kho S3. Khi bật, nội dung và tên file được mã hoá trên máy này trước khi gửi đi; nhà cung cấp kho chỉ thấy số file, dung lượng và giờ ghi. Khi tắt, ai mở được nơi lưu đó thì đọc được. Mật khẩu và mã khôi phục không được gửi cho tác giả hay bất kỳ ai. Trong kho có một bản của khoá, được khoá lại bằng mật khẩu của bạn, để bạn mở được trên máy khác.
 
 ## Dữ liệu được gửi đi đâu
 
@@ -78,7 +81,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 - **Xoá mục lục** trong mục **Dung lượng**.
 - **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3 và đăng nhập Google.
 - **Ngừng cho dùng Google Drive** ở trang [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google. Các file đã lưu trên Drive vẫn còn.
-- **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục, Google Drive hoặc kho S3.
+- **Bản sao lưu** là file của bạn. Extension không bao giờ tự xoá chúng, kể cả khi bị gỡ; muốn xoá thì bạn xoá trực tiếp ở thư mục, Google Drive hoặc kho S3. Nếu bạn bật mã hoá, gỡ extension cũng xoá khoá trên máy này, nên hãy giữ mật khẩu hoặc mã khôi phục trước khi gỡ.
 
 Bản sao lưu có cả tin nhắn của người khác. Hãy giữ nơi lưu ở chế độ riêng tư và tôn trọng họ khi dùng.
 
@@ -136,9 +139,12 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - the Library index, which includes message text;
 - messages and photos held temporarily while your chosen place cannot be written to;
 - your S3 keys, if you use S3;
+- the encryption key and recovery code, if you turn on encryption for a storage location;
 - the email address of the Google account in use, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
-The extension adds **no extra encryption** to this data. Anyone who can use your computer, your Chrome profile, your Google Drive or your S3 storage can read it.
+The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index and the key. Anyone who can use your computer or your Chrome profile can read it.
+
+**Encrypting the storage location is optional** and set separately for Google Drive or S3. When it is on, file contents and names are encrypted on this computer before they are sent; the storage provider sees only the number, size and time of files. When it is off, anyone who can open that location can read the backup. Your password and recovery code are never sent to the author or anyone else. The storage location holds a copy of the key, locked with your password, so that you can open the backup on another computer.
 
 ## Where data is sent
 
@@ -172,7 +178,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 - **Delete the index** under **Dung lượng** (Storage).
 - **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys and Google sign-in details.
 - **Stop Google Drive access** on the [third-party connections](https://myaccount.google.com/connections) page of your Google Account. Files already saved on Drive stay there.
-- **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder, Google Drive or S3 storage.
+- **Backups** are your files. The extension never deletes them, even when it is uninstalled; delete them yourself in the folder, Google Drive or S3 storage. If you turned on encryption, uninstalling also removes the key from this computer, so keep your password or recovery code before you uninstall.
 
 Backups contain other people's messages. Keep them private and treat those people with respect.
 

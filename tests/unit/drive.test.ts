@@ -213,11 +213,11 @@ describe("Kho Google Drive", () => {
 describe("Nối với Google", () => {
   it("tạo thư mục một lần; máy khác, hay đã kéo thư mục đi chỗ khác và đổi tên, vẫn tìm lại đúng", async () => {
     const a = await checkDrive(token(), "Backup/Zalo", new Date(0), wait as () => Promise<void>);
-    expect(g.get("Backup/Zalo")!.id).toBe(a.rootId); expect(a.accounts).toBe(0); expect(g.get("Backup/Zalo/_khochat.json")).toBeTruthy();
+    expect(g.get("Backup/Zalo")!.id).toBe(a.rootId); expect(a.found.accounts).toBe(0); expect(g.get("Backup/Zalo/_khochat.json")).toBeTruthy();
     g.put("rieng", { name: "Riêng", mimeType: "application/vnd.google-apps.folder" });
     g.put("tk", { name: "111222333", mimeType: "application/vnd.google-apps.folder", parents: [a.rootId] });
     g.put(a.rootId, { parents: ["rieng"], name: "Tên mới" });
-    expect(await checkDrive(token(), "Backup/Zalo", new Date(1), wait as () => Promise<void>)).toEqual({ rootId: a.rootId, accounts: 1 });
+    expect(await checkDrive(token(), "Backup/Zalo", new Date(1), wait as () => Promise<void>)).toMatchObject({ rootId: a.rootId, found: { accounts: 1, lock: null } });
     expect((await checkDrive(token(), "Khác", new Date(1), wait as () => Promise<void>)).rootId).not.toBe(a.rootId);
     expect([cleanPath(" /a//b\\c/ "), cleanPath(""), cleanPath("../x")]).toEqual(["a/b/c", "ZaloKeep", "x"]);
   });

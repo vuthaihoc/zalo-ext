@@ -30,6 +30,9 @@ jobs:
       - run: npm ci
       - name: Kiểm tra kiểu
         run: npm run check
+      # Test đối chiếu kho mã hoá với rclone thật. Trên CI mà thiếu rclone thì test báo hỏng chứ không bỏ qua.
+      - name: Cài rclone
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends rclone && rclone version
       - name: Chạy test
         run: npm test
       - name: Dựng thử trang giới thiệu

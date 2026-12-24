@@ -250,7 +250,7 @@ a { color: var(--accent); }
 .wide .flow > * { width: 100%; max-width: 960px; margin-inline: auto; } .wide .flow h3 { margin: 0; }
 
 .kinds { display: flex; flex-direction: column; gap: 8px; } .kinds em { font-style: normal; color: var(--accent); font-size: 12px; } input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
-.s3 { display: grid; gap: 12px; width: 100%; max-width: 460px; } .s3 label:not(.check) { display: grid; gap: 3px; } .s3 .by { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; } .s3 .by > p { margin: 0; font-weight: 600; } .s3 input:not([type="radio"]) { font: inherit; width: 100%; padding: 7px 10px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; } .s3 .warn { color: var(--warn); }
+.s3 { display: grid; gap: 12px; width: 100%; max-width: 460px; } .s3 label:not(.check) { display: grid; gap: 3px; } .s3 .by { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; } .s3 .by > p { margin: 0; font-weight: 600; } .s3 input:not([type="radio"], [type="checkbox"]) { font: inherit; width: 100%; padding: 7px 10px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; } .s3 .warn { color: var(--warn); }
 
 .old .library { height: 100%; } .old .flow:focus-visible { outline: none; } .old .flow > * { max-width: 860px; margin-inline: auto; } .old .flow h3 { margin: 0; }
 .tail { display: block; width: 100%; margin: 20px auto 4px; padding: 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--dim); font-size: 13px; text-align: center; } .tail:hover:not(:disabled) { color: var(--accent); }
@@ -266,3 +266,11 @@ a { color: var(--accent); }
 .likes ul { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; width: max-content; max-width: min(300px, 100vw - 80px); max-height: 240px; overflow: auto; list-style: none; margin: 0; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / .2); font-size: 13px; scroll-margin: 12px; } .bubble.mine .likes ul { left: auto; right: 0; }
 .liked { color: var(--dim); } .photos > button { position: relative; } .photos .liked { position: absolute; left: 5px; bottom: 5px; padding: 1px 7px; border-radius: 10px; background: rgb(0 0 0 / .6); color: #fff; }
 .guide { margin: 0; padding-left: 20px; display: grid; gap: 8px; } .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; } .copy code { padding: 4px 8px; border-radius: 6px; background: var(--soft); overflow-wrap: anywhere; user-select: all; } .copy button { padding: 3px 10px; font-size: 13px; } .s3 details .guide { margin-top: 8px; }
+/* Kho mã hoá */
+.kept { display: contents; }
+.seal { display: inline-block; padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; color: var(--dim); white-space: nowrap; } .seal.on { border-color: var(--good); color: var(--good); }
+h2.warn, .s3 .warn, .daily .warn { color: var(--warn); }
+.code { display: grid; gap: 6px; padding: 14px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; text-align: center; } .code code { padding: 0; background: none; font-size: 17px; font-weight: 600; letter-spacing: .02em; user-select: all; }
+.sealing { list-style: none; margin: 0; padding: 0; } .sealing li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .sealing li:first-child { border-top: 0; padding-top: 0; } .sealing button { flex: none; }
+/* In mã khôi phục: chỉ in đúng mã, không in cả trang */
+@media print { body:has(.code) * { visibility: hidden; } body:has(.code) :is(.code, .code *) { visibility: visible; color: #000; } .code { position: fixed; inset: 24px 24px auto; background: none; } }

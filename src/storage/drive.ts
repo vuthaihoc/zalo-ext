@@ -9,6 +9,7 @@
 import type { ErrorCode } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
 import { lanes } from "../core/lanes.ts";
+import { lookInto, type Found } from "./sealed.ts";
 import { sha256 } from "./sigv4.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
 import { typeOf } from "./types.ts";
@@ -48,7 +49,8 @@ interface Ask { query?: Record<string, string>; json?: unknown; body?: Blob; hea
 export class DriveStore implements ListedStore {
   /** Nội dung file lúc đọc, để không ghi đè lên bản mới hơn của máy khác. null là lúc đó chưa có file. */
   private seen = new Map<string, string | null>();
-  constructor(private rootId: string, private token: (fresh: boolean) => Promise<string>, private stop?: AbortSignal, private wait: (ms: number) => Promise<void> = sleep, private known: Known = newKnown(), /** Lượt đang ghi vào kho: đọc cũng tin vào lần liệt kê gần đây. Lỡ máy khác vừa tạo file đó thì lúc ghi sẽ thấy trùng và làm lại */ private sure = false) {}
+  constructor(private rootId: string, private token: (fresh: boolean) => Promise<string>, private stop?: AbortSignal, private wait: (ms: number) => Promise<void> = sleep, private known: Known = newKnown(), /** Lượt đang ghi vào kho: đọc cũng tin vào lần liệt kê gần đây. Lỡ máy khác vừa tạo file đó thì lúc ghi sẽ thấy trùng và làm lại */ private sure = false, /** Tên trong kho mã hoá không cho biết gì, nên huge và shared phải xét tên thật */ private plain: (path: string) => string = (p) => p) {}
+  private shared = (path: string) => shared(this.plain(path));
 
   private async pause(ms: number) {
     let quit = () => {};
@@ -123,7 +125,7 @@ export class DriveStore implements ListedStore {
     const [dir, name] = cut(path), parent = await this.folder(dir, trust);
     if (!parent) return null;
     const known = listed.get(dir);
-    if (!known && !huge(dir)) { await this.look(dir, parent); return nodes.get(path) ?? null; }
+    if (!known && !huge(this.plain(dir))) { await this.look(dir, parent); return nodes.get(path) ?? null; }
     await known?.done;
     if (nodes.has(path) || (trust && known && Date.now() - known.at < FRESH)) return nodes.get(path) ?? null;
     // Đã liệt kê từ trước mà không thấy: có thể vừa được tạo ở trang khác, máy khác
@@ -189,7 +191,7 @@ export class DriveStore implements ListedStore {
       if (r.status === 404) { this.known.nodes.delete(path); continue; } // đã bị xoá sau khi liệt kê
       let b: Blob;
       try { b = await r.blob(); } catch { this.stop?.throwIfAborted(); throw new StoreError("network", "Mất kết nối khi đang đọc từ Google Drive."); }
-      if (shared(path)) this.seen.set(path, await sha256(await b.arrayBuffer()));
+      if (this.shared(path)) this.seen.set(path, await sha256(await b.arrayBuffer()));
       return b.size ? new Blob([b], { type: typeOf(path) }) : null;
     }
   }
@@ -197,7 +199,7 @@ export class DriveStore implements ListedStore {
   has = async (path: string) => { const n = await this.find(path, this.sure); return !!n && !n.dir && n.size > 0; };
 
   async write(path: string, data: Bytes | string | Blob) {
-    const body = new Blob([data], { type: typeOf(path) }), was = shared(path) ? this.seen.get(path) : undefined, { nodes, listed } = this.known;
+    const body = new Blob([data], { type: typeOf(path) }), was = this.shared(path) ? this.seen.get(path) : undefined, { nodes, listed } = this.known;
     const clash = () => { this.seen.delete(path); nodes.delete(path); listed.delete(cut(path)[0]); return new StoreError("conflict", "Có máy khác vừa ghi vào cùng chỗ này trong kho."); };
     const node = await this.find(path, true);
     if (node) {
@@ -212,7 +214,7 @@ export class DriveStore implements ListedStore {
     } else {
       const [dir, name] = cut(path), parent = await this.ensure(dir), id = await this.newId();
       const mine = nodeOf(await this.upload("POST", "/upload/drive/v3/files", { id, name, parents: [parent], mimeType: body.type.split(";")[0] }, body));
-      if (shared(path)) {
+      if (this.shared(path)) {
         const first = (await this.named(parent, name))[0];
         if (first && first.id !== id && before(first, mine)) { await this.discard(id); throw clash(); }
       }
@@ -332,23 +334,23 @@ export const cleanPath = (s: string) => s.split(/[/\\]+/).map((p) => p.trim()).f
 
 /**
  * Tìm thư mục gốc đã tạo lần trước, kể cả khi người dùng đã đổi tên hay kéo nó đi chỗ khác trong Drive; chưa có thì tạo.
- * Rồi thử ghi và đọc lại một file nhỏ.
+ * Rồi thử ghi và đọc lại một file nhỏ. inside: tạo thư mục cuối của path ngay trong thư mục này, dù nó đang nằm ở đâu.
  */
-export async function checkDrive(token: (fresh: boolean) => Promise<string>, path: string, now = new Date(), wait = () => sleep(300)): Promise<{ rootId: string; accounts: number }> {
+export async function checkDrive(token: (fresh: boolean) => Promise<string>, path: string, now = new Date(), wait = () => sleep(300), inside?: string): Promise<{ rootId: string; found: Found }> {
   const start = new DriveStore("root", token, undefined, wait), mark = (await sha256(path)).slice(0, 40);
   let root = (await start.api.search(`mimeType = ${quote(FOLDER)} and appProperties has { key='zalokeep' and value='${mark}' }`))[0]?.id;
   if (!root) {
-    const parts = path.split("/");
-    let parent = "root";
+    const parts = inside ? path.split("/").slice(-1) : path.split("/");
+    let parent = inside ?? "root";
     for (const [i, name] of parts.entries()) {
       const last = i === parts.length - 1, have = last ? undefined : (await start.api.named(parent, name)).find((f) => f.dir);
       parent = (have ?? (await makeFolder(start.api, parent, name, last ? { appProperties: { zalokeep: mark } } : {})).node).id;
     }
     root = parent;
   }
-  const store = new DriveStore(root, token, undefined, wait), names = await store.list(""), text = JSON.stringify({ app: "ZaloKeep Pro", checked: now.toISOString() });
+  const store = new DriveStore(root, token, undefined, wait), found = await lookInto(store), text = JSON.stringify({ app: "ZaloKeep Pro", checked: now.toISOString() });
   await store.read("_khochat.json");
   await store.write("_khochat.json", text);
   if ((await (await store.read("_khochat.json"))?.text()) !== text) throw new StoreError("other", "Ghi được nhưng đọc lại không khớp. Hãy thử lại.");
-  return { rootId: root, accounts: names.filter((n) => /^\d+$/.test(n)).length };
+  return { rootId: root, found };
 }
