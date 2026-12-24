@@ -7,6 +7,7 @@
  * - gặp hai file cùng tên thì file tạo trước là file thật.
  */
 import type { ErrorCode } from "../core/errors.ts";
+import type { Room } from "../core/usage.ts";
 import type { Bytes } from "../core/types.ts";
 import { lanes } from "../core/lanes.ts";
 import { lookInto, type Found } from "./sealed.ts";
@@ -91,6 +92,12 @@ export class DriveStore implements ListedStore {
       if (r.status === 404) throw new StoreError("missing", "Không tìm thấy thư mục backup trên Google Drive. Có thể nó đã bị xoá, hoặc bạn đang đăng nhập tài khoản Google khác.");
       if (((await r.json()) as { trashed?: boolean }).trashed) throw new StoreError("missing", "Thư mục backup đang nằm trong thùng rác của Google Drive. Hãy khôi phục nó rồi chạy lại.");
     })().catch((e) => { delete this.known.root; throw e; }));
+  }
+
+  /** Chỗ của cả tài khoản, gồm cả Gmail và Google Photos. null khi tài khoản không có giới hạn */
+  async room(): Promise<Room | null> {
+    const { storageQuota: q } = await this.json<{ storageQuota?: { limit?: string; usage?: string } }>("GET", "/drive/v3/about", { query: { fields: "storageQuota(limit,usage)" } });
+    return q?.limit ? { limit: Number(q.limit), used: Number(q.usage ?? 0) } : null;
   }
 
   private async search(q: string): Promise<DriveFile[]> {

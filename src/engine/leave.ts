@@ -124,11 +124,39 @@ async function blend(d: LeaveDeps, at: string, dir: string, theirs: Conversation
 
 /** Mỗi tài khoản xem thử chừng này cuộc */
 const SAMPLE = 5;
-/** Nơi này có đúng là nơi đang giữ phần cũ không, khi địa chỉ của nó khác với lúc đổi kho hay lúc dọn máy: cùng một kho, và những ngày cũ nhất cùng ảnh cũ nhất vẫn còn ở đó. */
-export async function holdsOld(main: Store, there: Store, { away, cleaned }: Pick<Beyond, "away" | "cleaned">) {
-  for (const id of new Set([...Object.keys(away?.accounts ?? {}), ...Object.keys(cleaned?.accounts ?? {})])) {
-    const root = `${id}/`, [a, b] = await Promise.all([main, there].map((s) => readJson<ArchiveInfo>(s, `${root}backup.json`)));
+type Old = Pick<Beyond, "away" | "cleaned">;
+const accountsIn = ({ away, cleaned }: Old) => new Set([...Object.keys(away?.accounts ?? {}), ...Object.keys(cleaned?.accounts ?? {})]);
+/** Hai nơi có giữ cùng một bản backup không. Cùng một bản nhưng nơi này vẫn có thể thiếu so với nơi kia */
+export async function sameArchive(main: Store, there: Store, old: Old) {
+  for (const id of accountsIn(old)) {
+    const [a, b] = await Promise.all([main, there].map((s) => readJson<ArchiveInfo>(s, `${id}/backup.json`)));
     if (!a || !b || a.createdAt !== b.createdAt) return false;
+  }
+  return true;
+}
+/** Bản chép từ lâu, hay chép dở, thì thiếu đúng những ngày được lưu sau cùng: xem mấy ngày đó có ở đây không và có đủ tin không */
+async function upToDate(main: Store, there: Store, root: string, since: string) {
+  const last = (await lanes(LANES, [...(await conversationDirs(main, root)).values()], async (dir) => {
+    const path = `${root}conversations/${dir}`, days = Object.entries((await readJson<ConversationInfo>(main, `${path}/info.json`))?.days ?? {}).filter(([day, x]) => day <= since && x.messages);
+    return days.map(([day, x]) => ({ file: `${path}/${day.slice(0, 4)}/${day}.json`, at: x.at ?? day, messages: x.messages })).sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, SAMPLE);
+  })).flat().sort((x, y) => (x.at < y.at ? 1 : -1));
+  let seen = 0;
+  for (const x of last) {
+    if (seen === SAMPLE) break;
+    if (await exists(main, x.file)) continue;
+    const file = await readJson<DayFile>(there, x.file);
+    if (!file || statsOf(file.messages).messages < x.messages) return false;
+    seen++;
+  }
+  return true;
+}
+/** Nơi này có đúng là nơi đang giữ phần cũ không, khi địa chỉ của nó khác với lúc đổi kho hay lúc dọn máy: cùng một kho, những ngày cũ nhất, những ngày lưu sau cùng và ảnh cũ nhất vẫn còn ở đó. Chỉ xem thử, nên còn vào được nơi đang giữ thì phải chép từ đó sang chứ đừng tin mỗi hàm này. */
+export async function holdsOld(main: Store, there: Store, old: Old) {
+  const { away, cleaned } = old;
+  if (!(await sameArchive(main, there, old))) return false;
+  for (const id of accountsIn(old)) {
+    const root = `${id}/`;
+    if (away?.accounts[id] && !(await upToDate(main, there, root, away.since))) return false;
     let days = 0, media = 0;
     for (const dir of (await conversationDirs(main, root)).values()) {
       const path = `${root}conversations/${dir}`, info = days < SAMPLE || (cleaned && media < SAMPLE) ? (await readJson<ConversationInfo>(main, `${path}/info.json`))?.days ?? {} : null;

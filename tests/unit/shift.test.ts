@@ -208,6 +208,21 @@ describe("Đặt làm bản sao", () => {
     const a = await library(); expect(await (await a.store.read(dayOf(D1)))!.text()).toBe(disks.get("cu")!.get(dayOf(D1))); expect(await daily()).toMatchObject({ outcome: "done", failed: [] });
   });
 
+  it("nơi mới từng được chép từ lâu, thiếu ngày sau cùng và ảnh: không nhận luôn mà chép nốt từ nơi đang giữ trước", async () => {
+    const cu = disks.get("cu")!, stale = new Disk(cu.dump()); stale.all_.delete(dayOf(D3)); for (const p of [...stale.all_.keys()].filter((p) => p.includes("/media/images/"))) stale.all_.delete(p);
+    const d2 = read<DayFile>(stale, dayOf(D2)); stale.set(dayOf(D2), JSON.stringify({ ...d2, messages: [] })); add("xua", stale);
+    await run({ do: "main", to: "moi", old: "leave" }); expect(await asCopy(h, at("xua"), open)).toMatchObject({ way: "chain", from: { id: "cu" }, some: true });
+    expect(await run({ do: "copy", from: "cu", to: "xua" })).toMatchObject({ outcome: "done", changed: "copy", failed: [] }); expect(roles()).toEqual(["moi", "xua"]);
+    expect((await loadBeyond(disks.get("moi")!)).where!.id).toBe(place("xua")); expect(plain(stale)).toEqual(plain(cu));
+  });
+
+  it("nơi đang giữ không còn ở chỗ cũ: nhận nơi mới nếu nó đủ tới ngày sau cùng, thiếu thì không", async () => {
+    const whole = new Disk(disks.get("cu")!.dump()), stale = new Disk(whole.dump()); stale.all_.delete(dayOf(D3)); await run({ do: "main", to: "moi", old: "leave" });
+    disks.set("cu", new Disk()); add("du", whole); add("thieu", stale); // thư mục cũ đã được dời đi nên chỗ đó trống
+    expect(await asCopy(h, at("du"), open)).toEqual({ way: "replace", point: true }); expect(await asCopy(h, at("thieu"), open)).toMatchObject({ way: "chain", some: true });
+    h.list = h.list.filter((c) => c.id !== "cu"); h.copy = null; expect(await asCopy(h, at("thieu"), open)).toMatchObject({ way: "no", why: expect.stringContaining("S3 cu") });
+  });
+
   it("đúng nơi giữ phần cũ nhưng đã đổi địa chỉ thì nhận ra", async () => {
     await run({ do: "main", to: "moi", old: "leave" }); add("nha", disks.get("cu")!); h.list = h.list.filter((c) => c.id !== "cu"); h.copy = null;
     expect(await asCopy(h, at("nha"), open)).toEqual({ way: "now", point: true }); add("la"); expect(await asCopy(h, at("la"), open)).toMatchObject({ way: "no", why: expect.stringContaining("S3 cu") });

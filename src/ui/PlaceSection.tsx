@@ -59,8 +59,9 @@ export function PlaceSection() {
   };
   const savedAt = last && last.outcome !== "failed" ? Date.parse(last.finishedAt) : 0, close = () => { setNote(null); setForm(null); };
   const fill = (spot: FormProps["spot"]) => <PlaceForm first={!main ? "local" : __DRIVE__ && main.spot.kind !== "drive" ? "drive" : "s3"} {...{ spot, list, setNote, enter }} />;
+  const said = <Said note={note} />, shut = <button className="link" onClick={close}>Thôi, đóng mẫu này</button>;
   const card = (c: Conn) => (
-    <ConnCard key={c.id} conn={c} {...{ homes, beyond, busy, setNote }} editing={form === c.id} edit={() => setForm(c.id)}>
+    <ConnCard key={c.id} conn={c} {...{ homes, beyond, busy, setNote }} form={form === c.id && <>{fill(c.spot)}{said}{shut}</>} edit={() => setForm(c.id)}>
       {c.id === main?.id && home && (
         <>
           <p className="hint">{savedAt > 0 && `Lưu lần cuối ${when(savedAt)}. `}{home.place.sealed ? "Chỉ xem được bằng ZaloKeep Pro." : "Mở được ảnh và tin nhắn bằng phần mềm khác."} Mỗi tài khoản Zalo có một thư mục con riêng.</p>
@@ -69,7 +70,6 @@ export function PlaceSection() {
       )}
     </ConnCard>
   );
-  const said = <Said note={note} />, editor = (id: string) => form === id && <>{fill(list.find((c) => c.id === id)!.spot)}{said}<button className="link" onClick={close}>Thôi, đóng mẫu này</button></>;
   const others = list.filter((c) => c !== main && c !== copy);
   return (
     <section>
@@ -80,21 +80,21 @@ export function PlaceSection() {
       <div className="kept" hidden={!!ask}>
         {!form && list.length > 0 && said}
         <OldCopy key={`old ${main?.id} ${copy?.id}`} />
-        {main && <>{card(main)}{editor(main.id)}</>}
-        {copy ? <>{card(copy)}{editor(copy.id)}</> : main && (
+        {main && card(main)}
+        {copy ? card(copy) : main && (
           <section className="daily">
             <h2>Bản sao</h2>
             <p>Chưa có. {main.spot.kind === "local" ? "Hỏng máy này là mất hết backup." : "Mất kho này là mất hết backup."} Nối thêm một nơi rồi đặt nó làm bản sao{others.length > 0 && ", hoặc chọn một nơi bên dưới"}.</p>
             {beyond?.where && <p className="warn">{partOf(beyond)} nằm ở {beyond.where.label}. Đặt đúng nơi đó làm bản sao thì mới xem được.</p>}
           </section>
         )}
-        {others.map((c) => <div className="kept" key={c.id}>{card(c)}{editor(c.id)}</div>)}
+        {others.map(card)}
         {!list.length || form === "new" ? (
           <>
             {list.length > 0 && <h2>Nối thêm nơi lưu</h2>}
             {fill(null)}
             {said}
-            {list.length > 0 && <button className="link" onClick={close}>Thôi, đóng mẫu này</button>}
+            {list.length > 0 && shut}
           </>
         ) : <div className="row"><button onClick={() => { setNote(null); setForm("new"); }}>Nối thêm nơi lưu</button></div>}
         <SealCards list={list} reload={reload} />

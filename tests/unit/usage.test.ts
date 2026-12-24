@@ -4,6 +4,7 @@ import { measure } from "../../src/engine/usage.ts";
 import { cleanConfig, S3Store } from "../../src/storage/s3.ts";
 import type { ListedStore } from "../../src/storage/store.ts";
 import { sizeOf } from "../../src/ui/library/parts.tsx";
+import { roomText } from "../../src/ui/room.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,6 +41,12 @@ describe("Dung lượng", () => {
     expect(pages).toBe(1);
     vi.stubGlobal("fetch", async () => new Response("<Error><Code>AccessDenied</Code></Error>", { status: 403 }));
     await expect(measure(s)).rejects.toThrow();
+  });
+  it("chỗ trống của Google Drive: còn dưới 1 GB thì cảnh báo", () => {
+    const limit = 15 * 1024 ** 3, at = (free: number) => roomText({ limit, used: limit - free });
+    expect(at(2.1 * 1024 ** 3)).toEqual({ text: "Tài khoản Google còn trống 2,1 GB trên 15 GB, dùng chung với Gmail và Google Photos.", low: false });
+    expect(at(300 * 1024 ** 2)).toMatchObject({ low: true }); expect(at(300 * 1024 ** 2).text).toContain("chỉ còn trống 300 MB trên 15 GB");
+    for (const free of [0, -5e6]) { expect(at(free).low).toBe(true); expect(at(free).text).toContain("đã hết 15 GB"); }
   });
   it("ghi đơn vị dễ đọc", () => {
     expect([1, 2048, 1536 * 1024, 369 * 1024 ** 2, 1023.9 * 1024 ** 2, 12.345 * 1024 ** 3].map(sizeOf)).toEqual(["1 KB", "2 KB", "1,5 MB", "369 MB", "1 GB", "12,35 GB"]);

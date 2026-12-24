@@ -28,9 +28,9 @@ const name = (c: Conn) => placeOf(c.spot).label;
 const Name = (c: Conn) => { const l = name(c); return l[0]!.toUpperCase() + l.slice(1); };
 const BARE = "không được mã hoá: ai mở được nơi đó thì đọc được tin nhắn.";
 
-export function ConnCard({ conn, homes, beyond, busy, editing, edit, setNote, children }: {
+export function ConnCard({ conn, homes, beyond, busy, form, edit, setNote, children }: {
   conn: Conn; homes: Around; /** Phần cũ của kho chính đang nằm ở đâu */ beyond: Beyond | null; /** Đang có lượt chạy */ busy: boolean;
-  editing: boolean; edit: () => void; setNote: (n: Note) => void; /** Phần riêng của kho chính */ children?: ReactNode;
+  /** Mẫu đang sửa kết nối này: nằm trong thẻ, thế chỗ các nút */ form: ReactNode; edit: () => void; setNote: (n: Note) => void; /** Phần riêng của kho chính */ children?: ReactNode;
 }) {
   const role: Role | null = homes.main?.id === conn.id ? "main" : homes.copy?.id === conn.id ? "copy" : null, { spot } = conn, place = placeOf(spot);
   const [access, setAccess] = useState<Access>({ at: "wait" }), [again, setAgain] = useState(0), [open, setOpen] = useState<Open | null>(null), task = useTask();
@@ -79,12 +79,12 @@ export function ConnCard({ conn, homes, beyond, busy, editing, edit, setNote, ch
     </>
   );
   // Chép hỏng thì khung của bản sao nói rõ hơn; thư mục của kho chính có hướng dẫn riêng
-  const showCopy = role === "copy" && homes.main && (ok || access.at === "wait" || !!state?.error);
+  const showCopy = !form && role === "copy" && homes.main && (ok || access.at === "wait" || !!state?.error);
   return (
     <section className="daily" aria-label={place.path}>
       <Head title={role === "main" ? "Kho chính" : role === "copy" ? "Bản sao" : KINDS[spot.kind]![0]} spot={spot} />
       {children}
-      {access.at === "ask" && !showCopy && !(role === "main" && spot.kind === "local") && (
+      {access.at === "ask" && !form && !showCopy && !(role === "main" && spot.kind === "local") && (
         <div className="note">
           <p><strong>{place.need}</strong>{role === "main" && " Trong lúc chờ, tin mới vẫn được giữ tạm trên máy."}</p>
           {spot.kind === "drive" && spot.config.clientId !== CHROME && <p>Nếu cứ khoảng 7 ngày lại bị một lần, ứng dụng của bạn còn ở chế độ Testing: mở <Out to={`${CONSOLE}/auth/audience`}>Audience</Out> và bấm <b>Publish app</b>.</p>}
@@ -97,14 +97,15 @@ export function ConnCard({ conn, homes, beyond, busy, editing, edit, setNote, ch
       {role === null && only && <p className="warn">{partOf(beyond!)} của kho chính chỉ có ở đây. Đặt nơi này làm bản sao thì mới xem được.</p>}
       {role === null && ok && access.near && <p className="hint">Nằm chung chỗ với kho chính, nên không làm bản sao được: hỏng một là mất cả hai.</p>}
 
-      {open ? <Steps {...{ open, conn, homes, state, close, off, run, useCopy, done }} />
+      {form ? <div className="edit">{form}</div>
+        : open ? <Steps {...{ open, conn, homes, state, close, off, run, useCopy, done }} />
         : showCopy ? <CopyStatus {...{ state, beyond, only, spot }} main={homes.main!.spot} busy={off} go={goCopy} promote={toMain}>{buttons}</CopyStatus>
         : <div className="row">{buttons}</div>}
-      {task.busy && !open && <p className="hint" role="status">Đang xem các nơi lưu…</p>}
+      {task.busy && !open && !form && <p className="hint" role="status">Đang xem các nơi lưu…</p>}
       {task.said}
-      {!open && (spot.kind !== "local" || role !== "main") && (
+      {!open && !form && (spot.kind !== "local" || role !== "main") && (
         <div className="row links">
-          {spot.kind !== "local" && !editing && <button className="link" disabled={task.busy} onClick={() => { setNote(null); edit(); }}>Sửa kết nối</button>}
+          {spot.kind !== "local" && <button className="link" disabled={task.busy} onClick={() => { setNote(null); edit(); }}>Sửa kết nối</button>}
           {role !== "main" && <button className="link" disabled={off} onClick={toDrop}>Gỡ kết nối</button>}
         </div>
       )}
@@ -164,7 +165,7 @@ function CopySteps({ open: how, conn, homes, close, off, run, useCopy }: StepPro
   return (
     <>
       <p><strong>{other ? "Thay bản sao" : "Đặt làm bản sao"}?</strong> Kho chính được chép sang đây, rồi mỗi ngày tự nhận phần mới.{other && ` ${Name(other)} vẫn còn nguyên và ở lại danh sách, nhưng không tự nhận tin mới nữa.`}</p>
-      {how.way === "chain" && <p className="warn">{partOf(how.what)} chỉ có ở {name(how.from)}. Phần đó được chép sang đây trước, đủ rồi mới thay.</p>}
+      {how.way === "chain" && <p className="warn">{how.some ? <>Ở đây đã có backup này nhưng có thể chưa đủ. Extension so với {name(how.from)} và chép nốt phần còn thiếu trước, đủ rồi mới thay.</> : <>{partOf(how.what)} chỉ có ở {name(how.from)}. Phần đó được chép sang đây trước, đủ rồi mới thay.</>}</p>}
       {bare && <p className="warn">Bản ở đây {BARE}</p>}
       <Buttons act={how.way === "chain" ? "Chép rồi thay" : other ? "Thay bản sao" : "Đặt làm bản sao"} off={off} close={close}
         go={() => run(async () => { if (how.way !== "chain") return useCopy(how); await reach([how.from, homes.main, conn]); await begin({ do: "copy", from: how.from.id, to: conn.id }); close(); })} />

@@ -1,6 +1,6 @@
 /** Chọn một nơi làm kho chính hay bản sao thì phải làm gì, tuỳ nơi đó đang có gì. Chỉ xem, không đổi gì; việc làm thật nằm ở engine/shift.ts. */
 import { messageOf } from "../core/errors.ts";
-import { holdsOld } from "../engine/leave.ts";
+import { holdsOld, sameArchive } from "../engine/leave.ts";
 import { accountsOf } from "../engine/move.ts";
 import { inside, placeOf, tooClose, type Around, type Conn } from "../storage/place.ts";
 import { loadBeyond, type Beyond } from "../storage/reach.ts";
@@ -24,8 +24,8 @@ export type AsCopy =
   | { way: "now"; /** Kho chính cần ghi lại địa chỉ mới của nơi giữ phần cũ */ point: boolean }
   /** Đang có bản sao khác */
   | { way: "replace"; point: boolean }
-  /** from đang giữ thứ kho chính không có: chép phần đó sang trước rồi mới thay */
-  | { way: "chain"; from: Conn; what: Beyond }
+  /** from đang giữ thứ kho chính không có: chép phần đó sang trước rồi mới thay. some: nơi mới cũng có phần cũ rồi, chỉ chép phần còn thiếu */
+  | { way: "chain"; from: Conn; what: Beyond; some: boolean }
   | { way: "no"; why: string };
 
 /** Kho chính cũ ở lại làm bản sao được không. Vừa bật mã hoá thì không giữ bản thường trên mạng, vì như vậy vẫn còn nguyên một bản đọc được */
@@ -66,8 +66,12 @@ export async function asCopy({ list, main, copy }: Around, to: Conn, open: Open 
   if (!where) return { way, point: false };
   // Hai thư mục khác nhau vẫn có thể trùng tên, nên trùng mã thì chưa chắc là đúng nơi đó
   const same = list.filter((c) => c.id !== main.id && idOf(c) === where.id), from = same.find((c) => c.id === copy?.id) ?? same.find((c) => c.id !== to.id) ?? same[0];
-  if (from?.id === to.id || (await holdsOld(open(main), open(to), old.value))) return { way, point: idOf(to) !== where.id };
-  return from ? { way: "chain", from, what: old.value } : { way: "no", why: `Kho chính đang để phần cũ ở ${where.label}. Nối nơi đó rồi đặt làm bản sao.` };
+  const what = old.value, alike = (c: Conn) => sameArchive(open(main), open(c), what);
+  if (from?.id === to.id) return { way, point: idOf(to) !== where.id };
+  // Nơi đang giữ còn vào được thì luôn chép từ đó sang: nơi mới có khi là bản chép từ lâu, xem thử vài ngày không biết chắc là đủ
+  const there = !!from && !!(await sight(alike(from))).value;
+  if (!there && (await holdsOld(open(main), open(to), what))) return { way, point: idOf(to) !== where.id };
+  return from ? { way: "chain", from, what, some: await alike(to) } : { way: "no", why: `Kho chính đang để phần cũ ở ${where.label}. Nối nơi đó rồi đặt làm bản sao.` };
 }
 
 /** Gỡ một nơi, hoặc thôi cho nó làm bản sao: lý do không được, null là được */

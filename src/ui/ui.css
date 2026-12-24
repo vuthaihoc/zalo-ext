@@ -139,7 +139,7 @@ input[type="search"] { font: inherit; width: 100%; padding: 7px 10px; color: inh
 .setup.ready { flex-direction: row; align-items: center; } .setup.ready strong { color: var(--good); }
 .usage { display: flex; flex-direction: column; gap: 28px; } .usage .total { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; } .usage .total small { display: block; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--dim); }
 .usage table { width: 100%; border-collapse: collapse; } .usage tr + tr { border-top: 1px solid var(--line); } .usage th, .usage td { padding: 10px 0; vertical-align: top; text-align: left; font-weight: 400; }
-.usage td { text-align: right; white-space: nowrap; padding-left: 16px; font-variant-numeric: tabular-nums; } .usage td:nth-child(2) { color: var(--dim); } .usage th small { display: block; color: var(--dim); font-size: 13px; line-height: 1.45; max-width: 46ch; } .usage th button { margin: 8px 8px 0 0; } .usage .row { align-items: center; }
+.usage td { text-align: right; white-space: nowrap; padding-left: 16px; font-variant-numeric: tabular-nums; } .usage td:nth-child(2) { color: var(--dim); } .usage th small { display: block; color: var(--dim); font-size: 13px; line-height: 1.45; max-width: 46ch; overflow-wrap: anywhere; } .usage th small.warn, .usage p.warn { color: var(--warn); } .usage th small.bad { color: var(--bad); } .usage th button { margin: 8px 8px 0 0; } .usage .row { align-items: center; }
 .mark { flex: none; fill: none; stroke: var(--bad); stroke-width: 2; } .mark.ok { stroke: none; } .mark.ok circle { fill: var(--good); } .mark.ok path { stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .daily, .note { display: flex; flex-direction: column; align-items: stretch; gap: 8px; background: var(--soft); border-radius: 10px; padding: 12px; }
 .settings section > .daily, .panel section > .daily { width: 100%; }
@@ -250,7 +250,7 @@ a { color: var(--accent); }
 .wide .flow > * { width: 100%; max-width: 960px; margin-inline: auto; } .wide .flow h3 { margin: 0; }
 
 .kinds { display: flex; flex-direction: column; gap: 8px; } .kinds em { font-style: normal; color: var(--accent); font-size: 12px; } input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
-.s3 { display: grid; gap: 12px; width: 100%; max-width: 460px; } .s3 label:not(.check) { display: grid; gap: 3px; } .s3 .by { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; } .s3 .by > p { margin: 0; font-weight: 600; } .s3 input:not([type="radio"], [type="checkbox"]) { font: inherit; width: 100%; padding: 7px 10px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; } .s3 .warn { color: var(--warn); }
+.s3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; max-width: 460px; } .s3 label:not(.check) { display: grid; gap: 3px; } .s3 .by { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; } .s3 .by > p { margin: 0; font-weight: 600; } .s3 input:not([type="radio"], [type="checkbox"]) { font: inherit; width: 100%; padding: 7px 10px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; } .s3 .warn { color: var(--warn); }
 
 .old .library { height: 100%; } .old .flow:focus-visible { outline: none; } .old .flow > * { max-width: 860px; margin-inline: auto; } .old .flow h3 { margin: 0; }
 .tail { display: block; width: 100%; margin: 20px auto 4px; padding: 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--dim); font-size: 13px; text-align: center; } .tail:hover:not(:disabled) { color: var(--accent); }
@@ -277,3 +277,5 @@ h2.warn, .s3 .warn, .daily .warn { color: var(--warn); }
 /* In mã khôi phục: chỉ in đúng mã, không in cả trang */
 @media print { body:has(.code) * { visibility: hidden; } body:has(.code) :is(.code, .code *) { visibility: visible; color: #000; } .code { position: fixed; inset: 24px 24px auto; background: none; } }
 .links { gap: 4px 16px; } .links button.link { background: none; }
+/* Mẫu sửa kết nối nằm trong thẻ */
+.edit { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; } .edit button.link { background: none; } .edit :is(pre, .copy code) { background: var(--bg); } .edit .s3 > details:first-child { border-top: 0; padding-top: 0; }

@@ -175,6 +175,16 @@ describe("Kho chính và bản sao", () => {
     expect((await m.bookOf(h.main!, { ...h.copy!, spot: main })).fresh).toBe(true);
   });
 
+  it("dung lượng: bản sao cộng từ sổ chép, kể cả file chỉ nó có; nơi khác nhớ lần đếm, và nối lại thì không mất số", async () => {
+    const { m, copy } = await pair(), h = await m.loadHomes(), used = { files: 3, bytes: 30, kinds: {} as never, months: {}, at: 7 };
+    expect(await m.copiedTo(h.main!, h.copy!)).toBeNull(); const { ledger } = await m.bookOf(h.main!, h.copy!); expect(await m.copiedTo(h.main!, h.copy!)).toEqual({ files: 0, bytes: 0 });
+    await ledger.putAll([["9/a.json", { mark: "1", size: 10, ok: true }], ["9/b.json", { mark: "1", size: 10, ok: true, there: 25 }], ["9/cu.jxl", { mark: "", size: 100, ok: true, far: true }], ["9/do.json", { mark: "1", size: 1000, ok: false }], ["9/mat.json", { mark: "", size: 1000, ok: false, far: true }]]);
+    const asked = g.calls.length; expect(await m.copiedTo(h.main!, h.copy!)).toEqual({ files: 3, bytes: 135 }); expect(g.calls.length).toBe(asked);
+    expect(await m.copiedTo(h.copy!, h.main!)).toBeNull(); expect(await m.copiedTo(h.main!, { ...h.copy!, spot: h.main!.spot })).toBeNull(); expect((await ledger.all()).size).toBe(5); // hỏi sai cặp cũng không xoá sổ
+    await m.saveCount(h.copy!.id, { files: 2, bytes: 20, at: 5 }); await m.connect(copy); expect((await m.loadHomes()).copy!.count).toEqual({ files: 2, bytes: 20, at: 5 });
+    await m.saveUsed({ ...used, place: (await m.loadPlace())!.id }); expect((await m.loadHomes()).main!.count).toEqual({ files: 3, bytes: 30, at: 7 }); expect(await m.loadUsed()).toMatchObject(used); expect((await m.loadHomes()).copy!.count!.at).toBe(5);
+  });
+
   it("gỡ một nơi: quên địa chỉ, đăng nhập và sổ chép; khoá mã hoá vẫn giữ, dữ liệu còn nguyên", async () => {
     const { m, main } = await pair(), h = await m.loadHomes(), names = [...g.items.keys()]; await m.bookOf(h.main!, h.copy!); await m.savePlan({ do: "send", from: h.main!.id, to: h.copy!.id });
     await m.forget(h.copy!.id);

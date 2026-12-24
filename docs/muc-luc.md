@@ -100,7 +100,7 @@ Hôm đổi kho là ca hay gặp nhất: tin buổi sáng ở nơi cũ, tin bu�
 **Phần cũ chỉ còn một bản, ở Drive.** Bản sao lúc này không còn là bản dự phòng cho phần cũ. Trước khi đổi cũng chỉ có một bản, nên không kém đi, nhưng phải nói rõ và phòng:
 
 - Khung Bản sao ghi: "Tin cũ tới ngày 24/12/2026 chỉ có ở đây, kho chính không giữ".
-- Không gỡ được bản sao đó. Muốn thay thì extension chép phần cũ sang nơi mới trước (từ 0.21.0). Riêng khi chính kho đó chuyển chỗ hoặc đổi địa chỉ thì nối lại được: extension xem mã của kho và vài ngày cũ nhất để chắc là đúng nó.
+- Không gỡ được bản sao đó. Muốn thay thì extension chép phần cũ sang nơi mới trước (từ 0.21.0). Riêng khi chính kho đó chuyển chỗ hoặc đổi địa chỉ thì nối lại được: extension xem mã của kho, vài ngày cũ nhất và vài ngày lưu sau cùng để chắc là đúng nó. Nơi đang giữ phần cũ mà còn vào được thì luôn chép từ đó sang trước, kể cả khi nơi mới đã có sẵn một bản chép từ lâu (từ 0.22.1; các bản 0.18.0 đến 0.22.0 chỉ xem ngày cũ nhất nên có thể nhận nhầm một bản còn thiếu).
 - **Phát hiện mất** (đã có, 0.20.0). Mỗi tuần xem lại toàn bộ bản sao, so với sổ chép và với `info.json`, rồi mở thử một ngày cũ; thiếu thì báo ngay. Google xoá hẳn file trong thùng rác [sau 30 ngày](https://support.google.com/drive/answer/2375102), nên báo sớm thì còn lấy lại được.
 - Muốn phần cũ có hai bản thì nối thêm một nơi rồi bấm **Chép sang…** (từ 0.21.0). Nơi đó không tự nhận phần mới; nhiều bản sao cùng lúc thì để sau.
 

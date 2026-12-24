@@ -26,11 +26,17 @@ TÌM VÀ XEM LẠI
 • Mở Thư viện cạnh Zalo thì tin mới tự được lưu và hiện ra sau vài giây. Tắt được.
 • Xem tiếp tin cũ từ bản sao lưu ngay trong khung chat.
 
+NHIỀU NƠI LƯU, CÓ BẢN SAO
+• Nối cùng lúc thư mục trên máy, Google Drive và kho S3. Chọn nơi nào là kho chính, nơi nào là bản sao.
+• Bản sao tự nhận phần mới mỗi ngày. Kho chính lỡ mất tin thì bản sao vẫn giữ.
+• Mã hoá riêng cho từng nơi trên Google Drive hoặc S3 bằng mật khẩu của bạn. Mở lại bằng extension, hoặc bằng công cụ rclone.
+• Đổi kho chính mà không phải chép kho cũ: tin cũ để nguyên ở bản sao, Thư viện vẫn đọc và tìm được.
+• Dọn máy: ảnh và tệp cũ đã có ở bản sao thì xoá bớt được khỏi máy, sau khi bạn xem lại và đồng ý.
+• Xem mỗi nơi đang giữ bao nhiêu, và Google Drive còn trống bao nhiêu.
+
 DỮ LIỆU THUỘC VỀ BẠN
 • Không có máy chủ trung gian, không thu thập số liệu, không gửi gì cho tác giả.
-• Tin nhắn lưu thành file JSON và Markdown theo ngày, ảnh và tệp giữ nguyên dạng file, mở được mà không cần extension.
-• Có thể giữ thêm một bản sao ở nơi khác, tự chép phần mới mỗi ngày.
-• Có thể mã hoá bản sao lưu trên Google Drive hoặc kho S3 bằng mật khẩu của bạn. Khi đó mở lại bằng extension, hoặc bằng công cụ rclone.
+• Tin nhắn lưu thành file JSON và Markdown theo ngày, ảnh và tệp giữ nguyên dạng file, mở được mà không cần extension nếu bạn không bật mã hoá.
 • Luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá.
 
 CẦN BIẾT TRƯỚC KHI CÀI
@@ -48,7 +54,7 @@ ZaloKeep Pro là dự án độc lập, không phải sản phẩm của Zalo ha
 | Category | Tools (Công cụ) |
 | Language | Vietnamese (Tiếng Việt) |
 | Store icon | `public/icons/icon-128.png` |
-| Screenshots | `1-doc-lai.png` đến `5-chon-nhom.png` trong thư mục này, theo đúng thứ tự |
+| Screenshots | `1-doc-lai.png` đến `5-noi-luu.png` trong thư mục này, theo đúng thứ tự |
 | Small promo tile | `gioi-thieu-440x280.png` |
 | Marquee promo tile, YouTube video | Để trống |
 | Official URL | None |
@@ -61,7 +67,7 @@ ZaloKeep Pro là dự án độc lập, không phải sản phẩm của Zalo ha
 **Single purpose description**
 
 ```text
-ZaloKeep Pro has one purpose: to back up the user's own Zalo Web (chat.zalo.me) conversations to a storage location the user chooses, and to let the user search and read that backup. The storage location is a folder on the user's computer, the user's own Google Drive, or the user's own S3-compatible bucket. The extension has no server of its own.
+ZaloKeep Pro has one purpose: to back up the user's own Zalo Web (chat.zalo.me) conversations to storage locations the user chooses, and to let the user search and read that backup. A storage location is a folder on the user's computer, the user's own Google Drive, or the user's own S3-compatible bucket. The extension has no server of its own.
 ```
 
 **Permission justification**
@@ -75,19 +81,19 @@ The extension's main interface is a side panel, opened by clicking the toolbar i
 `storage`
 
 ```text
-Stores the user's settings on this device: chosen storage location, backup schedule, which conversations and content types to include, and the result of the last backup.
+Stores the user's settings on this device: the name of the chosen storage location, backup schedule, which conversations and content types to include, and the results of the last backup and the last copy to the second location.
 ```
 
 `unlimitedStorage`
 
 ```text
-The search index of the user's backup and any messages or photos waiting to be written (for example when the folder or bucket is temporarily unavailable) are kept in the browser. With years of chat history and photos this can exceed the default quota, and losing it would mean losing messages.
+The search index of the user's backup and any messages or photos waiting to be written (for example when the folder or bucket is temporarily unavailable) are kept in the browser, along with a list of files already copied between the user's storage locations. With years of chat history and photos this can exceed the default quota, and losing it would mean losing messages.
 ```
 
 `offscreen`
 
 ```text
-A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. While the user has the Library page open, it also saves new messages as they arrive; it is closed when the Library is closed or this option is switched off.
+A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. It also copies the backup between the storage locations the user has connected. While the user has the Library page open, it also saves new messages as they arrive; it is closed when the Library is closed or this option is switched off.
 ```
 
 `scripting`
@@ -117,7 +123,7 @@ Adds one item to the right-click menu of the toolbar icon that shows the install
 `identity`
 
 ```text
-Used only if the user chooses Google Drive as the storage location. Clicking the sign-in button opens Google's sign-in, and the extension requests a single scope, drive.file, which gives access only to the files and folders the extension itself creates. Users can instead enter their own OAuth client; the extension then opens Google's sign-in with that client.
+Used only if the user connects Google Drive as a storage location. Clicking the sign-in button opens Google's sign-in, and the extension requests a single scope, drive.file, which gives access only to the files and folders the extension itself creates. Users can instead enter their own OAuth client; the extension then opens Google's sign-in with that client.
 ```
 
 **Host permission justification**
@@ -127,7 +133,7 @@ chat.zalo.me (*.zalo.me): reads the signed-in user's own conversations so they c
 
 *.zdn.vn, *.zadn.vn, *.dlfl.vn, *.dlfl.me, *.dlmd.me, *.zaloapp.com: Zalo's file servers. The photos, videos, voice messages and files in those conversations are downloaded from here.
 
-Optional https://*/* and http://*/*: never requested at install. S3-compatible storage can be at any address (AWS, Cloudflare R2, a self-hosted MinIO server), so it cannot be listed in advance. Only when the user chooses S3 and enters their server address does the extension request access, and only to that single address.
+Optional https://*/* and http://*/*: never requested at install. S3-compatible storage can be at any address (AWS, Cloudflare R2, a self-hosted MinIO server), so it cannot be listed in advance. Only when the user connects S3 and enters their server address does the extension request access, and only to that single address.
 ```
 
 **Remote code:** chọn *No, I am not using remote code*.
@@ -165,9 +171,18 @@ Dữ liệu chỉ nằm trên máy người dùng cũng phải khai, theo [câu 
 ```text
 Needs a Zalo account, tied to a phone number, so we cannot share a login.
 1. Click the toolbar icon. Read the data disclosure and click "Đồng ý và tiếp tục" (agree). Nothing is read before this.
-2. Click "Chọn nơi lưu" (choose storage) and pick an empty folder.
+2. Click "Chọn nơi lưu" (choose storage), then "Chọn thư mục", and pick an empty folder.
 3. Open chat.zalo.me and sign in.
 4. In the panel, click "Backup hôm nay" (back up today).
 5. Open "Thư viện" (library) to search and read the backup.
 Source code: https://github.com/vuthaihoc/zalo-ext
 ```
+
+## 6. Mỗi lần đưa bản mới lên
+
+1. Tăng phiên bản trong `package.json` và `public/manifest.json`, chạy `npm run pack`, xem dòng cuối có ghi "đăng nhập bằng một nút" không.
+2. Đẩy mã lên GitHub trước, để trang chính sách riêng tư đã là bản mới lúc Google duyệt.
+3. **Package** → Upload new package, chọn file zip.
+4. **Store listing**: chép lại Description, thay ảnh nếu file trong thư mục này đã đổi.
+5. **Privacy**: chép lại những ô đã đổi. `git log -p docs/store/ho-so.md` cho biết đổi gì từ lần trước.
+6. Submit for review. Đang chờ duyệt thì người dùng vẫn dùng bản cũ.

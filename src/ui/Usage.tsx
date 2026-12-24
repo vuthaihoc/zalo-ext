@@ -12,8 +12,9 @@ import { loadBeyond } from "../storage/reach.ts";
 import { askPlace } from "./Allow.tsx";
 import { vn } from "./beyond.ts";
 import { Clean } from "./Clean.tsx";
-import { number, useHome, useStored, when, type Home } from "./hooks.ts";
+import { number, useHome, useHomes, useStored, when, type Home } from "./hooks.ts";
 import { sizeOf } from "./library/parts.tsx";
+import { UsedPlaces, useRoom } from "./UsedPlaces.tsx";
 
 /** Dung lượng bản backup. Nhớ lần đếm trước, và tự đếm lại khi đã có lượt backup mới hơn. */
 export function useUsed(home: Home | null | undefined) {
@@ -76,7 +77,7 @@ const Line = (p: { name: string; note?: string; count?: string; bytes: number; c
 );
 
 export function UsageView() {
-  const [home, reload] = useHome();
+  const [home, reload] = useHome(), [homes, reloadHomes] = useHomes(), many = !!homes?.main && homes.list.length > 1, room = useRoom(homes && !many ? home?.place : undefined);
   const { used, counting, problem, recount } = useUsed(home);
   const [here, set] = useState<Here | null>(), [said, say] = useState("");
   const look = useCallback(() => onDevice().then(set, () => set(null)), []);
@@ -85,11 +86,13 @@ export function UsageView() {
   const clear = () => void openCache().then((c) => c.clear()).then(() => say("Đã xoá mục lục."), () => say("Chưa xoá được, hãy thử lại.")).then(look);
   return (
     <div className="usage">
+      {many && <UsedPlaces homes={homes} main={used} counting={counting} reload={reloadHomes} />}
       <section aria-busy={counting}>
-        <h2>Bản backup</h2>
+        <h2>{many ? "Trong kho chính" : "Bản backup"}</h2>
         {!home ? <><p>Chưa chọn nơi lưu.</p><button className="main" onClick={() => void openPlace()}>Chọn nơi lưu</button></> : (
           <>
             {used && <p className="total">{sizeOf(used.bytes)}<small>{number(used.files)} file trong {home.place.label}</small></p>}
+            {room && <p className={room.low ? "warn" : "hint"}>{room.text}</p>}
             {used?.away && <p className="hint">Chưa tính tin cũ tới ngày {vn(used.away.since)}, đang nằm ở {used.away.label}.</p>}
             {!!used?.cleaned?.files && <p className="hint">Chưa tính {number(used.cleaned.files)} file ({sizeOf(used.cleaned.bytes)}) gửi trước ngày {vn(used.cleaned.before)} đã dọn khỏi máy, đang nằm ở {used.cleaned.label}.</p>}
             {used && used.files > 0 && (

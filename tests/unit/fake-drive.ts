@@ -14,6 +14,8 @@ export class FakeDrive {
   items = new Map<string, Item>(); calls: string[] = []; clock = 0; page = 1000;
   sessions = new Map<string, { id: string | null; meta: Partial<Item>; size: number; got: Uint8Array[] }>();
   live = new Set<string>(); refresh = new Set(["r1"]); issued = 0; asked: URLSearchParams[] = [];
+  /** Chỗ của cả tài khoản, theo đúng dạng chữ mà Google trả về. Không có limit là không giới hạn */
+  quota: { limit?: string; usage?: string } = { limit: "16106127360", usage: "0" };
   /** Trả về Response để giả lỗi, "drop" để rớt mạng trước khi tới nơi, "lost" để làm xong rồi mới rớt */
   meddle: (call: string, url: URL) => Response | "drop" | "lost" | undefined = () => undefined;
 
@@ -69,7 +71,7 @@ export class FakeDrive {
     }
     if (!this.live.has(h.get("authorization")?.replace("Bearer ", "") ?? "")) return failure(401, "authError");
     const id = /\/files\/([^/]+)$/.exec(url.pathname)?.[1], upload = url.pathname.startsWith("/upload/"), method = call.split(" ")[0];
-    if (url.pathname === "/drive/v3/about") return reply(200, { user: { emailAddress: "thu@example.com" } });
+    if (url.pathname === "/drive/v3/about") return reply(200, q.get("fields")?.startsWith("storageQuota") ? { storageQuota: this.quota } : { user: { emailAddress: "thu@example.com" } });
     if (id === "generateIds") return reply(200, { ids: Array.from({ length: Number(q.get("count")) }, () => `id${String(++this.clock).padStart(6, "0")}`) });
     if (q.get("upload_id")) return this.part(q.get("upload_id")!, h, body);
     if (id && id !== "root" && !this.items.has(id)) return failure(404, "notFound");

@@ -10,7 +10,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.16.1):**
+**Đang có (0.22.1):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -130,6 +130,10 @@ Hướng dẫn đủ: [docs/ban-sao.md](docs/ban-sao.md).
 ## Dung lượng
 
 Mục **Dung lượng** trong trang Cài đặt cho biết bản backup nặng bao nhiêu, chia theo ảnh, video, tệp, tin nhắn, và extension chiếm bao nhiêu trên máy này: mục lục Thư viện, phần giữ tạm, chương trình, cài đặt. Tab **Backup** cũng ghi tổng dung lượng đã lưu. Số được đếm lại khi bạn mở các mục này sau một lượt backup mới; bấm **Đếm lại** để đếm ngay.
+
+Nối từ hai nơi trở lên thì có thêm bảng **Theo nơi lưu**. Số của bản sao lấy từ sổ chép trên máy nên hiện ngay. Những nơi khác chỉ được đếm khi bạn bấm **Đếm**, vì kho lớn thì Google Drive đếm rất lâu, còn S3 tính tiền theo lượt hỏi.
+
+Nơi nào nằm trên Google Drive thì ghi thêm tài khoản còn trống bao nhiêu, và cảnh báo khi còn dưới 1 GB. Chỗ này dùng chung với Gmail và Google Photos. Kho S3 và thư mục trên máy thì extension không biết còn trống bao nhiêu.
 
 Kho chính nằm trên máy và đã có bản sao thì ở đây có thêm **Dọn máy**: bỏ khỏi máy những ảnh, video và tệp cũ mà bản sao đang giữ, lúc xem thì lấy từ bản sao. Xem [docs/ban-sao.md](docs/ban-sao.md#dọn-máy-cho-nhẹ).
 

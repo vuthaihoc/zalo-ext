@@ -23,6 +23,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Kho Google Drive", () => {
+  it("hỏi tài khoản còn bao nhiêu chỗ; không giới hạn thì không có số", async () => {
+    g.quota = { limit: "16106127360", usage: "13958643712" }; expect(await open().room()).toEqual({ limit: 16106127360, used: 13958643712 });
+    g.quota = { usage: "5" }; expect(await open().room()).toBeNull();
+    expect(count(/about$/)).toBe(2); expect(count(/files/)).toBe(0); // không đụng gì tới kho
+  });
   it("ghi, đọc, hỏi có hay chưa, liệt kê; tên có dấu và ký tự lạ", async () => {
     const s = open(), name = "999/conversations/g_1__nhom/2026/ảnh (1) & 'b'\\c%20=~.json";
     expect(await s.read("999/a.json")).toBeNull(); expect(await s.has("999/a.json")).toBe(false); expect(await s.list("")).toEqual([]); expect(await s.files("999")).toEqual([]);

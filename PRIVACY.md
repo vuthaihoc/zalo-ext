@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.21.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.22.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -42,6 +42,7 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
 - địa chỉ của những nơi lưu bạn đã nối, và khoá S3 nếu bạn dùng S3, cho tới khi bạn bấm **Gỡ kết nối**;
+- số file và dung lượng của từng nơi lưu trong lần đếm gần nhất;
 - danh sách file đã chép giữa các nơi lưu, nếu bạn dùng bản sao thứ hai hoặc chép từ nơi này sang nơi kia; tên file có thể có tên người và tên cuộc trò chuyện;
 - khoá mã hoá và mã khôi phục, nếu bạn bật mã hoá cho nơi lưu;
 - địa chỉ email Google của những nơi đã nối, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
@@ -55,7 +56,7 @@ Extension **không mã hoá thêm** những dữ liệu trong trình duyệt nà
 Extension chỉ kết nối tới:
 
 - **Máy chủ của Zalo**, để tải ảnh, video, tệp, nhãn dán, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
-- **Google**, nếu bạn chọn lưu lên Google Drive, kể cả chỉ để giữ bản sao thứ hai: để đăng nhập, và để ghi, đọc bản sao lưu trong Drive của chính bạn. Extension chỉ xin quyền `drive.file`, tức là chỉ thấy những thư mục và file do nó tạo ra. Google xử lý dữ liệu theo chính sách của họ.
+- **Google**, nếu bạn chọn lưu lên Google Drive, kể cả chỉ để giữ bản sao thứ hai: để đăng nhập, và để ghi, đọc bản sao lưu trong Drive của chính bạn. Extension chỉ xin quyền `drive.file`, tức là chỉ thấy những thư mục và file do nó tạo ra. Mục **Dung lượng** có hỏi Google xem tài khoản còn trống bao nhiêu để hiện cho bạn xem, không lưu lại con số đó. Google xử lý dữ liệu theo chính sách của họ.
 - **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó, kể cả chỉ để giữ bản sao thứ hai. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
 
 Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
@@ -101,7 +102,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.21.0.
+Last updated: 24 December 2026. Applies from version 0.22.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -141,6 +142,7 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - the Library index, which includes message text;
 - messages and photos held temporarily while your chosen place cannot be written to;
 - the addresses of the places you connected, and your S3 keys if you use S3, until you click **Gỡ kết nối** (Remove connection);
+- the number of files and total size of each place when last counted;
 - a list of the files already copied between your storage places, if you use a second copy or copy from one place to another; file names can include names of people and conversations;
 - the encryption key and recovery code, if you turn on encryption for a storage location;
 - the email address of the Google account for each connected place, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
@@ -154,7 +156,7 @@ The extension adds **no extra encryption** to the data it keeps in this browser,
 The extension connects only to:
 
 - **Zalo's servers**, to download your own photos, videos, files, stickers, profile pictures and older messages, as Zalo Web does.
-- **Google**, if you choose to store backups on Google Drive, including only for the second copy: to sign you in, and to write and read the backup in your own Drive. The extension requests only the `drive.file` scope, so it can see only the folders and files it creates. Google handles that data under its own policy.
+- **Google**, if you choose to store backups on Google Drive, including only for the second copy: to sign you in, and to write and read the backup in your own Drive. The extension requests only the `drive.file` scope, so it can see only the folders and files it creates. The **Dung lượng** (Storage) page asks Google how much space your account has left in order to show it to you, and does not store that figure. Google handles that data under its own policy.
 - **The S3 server you enter**, if you choose to store backups there, including only for the second copy. Your storage provider handles that data under its own policy.
 
 Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.

@@ -81,6 +81,10 @@ Mỗi máy có thể có mã extension khác nhau. Khi đó thêm địa chỉ c
 | "Bạn chưa đánh dấu ô cho phép dùng Google Drive" | Đăng nhập lại và đánh dấu ô đó ở màn hình đồng ý của Google |
 | "Thư mục backup đang nằm trong thùng rác" | Khôi phục thư mục trong thùng rác của Drive |
 
+## Còn trống bao nhiêu
+
+Mục **Dung lượng** ghi tài khoản Google còn trống bao nhiêu, và cảnh báo khi còn dưới 1 GB. Con số này tính chung cả Gmail, Google Photos và Drive. Tài khoản cơ quan dùng chung dung lượng thì đó là số của cả tổ chức. Hết chỗ thì backup dừng và báo "Google Drive của bạn đã đầy".
+
 ## Ngừng dùng
 
 Đặt nơi khác làm kho chính, rồi bấm **Gỡ kết nối** ở thẻ Google Drive. Muốn thu quyền hẳn, vào [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google rồi xoá ứng dụng. Các file trên Drive vẫn còn.

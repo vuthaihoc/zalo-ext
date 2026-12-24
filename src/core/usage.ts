@@ -2,6 +2,8 @@
 export const KINDS = ["images", "videos", "voices", "files", "messages", "other"] as const;
 export type UsedKind = (typeof KINDS)[number];
 export interface Amount { files: number; bytes: number }
+/** Chỗ của cả tài khoản */
+export interface Room { limit: number; used: number }
 export interface Used extends Amount { kinds: Record<UsedKind, Amount>; /** Ảnh, video, tin thoại và tệp theo tháng gửi, để biết dọn máy thì nhẹ được bao nhiêu */ months: Record<string, Amount> }
 
 const STAMP = /^\d+\/media\/[^/]+\/(\d{4})(\d\d)(\d\d)-\d{6}__/;

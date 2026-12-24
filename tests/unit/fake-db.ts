@@ -13,7 +13,7 @@ export const fakeDb = (main: Map<string, unknown>, others = new Map<string, Map<
       transaction: () => {
         // onsuccess chạy trước oncomplete, vì microtask luôn trước setTimeout
         const req = (result: unknown) => { const q: { result: unknown; onsuccess?: () => void } = { result }; queueMicrotask(() => q.onsuccess?.()); return q; };
-        const t: Record<string, unknown> = { abort: () => {}, objectStore: () => ({ get: (k: string) => req(copy(kv.get(k))), put: (v: unknown, k: string) => { kv.set(k, copy(v)); return req(k); }, delete: (k: string) => { kv.delete(k); return req(undefined); }, clear: () => { kv.clear(); return req(undefined); } }) };
+        const t: Record<string, unknown> = { abort: () => {}, objectStore: () => ({ getAllKeys: () => req([...kv.keys()]), getAll: () => req([...kv.values()].map(copy)), get: (k: string) => req(copy(kv.get(k))), put: (v: unknown, k: string) => { kv.set(k, copy(v)); return req(k); }, delete: (k: string) => { kv.delete(k); return req(undefined); }, clear: () => { kv.clear(); return req(undefined); } }) };
         done(t, "oncomplete");
         return t;
       },

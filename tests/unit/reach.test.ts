@@ -153,6 +153,7 @@ describe("Phần cũ chỉ có một bản", () => {
   it("nhận ra đúng kho cũ khi nó đổi chỗ, và không nhận nơi khác hay nơi thiếu tin cũ", async () => {
     const moved = new Disk(old.dump()); expect(await holdsOld(main, moved, { away: await away(), cleaned: null })).toBe(true);
     moved.all_.delete(dayOf(D1)); expect(await holdsOld(main, moved, { away: await away(), cleaned: null })).toBe(false); expect(await holdsOld(main, new Disk(), { away: await away(), cleaned: null })).toBe(false);
+    const stale = new Disk(old.dump()); stale.set(dayOf(D3), JSON.stringify({ ...read<DayFile>(old, dayOf(D3)), messages: [] })); expect(await holdsOld(main, stale, { away: await away(), cleaned: null })).toBe(false); // bản chép từ lúc ngày đó chưa đủ tin
     const other = new Disk(old.dump()); other.set("999/backup.json", JSON.stringify({ ...read<object>(old, "999/backup.json"), createdAt: "2020-01-01" })); expect(await holdsOld(main, other, { away: await away(), cleaned: null })).toBe(false);
   });
 

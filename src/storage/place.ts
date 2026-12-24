@@ -3,7 +3,7 @@
  * Trong đó một nơi là kho chính, nhiều nhất một nơi là bản sao. Đổi vai trò hay gỡ một nơi không đụng tới dữ liệu ở đó.
  */
 import { messageOf } from "../core/errors.ts";
-import type { Used } from "../core/usage.ts";
+import type { Amount, Room, Used } from "../core/usage.ts";
 import { checkDrive, cleanPath, DriveStore, newKnown } from "./drive.ts";
 import { chromeSignIn, cleanClient, LostLogin, quietToken, renew, signIn, usePasted, type Access, type Client, type Login } from "./google.ts";
 import { lockCode, type KeyFile, type Seal } from "../seal/key.ts";
@@ -35,6 +35,8 @@ export interface Place {
   allow(): Promise<PermissionState>;
   /** sure: mở để ghi một lượt backup, chỉ khác ở Google Drive */
   open(stop?: AbortSignal, sure?: boolean): ListedStore;
+  /** Cả tài khoản có bao nhiêu chỗ. Chỉ Google Drive cho hỏi */
+  room?(): Promise<Room | null>;
 }
 
 /** Quyền thư mục chỉ cất được trong IndexedDB. Khoá S3, quyền Google và khoá mã hoá cũng để ở đây, vì mã chạy trong trang Zalo đọc được chrome.storage. */
@@ -127,6 +129,7 @@ const drive = (c: DriveConfig, plain?: (path: string) => string): Place => {
     allowed: async () => { const l = await get<Login | ChromeLogin>(key); return l && !(l.lost && (await stillLost(key))) ? "granted" : "prompt"; },
     allow: () => signInAgain(c).then(() => "granted" as const, () => "denied" as const),
     open: (stop, sure) => new DriveStore(c.rootId, tokenOf(key), stop, undefined, known, sure, plain),
+    room: () => new DriveStore(c.rootId, tokenOf(key)).room(),
   };
 };
 /** Cách đăng nhập người dùng chọn. refreshToken để trống thì mở cửa sổ đăng nhập. */
@@ -180,7 +183,8 @@ export type Next = Spot & { above?: Spot };
 
 export type Role = "main" | "copy";
 /** Một nơi đã nối. id chỉ có nghĩa trên máy này, không nói gì về địa chỉ, nên dùng được ở mọi chỗ khác */
-export interface Conn { id: string; /** Lúc nối */ at: number; spot: Spot; above?: Spot }
+export interface Conn { id: string; /** Lúc nối */ at: number; spot: Spot; above?: Spot; /** Lần đếm dung lượng gần nhất */ count?: Count }
+export interface Count extends Amount { at: number }
 /** Việc đang làm giữa các nơi, xem engine/shift.ts. Còn ở đây nghĩa là chưa xong, bấm chạy lại thì làm tiếp từ chỗ dở. */
 export type Plan =
   /** Chép một lần, không đổi vai trò */
@@ -260,7 +264,7 @@ export async function connect({ above, ...spot }: Next): Promise<Conn> {
   for (const c of (await loadHomes()).list) if (!had && (await sameHome(c.spot, spot))) had = c.id;
   return edit((h) => {
     const i = h.list.findIndex((c) => c.id === had), old = h.list[i], up = above ?? old?.above;
-    const c: Conn = { id: old?.id ?? newId(), at: old?.at ?? Date.now(), spot, ...(up && { above: up }) };
+    const c: Conn = { id: old?.id ?? newId(), at: old?.at ?? Date.now(), spot, ...(up && { above: up }), ...(old?.count && { count: old.count }) };
     if (old) h.list[i] = c; else h.list.push(c);
     return c;
   });
@@ -305,6 +309,14 @@ export async function bookOf(from: Conn, to: Conn): Promise<{ ledger: Ledger; fr
   const pair = `${from.id}>${to.id}`, of = pairOf(from, to), had = (await homes()).books?.[pair], db = had?.db ?? `kho-chat-so-${from.id}-${to.id}`, ledger = openLedger(db), fresh = had?.of !== of;
   if (fresh) { await ledger.clear(); await edit((h) => { (h.books ??= {})[pair] = { db, of }; }); }
   return { ledger, fresh };
+}
+/** Nơi kia đang giữ bao nhiêu file của mình, cộng từ sổ chép nên không phải hỏi mạng. Kể cả những file nay chỉ nơi kia có. null khi chưa có sổ. Chỉ đọc, vì trang khác có thể đang chép */
+export async function copiedTo(from: Conn, to: Conn): Promise<Amount | null> {
+  const book = (await homes()).books?.[`${from.id}>${to.id}`];
+  if (book?.of !== pairOf(from, to)) return null;
+  const all = { files: 0, bytes: 0 };
+  for (const r of (await openLedger(book.db).all()).values()) if (r.ok) { all.files++; all.bytes += r.there ?? r.size; }
+  return all;
 }
 
 const under = (a: string, b: string) => (b.startsWith(a) ? b.slice(a.length) : null);
@@ -385,4 +397,9 @@ export const loadPlace = async (): Promise<Main | null> => {
 /** Lần đếm dung lượng gần nhất, và của nơi lưu nào. Để ở đây vì mã nơi lưu có địa chỉ máy chủ S3, mã thư mục Drive */
 export type SavedUsed = Used & { place: string; at: number; /** Phần cũ nằm ở nơi khác nên không nằm trong số này */ away?: { since: string; label: string }; /** Đã dọn khỏi máy bao nhiêu */ cleaned?: { files: number; bytes: number; before: string; label: string } };
 export const loadUsed = async () => (await get<SavedUsed>("used")) ?? null;
-export const saveUsed = (u: SavedUsed) => put("used", u);
+/** Ghi cả vào danh sách nơi lưu, để nơi này thôi làm kho chính thì vẫn còn số */
+export const saveUsed = (u: SavedUsed) => edit((h, s) => {
+  s.put(u, "used");
+  for (const c of h.list) if (placeOf(c.spot).id === u.place) c.count = { files: u.files, bytes: u.bytes, at: u.at };
+});
+export const saveCount = (id: string, count: Count) => edit((h) => { for (const c of h.list) if (c.id === id) c.count = count; });
