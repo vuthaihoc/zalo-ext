@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { openZalo } from "../app/go.ts";
 import { VERSION, type ToPages } from "../app/messages.ts";
+import { AskFirst } from "./Agree.tsx";
 import { BackupView } from "./BackupView.tsx";
 import { ConversationsView } from "./ConversationsView.tsx";
 import { joinPages } from "./hooks.ts";
@@ -72,4 +73,4 @@ function Page() {
 
 joinPages();
 chrome.runtime.onMessage.addListener((m: ToPages, _sender, reply) => { if (m?.to === "pages" && m.type === "show") { location.hash = m.view; reply(true); } });
-createRoot(document.getElementById("root")!).render(<StrictMode><Page /></StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><AskFirst><Page /></AskFirst></StrictMode>);

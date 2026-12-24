@@ -2,11 +2,13 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 23/12/2026. Áp dụng từ bản 0.12.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.12.1.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
 ## Extension đọc những gì
+
+Lần mở đầu, extension nói rõ những điều này và hỏi ý kiến bạn. Bạn chưa bấm **Đồng ý và tiếp tục** thì extension không đọc gì từ Zalo.
 
 Chỉ đọc trên trang `chat.zalo.me` mà bạn đã đăng nhập, và chỉ để sao lưu, tìm và xem lại:
 
@@ -86,11 +88,13 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 23 December 2026. Applies from version 0.12.0.
+Last updated: 24 December 2026. Applies from version 0.12.1.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
 ## What the extension reads
+
+The first time you open it, the extension explains all this and asks for your consent. It reads nothing from Zalo until you click **Đồng ý và tiếp tục** (Agree and continue).
 
 It reads only the `chat.zalo.me` page you are signed in to, and only to back up, search and show your chats:
 

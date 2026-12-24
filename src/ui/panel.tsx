@@ -1,5 +1,6 @@
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AskFirst } from "./Agree.tsx";
 import { BackupView } from "./BackupView.tsx";
 import { ConversationsView } from "./ConversationsView.tsx";
 import { joinPages } from "./hooks.ts";
@@ -35,4 +36,4 @@ function Panel() {
 }
 
 joinPages();
-createRoot(document.getElementById("root")!).render(<StrictMode><Panel /></StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><AskFirst><Panel /></AskFirst></StrictMode>);

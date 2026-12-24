@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AskFirst } from "./Agree.tsx";
 import { joinPages, useHome } from "./hooks.ts";
 import { goHash, LibraryPane } from "./library/LibraryPane.tsx";
 import type { Place } from "./library/Timeline.tsx";
@@ -18,4 +19,4 @@ function Page() {
 }
 
 joinPages();
-createRoot(document.getElementById("root")!).render(<StrictMode><Page /></StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><AskFirst><Page /></AskFirst></StrictMode>);

@@ -3,6 +3,7 @@
  * một khung của extension phủ đúng lên vùng tin nhắn, cuộn xuống hết là về lại Zalo.
  * Chỉ thêm một phần tử vào trang; không sửa gì của Zalo, không ghi gì vào dữ liệu của Zalo.
  */
+import { isAgreed } from "../app/consent.ts";
 import { alive, drop, say as tell } from "./alive.ts";
 import { card, isDark } from "./card.ts";
 import { opener } from "./opener.ts";
@@ -206,11 +207,11 @@ export function beyond(ask: Ask) {
   };
 
   const read = async () => {
-    const o = await chrome.storage.local.get(["settings", "placeName"]);
-    on = !!o.placeName && ((o.settings as { inZalo?: boolean } | undefined)?.inZalo ?? true);
+    const o = await chrome.storage.local.get(["settings", "placeName", "agreed"]);
+    on = isAgreed(o.agreed) && !!o.placeName && ((o.settings as { inZalo?: boolean } | undefined)?.inZalo ?? true);
   };
   const changed = (c: Record<string, chrome.storage.StorageChange>) => {
-    if (c.settings || c.placeName) void read();
+    if (c.settings || c.placeName || c.agreed) void read();
     if (c.lastRun || c.placeName) asked = ""; // kho vừa có thêm tin, hoặc là kho khác
   };
 

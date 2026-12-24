@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.12.0:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.12.2:** xong giai đoạn 0 đến 7, kho S3 của giai đoạn 8, và phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026). Kho Google Drive đã viết xong nhưng **đang tắt trong bản build**, đợi OAuth client của extension. Còn lại: bật Drive, giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -324,7 +324,9 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 - [x] CI trên GitHub: kiểm tra kiểu, test, đóng gói. `.github/workflows/ci.yml`. Năm test S3 thật không chạy ở đây vì cần máy chủ MinIO.
 - [x] Chính sách riêng tư, cam kết Limited Use, giải trình từng quyền: [PRIVACY.md](PRIVACY.md). Ảnh cho trang giới thiệu: [docs/store](docs/store).
 - [x] Trang giới thiệu và trang chính sách trên GitHub Pages: `site/`, `site.mjs`, `.github/workflows/pages.yml`. Đăng Web Store xong thì điền link vào `STORE` trong `site.mjs`.
-- [ ] Hồ sơ Web Store: mô tả chi tiết, tên và biểu tượng không gây nhầm với Zalo.
+- [x] Nội dung từng ô của Web Store: [docs/store/ho-so.md](docs/store/ho-so.md).
+- [x] Màn hình xin đồng ý ở lần mở đầu, nói rõ đọc gì, để làm gì và lưu ở đâu (0.12.1). Chính sách Web Store bắt buộc, và không chấp nhận chỉ ghi trong mô tả hay chính sách riêng tư. Chưa đồng ý thì `src/zalo/bridge.ts` chặn mọi câu hỏi tới trang Zalo. `src/app/consent.ts`, `src/ui/Agree.tsx`. Đọc thêm loại dữ liệu mới hay gửi tới nơi mới, như khi bật lại Google Drive, thì sửa nội dung và tăng `CONSENT` để hỏi lại.
+- [ ] Tên và biểu tượng không gây nhầm với Zalo.
 - [ ] Google OAuth: xác minh thương hiệu cho màn hình đồng ý.
 
 **Xong khi:** dùng thử thật 2 tuần liên tục không mất ngày nào, rồi mới gửi duyệt.

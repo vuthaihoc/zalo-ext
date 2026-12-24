@@ -2,6 +2,7 @@ import { closeDay, localDay, mayOpen, nextRun } from "../core/schedule.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { loadNext, loadPlace, placeOf } from "../storage/place.ts";
 import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
+import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
 import { readReady, READY_KEYS } from "./ready.ts";
 import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
@@ -43,6 +44,7 @@ async function ask(target: Target, cmd: Command, args: unknown): Promise<Reply> 
 
 /** Kết nối, và nhớ kết quả cho danh sách việc còn thiếu. Zalo chỉ đang đóng thì không đổi gì. */
 async function connect(): Promise<Connected> {
+  if (!(await agreed())) return NOT_AGREED;
   const c = await findZalo();
   // Trang đang tải cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
   const ok = c.ok || (c.code === "login" && (await signedOut()) ? false : null);
@@ -147,9 +149,9 @@ const paint = (t = trouble) => {
   return (painting = painting.catch(() => {}).then(draw));
 };
 async function draw() {
-  const { dot, set, daily } = await readReady(), { job } = await chrome.storage.session.get("job"), tail = dot ? "-dot" : "";
+  const { dot, set, daily, agreed } = await readReady(), { job } = await chrome.storage.session.get("job"), tail = dot ? "-dot" : "";
   await chrome.action.setIcon({ path: { 16: `icons/icon-16${tail}.png`, 32: `icons/icon-32${tail}.png` } });
-  await chrome.action.setTitle({ title: !dot ? "Mở ZaloKeep Pro" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì" });
+  await chrome.action.setTitle({ title: !dot ? "Mở ZaloKeep Pro" : !agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì" });
   await chrome.action.setBadgeText({ text: job ? "…" : trouble && !dot ? "!" : "" });
   // Vừa đủ hết mà bảng bên cạnh và trang Cài đặt đều đóng thì người dùng không thấy tick xanh, nên báo ra ngoài
   const { autoReady } = await chrome.storage.local.get<{ autoReady?: boolean }>("autoReady");
@@ -186,7 +188,7 @@ async function launch(job: Job, message: ToOffscreen) {
 }
 
 async function start(kind: RunKind, only?: Only, reach?: Reach) {
-  if (await busy()) return;
+  if (!(await agreed()) || (await busy())) return;
   const { settings, rules, daily } = await chrome.storage.local.get<{ settings?: unknown; rules?: Rules; daily?: DailyState }>(["settings", "rules", "daily"]);
   const startedAt = Date.now(), all = readSettings(settings);
   if (kind === "daily") {
@@ -266,7 +268,7 @@ const dailySettings = async (): Promise<Settings["daily"]> => readSettings((awai
 async function plan() {
   if (starting || (await chrome.storage.session.get("job")).job) return; // chạy xong sẽ tính lại
   const { on, time, every } = await dailySettings();
-  if (!on) { await chrome.alarms.clear(ALARM); return void (await change({ next: undefined, problem: undefined })); }
+  if (!on || !(await agreed())) { await chrome.alarms.clear(ALARM); return void (await change({ next: undefined, problem: undefined })); }
   const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily");
   const { at, due, from } = nextRun(Date.now(), time, daily ?? {}, every);
   const alarm = await chrome.alarms.get(ALARM);
@@ -303,7 +305,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
 
 async function fire() {
   const { on, every } = await dailySettings();
-  if (!on) return;
+  if (!on || !(await agreed())) return;
   await ready;
   const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily"), now = Date.now(), day = localDay(now);
   if (every && !mayOpen(now, daily ?? {})) {
@@ -315,7 +317,7 @@ async function fire() {
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void fire().catch(console.error); });
 chrome.runtime.onStartup.addListener(() => {}); // chỉ để Chrome đánh thức service worker khi mở máy
-chrome.storage.local.onChanged.addListener((c) => { if (c.settings) void plan(); });
+chrome.storage.local.onChanged.addListener((c) => { if (c.settings || c.agreed) void plan(); });
 /** Mỗi lần thức dậy: dọn lượt bị ngắt rồi tính lại lịch. Lượt mới phải đợi xong việc này, nếu không sẽ bị dọn nhầm. */
 const ready = sync().then(plan).catch(console.error);
 

@@ -39,6 +39,15 @@ section, .backup { display: flex; flex-direction: column; align-items: flex-star
 .backup { gap: 14px; align-items: stretch; }
 .gate { margin: auto; max-width: 300px; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
 
+/* Xin đồng ý ở lần mở đầu. Nút luôn nằm trong tầm mắt, phần giải thích tự cuộn */
+.agree { width: 100%; height: 100%; display: flex; flex-direction: column; }
+.agree > div { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.agree > div, .agree > footer { padding: 16px max(16px, calc(50% - 290px)); }
+.agree .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; } .agree section { gap: 4px; }
+.agree ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; } .agree ul + p { margin-top: 4px; }
+.agree > footer { flex: none; display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 640px) { .agree { font-size: 15px; } .agree > div { padding-top: 48px; gap: 18px; } .agree h1 { font-size: 24px; } .agree h2 { font-size: 16px; } }
+
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .zoom { display: flex; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .zoom button { padding: 2px 8px; font-size: 12px; background: none; }
@@ -199,7 +208,8 @@ a { color: var(--accent); }
 .album { gap: 6px; align-items: stretch; } .album h2 { font-size: 13px; color: var(--dim); }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; } .room2 .results .photos, .room1 .results .photos, .welcome .photos { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } .split .results .photos { grid-template-columns: repeat(3, 1fr); }
 .photos button { padding: 0; border: 0; border-radius: 6px; overflow: hidden; aspect-ratio: 1; background: var(--soft); }
-.picture { display: grid; place-items: center; background: var(--soft); min-height: 40px; overflow: hidden; } .picture img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Hàng và cột phải co được, nếu không thì ảnh cao hơn khung sẽ đẩy hàng ra và bị cắt phần dưới */
+.picture { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--soft); min-height: 40px; overflow: hidden; } .picture img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .picture.fit { width: 100%; height: 100%; }
 .lost { font-size: 12px; color: var(--dim); padding: 6px; text-align: center; }
 
@@ -216,7 +226,7 @@ a { color: var(--accent); }
 .bubble blockquote { font-size: 13px; color: var(--dim); border-left: 3px solid var(--line); border-radius: 4px; padding: 4px 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .bubble em { color: var(--dim); } .bubble .card { font-size: 13px; } .bubble .hint { background: none; padding: 0; }
 .bubble.on > p, .system.on, .bubble.on .picture { outline: 2px solid var(--accent); outline-offset: 2px; }
-.photo { padding: 0; border: 0; background: none; border-radius: 12px; overflow: hidden; } .photo .picture { width: 240px; max-width: 60vw; max-height: 320px; border-radius: 12px; }
+.photo { padding: 0; border: 0; background: none; border-radius: 12px; overflow: hidden; } /* Ảnh dọc thì hẹp lại cho thấy cả tấm; chỉ ảnh rất dài mới bị cắt bớt */ .photo .picture { width: min(240px, 60vw, 320px * var(--ratio)); min-width: 120px; max-height: 320px; border-radius: 12px; }
 .doc { display: block; text-align: left; border: 1px solid var(--line); } .bubble video { max-width: 100%; max-height: 60vh; border-radius: 12px; }
 .calendar { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; } .calendar .line { justify-content: space-between; } .months { display: flex; gap: 6px; }
 .calendar .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; max-width: 420px; width: 100%; margin: 0 auto; }
@@ -225,7 +235,7 @@ a { color: var(--accent); }
 .calendar .part { border: 1px dashed var(--dim) !important; } .hint .key:not(:first-child) { margin-left: 10px; }
 .calendar .missing { background: repeating-linear-gradient(-45deg, transparent 0 4px, var(--line) 4px 5px) !important; } .key { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; border: 1px solid var(--line); }
 .viewer { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: #f2f5f4; background: rgb(8 14 13 / .94); flex-direction: column; } .viewer[open] { display: flex; } .viewer::backdrop { background: none; }
-.viewer .picture { flex: 1; min-height: 0; background: none; } .viewer img { object-fit: contain; } .viewer .lost, .viewer small { color: #b9c6c2; }
+.viewer .picture { flex: 1; min-height: 0; background: none; } .viewer :is(img, video) { width: 100%; height: 100%; object-fit: contain; } .viewer .lost, .viewer small { color: #b9c6c2; }
 .viewer footer { border: 0; padding: 12px 16px; color: inherit; font-size: 14px; display: flex; flex-direction: column; gap: 8px; } .viewer .text { max-height: 5.5em; overflow: auto; white-space: pre-wrap; } .viewer button { color: inherit; background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .25); }
 .blur .veil, .blur .picture, .blur .bubble > p, .blur .bubble blockquote, .blur .doc, .blur .by b, .blur .who strong, .blur .viewer .text, .blur .viewer p b { filter: blur(6px); } .blur .veil:hover, .blur .picture:hover, .blur .bubble:hover > *, .blur .name:hover .veil, .blur .bubble:hover b, .blur .bubble:hover .picture, .blur .who:hover strong, .blur .file:hover .veil { filter: none; }
 .wide .flow > * { width: 100%; max-width: 960px; margin-inline: auto; } .wide .flow h3 { margin: 0; }

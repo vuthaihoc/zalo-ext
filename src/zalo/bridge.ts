@@ -1,8 +1,11 @@
 /** Nối bộ đọc trong trang Zalo với extension. Chỉ chuyển lời, không tự gửi gì đi. */
+import { agreed, NOT_AGREED } from "../app/consent.ts";
 import { beyond } from "./beyond.ts";
 import { limitOf, PANEL_PORT, type Reply } from "./protocol.ts";
 
-const ask = (cmd: string, args: unknown) => new Promise<Reply>((resolve) => {
+/** Cửa duy nhất tới bộ đọc. Chưa đồng ý thì không câu hỏi nào qua được, dù từ đâu tới. */
+const ask = async (cmd: string, args: unknown): Promise<Reply> => ((await agreed().catch(() => false)) ? pass(cmd, args) : NOT_AGREED);
+const pass = (cmd: string, args: unknown) => new Promise<Reply>((resolve) => {
   const id = crypto.randomUUID();
   const done = (reply: Reply) => { clearTimeout(timer); document.removeEventListener("khochat-backup:answer", hear); resolve(reply); };
   const hear = (e: Event) => { const m = JSON.parse((e as CustomEvent<string>).detail) as { id: string; reply: Reply }; if (m.id === id) done(m.reply); };

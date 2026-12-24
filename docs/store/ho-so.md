@@ -1,0 +1,164 @@
+# Hồ sơ đăng Chrome Web Store
+
+Nội dung để chép vào từng ô trong [Developer Dashboard](https://chrome.google.com/webstore/devconsole). Phần giải trình viết bằng tiếng Anh vì chỉ người duyệt đọc. Thêm hay bớt quyền trong `public/manifest.json` thì sửa cả ở đây và trong [PRIVACY.md](../../PRIVACY.md).
+
+## 1. Package
+
+File: `release/zalokeep-pro-<phiên bản>.zip`, tạo bằng `npm run pack`. Tên và câu mô tả ngắn lấy từ manifest, không sửa được ở trang này.
+
+## 2. Store listing
+
+**Description**
+
+```text
+ZaloKeep Pro sao lưu tin nhắn, ảnh, video và tệp từ Zalo Web vào một thư mục trên máy bạn hoặc kho S3 của bạn. Sau đó bạn tìm và đọc lại từ chính kho đó.
+
+SAO LƯU
+• Backup hôm nay: một nút để lưu tin trong ngày.
+• Tự động backup: mỗi ngày một lần, hoặc cách nhau từ 30 phút đến 12 giờ. Lỡ giờ thì chạy bù khi bạn mở lại Chrome.
+• Backup tất cả: lùi dần về tin cũ nhất còn lấy được. Dừng lúc nào cũng được, lần sau chạy tiếp.
+• Chọn từng cuộc trò chuyện, và chọn riêng tin nhắn, ảnh, video, thoại hay tệp.
+
+TÌM VÀ XEM LẠI
+• Tìm trong tin nhắn, ảnh, tệp và link, không cần gõ dấu.
+• Lọc theo cuộc trò chuyện, người gửi, thời gian và lượt thích.
+• Đọc theo dòng thời gian hoặc chọn ngày trên lịch.
+• Xem tiếp tin cũ từ bản sao lưu ngay trong khung chat.
+
+DỮ LIỆU THUỘC VỀ BẠN
+• Không có máy chủ trung gian, không thu thập số liệu, không gửi gì cho tác giả.
+• Tin nhắn lưu thành file JSON và Markdown theo ngày, ảnh và tệp giữ nguyên dạng file, mở được mà không cần extension.
+• Luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá.
+
+CẦN BIẾT TRƯỚC KHI CÀI
+• Extension đọc nội dung các cuộc trò chuyện bạn để bật, gồm tên người gửi, tin nhắn, ảnh và tệp, chỉ để sao lưu và cho bạn tìm lại.
+• Cuộc trò chuyện ẩn bằng mã PIN cũng được sao lưu. Không muốn thì tắt cuộc đó trong mục Chọn nhóm.
+• Tin cũ của nhóm lấy lại được từ máy chủ. Chat cá nhân chỉ lưu được phần đang có trên máy, nên hãy đồng bộ tin nhắn từ điện thoại trước.
+• Bản sao lưu không được mã hoá thêm. Hãy giữ nơi lưu riêng tư.
+• Chrome phải đang mở thì tự động backup mới chạy. Cần Chrome 122 trở lên trên máy tính.
+
+ZaloKeep Pro là dự án độc lập, không phải sản phẩm của Zalo hay VNG. Mã nguồn công khai trên GitHub.
+```
+
+| Ô | Điền |
+|---|---|
+| Category | Tools (Công cụ) |
+| Language | Vietnamese (Tiếng Việt) |
+| Store icon | `public/icons/icon-128.png` |
+| Screenshots | `1-doc-lai.png` đến `5-chon-nhom.png` trong thư mục này, theo đúng thứ tự |
+| Small promo tile | `gioi-thieu-440x280.png` |
+| Marquee promo tile, YouTube video | Để trống |
+| Official URL | None |
+| Homepage URL | `https://vuthaihoc.github.io/zalo-ext/` |
+| Support URL | `https://github.com/vuthaihoc/zalo-ext/issues` |
+| Mature content | No |
+
+## 3. Privacy
+
+**Single purpose description**
+
+```text
+ZaloKeep Pro has one purpose: to back up the user's own Zalo Web (chat.zalo.me) conversations to a storage location the user chooses, and to let the user search and read that backup. The storage location is a folder on the user's computer or the user's own S3-compatible bucket. The extension has no server of its own.
+```
+
+**Permission justification**
+
+`sidePanel`
+
+```text
+The extension's main interface is a side panel, opened by clicking the toolbar icon. It shows backup controls, the list of conversations to include, and search over the saved backup.
+```
+
+`storage`
+
+```text
+Stores the user's settings on this device: chosen storage location, backup schedule, which conversations and content types to include, and the result of the last backup.
+```
+
+`unlimitedStorage`
+
+```text
+The search index of the user's backup and any messages or photos waiting to be written (for example when the folder or bucket is temporarily unavailable) are kept in the browser. With years of chat history and photos this can exceed the default quota, and losing it would mean losing messages.
+```
+
+`offscreen`
+
+```text
+A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle.
+```
+
+`scripting`
+
+```text
+After the extension is installed or updated, Zalo tabs that are already open do not have the content scripts yet. The extension uses scripting to load its own packaged files (reader.js and bridge.js) into those chat.zalo.me tabs so the user does not have to reload them. No remote or generated code is injected.
+```
+
+`alarms`
+
+```text
+Runs the automatic backup on the schedule the user sets: once a day at a chosen time, or every 30 minutes to 12 hours.
+```
+
+`notifications`
+
+```text
+Tells the user when a backup needs attention or has finished, for example when Zalo is signed out or the storage folder can no longer be written to. Notifications never contain message content.
+```
+
+`contextMenus`
+
+```text
+Adds one item to the right-click menu of the toolbar icon that shows the installed version number, which users need when reporting a problem.
+```
+
+**Host permission justification**
+
+```text
+chat.zalo.me (*.zalo.me): reads the signed-in user's own conversations so they can be backed up. Content scripts run only on chat.zalo.me.
+
+*.zdn.vn, *.zadn.vn, *.dlfl.vn, *.dlfl.me, *.dlmd.me, *.zaloapp.com: Zalo's file servers. The photos, videos, voice messages and files in those conversations are downloaded from here.
+
+Optional https://*/* and http://*/*: never requested at install. S3-compatible storage can be at any address (AWS, Cloudflare R2, a self-hosted MinIO server), so it cannot be listed in advance. Only when the user chooses S3 and enters their server address does the extension request access, and only to that single address.
+```
+
+**Remote code:** chọn *No, I am not using remote code*.
+
+**Data usage**, đánh dấu những loại này:
+
+| Loại | Đánh dấu | Vì sao |
+|---|---|---|
+| Personally identifiable information | Có | Tên, mã tài khoản, danh thiếp trong tin nhắn |
+| Health information | Không | |
+| Financial and payment information | Không | |
+| Authentication information | Có | Khoá S3 do người dùng nhập, chỉ lưu trên máy |
+| Personal communications | Có | Tin nhắn |
+| Location | Có | Tin chia sẻ vị trí nằm trong bản sao lưu |
+| Web history | Không | |
+| User activity | Không | |
+| Website content | Có | Ảnh, video, tệp và link trong trò chuyện |
+
+Dữ liệu chỉ nằm trên máy người dùng cũng phải khai, theo [câu hỏi số 3 của Google](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Đánh dấu cả ba cam kết ở dưới: không bán dữ liệu, không dùng ngoài mục đích chính, không dùng để xét tín dụng.
+
+**Privacy policy URL:** `https://vuthaihoc.github.io/zalo-ext/privacy/`
+
+## 4. Distribution
+
+| Ô | Điền |
+|---|---|
+| Payments | Free of charge |
+| Visibility | Public |
+| Regions | All regions |
+
+## 5. Test instructions
+
+Ô tài khoản và mật khẩu để trống. Phần hướng dẫn thêm:
+
+```text
+Needs a Zalo account, tied to a phone number, so we cannot share a login.
+1. Click the toolbar icon. Read the data disclosure and click "Đồng ý và tiếp tục" (agree). Nothing is read before this.
+2. Click "Chọn nơi lưu" (choose storage) and pick an empty folder.
+3. Open chat.zalo.me and sign in.
+4. In the panel, click "Backup hôm nay" (back up today).
+5. Open "Thư viện" (library) to search and read the backup.
+Source code: https://github.com/vuthaihoc/zalo-ext
+```

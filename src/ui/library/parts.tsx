@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type CSSProperties, useEffect, useRef, useState, type ReactNode } from "react";
 import { highlight } from "../../library/query.ts";
 import { readKept } from "../../library/keep.ts";
 import type { Store } from "../../storage/store.ts";
@@ -59,7 +59,7 @@ export function Picture({ store, path, alt, width, height, fit }: { store: Store
   const [box, near] = useNear<HTMLSpanElement>();
   const url = useFile(store, path, near), [bad, setBad] = useState(false);
   // Giữ sẵn chỗ kể cả khi không biết cỡ ảnh, để ảnh hiện ra không đẩy tin đang đọc đi chỗ khác
-  const ratio = { aspectRatio: width && height ? `${width} / ${height}` : "1" };
+  const n = width && height ? width / height : 1, ratio = { aspectRatio: n, "--ratio": n } as CSSProperties;
   return (
     <span ref={box} className={`picture ${fit ? "fit" : ""}`} style={fit ? undefined : ratio}>
       {url && !bad ? <img src={url} alt={alt} decoding="async" onError={() => setBad(true)} />

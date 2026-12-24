@@ -1,6 +1,6 @@
 export type ErrorCode =
   | "no-folder" | "permission" | "missing" | "full" | "blocked" | "network" | "key" | "conflict"
-  | "no-zalo" | "login" | "silent" | "account" | "changed" | "refused" | "other";
+  | "no-zalo" | "consent" | "login" | "silent" | "account" | "changed" | "refused" | "other";
 
 /** Lỗi khiến cả lượt chạy không thể đi tiếp, kèm mã để giao diện đưa đúng nút sửa. */
 export class AppError extends Error {
