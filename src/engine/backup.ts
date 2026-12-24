@@ -10,6 +10,7 @@ import { CONTENT, resolveRule, savesNothing, type Rule } from "../core/rules.ts"
 import type { Account, Bytes, ConversationInfo, DayFile, Folders, HistoryEnd, Kept, Media, Message, ZaloConversation, ZaloMessage, ZaloReacted } from "../core/types.ts";
 import { readJson, StoreError, writeJson } from "../storage/store.ts";
 import { again, conversationDirs, FATAL, hasFailed, saveFolders, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
+import { faceSaver } from "./faces.ts";
 import { Breaker, walkBack } from "./history.ts";
 import { hostOf } from "./log.ts";
 import { MediaError, type Deps, type Only, type Progress, type Reach, type RunKind, type RunReport, type Settings } from "./types.ts";
@@ -64,6 +65,8 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
     const list = asked.filter((c) => !savesNothing(ruleOf(c)));
     report.skipped.off = asked.length - list.length;
     deps.log("conversations", { total: all.length, off: report.skipped.off, blocked: list.filter((c) => c.blocked).length, unnamed: list.filter((c) => !c.name).length });
+    const faces = faceSaver(deps, root, day, () => isoLocal(now(), tz)), shown = list.filter((c) => !c.blocked), seen = new Set<string>();
+    await faces({ people: [account.id, ...shown.filter((c) => c.type !== "group").map((c) => c.id)], groups: shown.filter((c) => c.type === "group").map((c) => c.id) }, !only);
     const progress: Progress = { done: 0, total: list.length, current: "", messages: 0, images: 0, files: 0 };
 
     for (const conv of list) {
@@ -73,10 +76,12 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
       try {
         if (conv.blocked) report.skipped.blocked++;
         else {
-          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, report, progress };
+          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, seen, report, progress };
           const saved = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, since)));
           const info = (await again(() => lateReactions(job, reacted?.[conv.key] ?? 0))) ?? saved;
           if (info) infos.push(info);
+          // Lùi về tin cũ có khi chạy nhiều giờ rồi bị dừng, nên lưu dần
+          if (reach || seen.size >= 200) { await faces({ people: seen, groups: [] }); seen.clear(); }
         }
       } catch (e) {
         if (e instanceof AppError && FATAL.has(e.code)) throw e;
@@ -86,6 +91,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
       progress.done++;
       delete progress.back;
     }
+    await faces({ people: seen, groups: [] });
     if (signal.aborted) report.outcome = "stopped";
     deps.onProgress({ ...progress, current: "" });
   } catch (e) {
@@ -109,7 +115,7 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
 
 interface Job {
   deps: Deps; account: Account; root: string; tz: string; /** Hôm nay */ day: string;
-  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; report: RunReport; progress: Progress;
+  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; report: RunReport; progress: Progress;
 }
 
 interface Got { raw: number; missing: boolean; newest: number }
@@ -180,6 +186,7 @@ async function lateReactions(job: Job, latest: number): Promise<ConversationInfo
     if (!mine.length) continue;
     const file = `${path}/${day.slice(0, 4)}/${day}`, saved = await readJson<DayFile>(store, `${file}.json`);
     if (!saved) continue;
+    for (const uid of Object.keys(saved.participants)) job.seen.add(uid);
     const by = new Map(mine.map((x) => [x.id, x])), participants = { ...saved.participants };
     const messages = saved.messages.map((m) => {
       const x = by.get(m.id);
@@ -370,6 +377,7 @@ async function saveDay(job: Job, x: { day: string; incoming: Message[]; raw: Zal
   const mine = new Set(wanted.map((m) => m.id));
   for (const r of x.raw) if (r.reactions && mine.has(r.id)) for (const y of r.reactions) if (y.name && y.uid !== account.id) participants[y.uid] ??= { name: y.name };
 
+  for (const uid of Object.keys(participants)) job.seen.add(uid);
   messages = await saveMedia(job, messages, name, participants);
   if (signal.aborted) return null;
 

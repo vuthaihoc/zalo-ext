@@ -313,6 +313,15 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
     };
   },
 
+  async avatars({ accountId, people, groups }) {
+    signedIn(accountId);
+    const rows = async (table: string, on: boolean) => new Map(on ? (await all(table, "đọc ảnh đại diện")).map((x): [string, string] => [String(x.userId), text(x.avatar)]) : []);
+    const [friends, own] = await Promise.all([rows("Friend", people.length > 0), rows("Group", groups.length > 0)]);
+    const live = (id: string) => { try { return text(profiles()?.getInfo?.(id)?.avatar); } catch { return ""; } };
+    const pick = (ids: string[], of: (id: string) => string | undefined) => Object.fromEntries(ids.map((id) => [id, of(id) ?? ""] as const).filter(([, url]) => url));
+    return { people: pick(people, (id) => live(id) || friends.get(id)), groups: pick(groups, (id) => own.get(`g${id}`)) };
+  },
+
   async saved({ key, from, to }) { fresh.drop(key, from, to); return true; },
 
   async open({ accountId, key }) {

@@ -15,7 +15,7 @@ class Page {
   db: R[] = []; server: R[] = []; page = 50; asked = 0; persist = true; segments = true; enabled = true;
   seg: { low: string; high: string; more: number } | null = null;
   /** Bảng lượt thích, nhãn, mục Khác, ghim. Bỏ trống là Zalo đổi mã nên không tìm thấy */
-  liked?: () => Promise<unknown[]>; labels?: unknown[]; archived?: { on: boolean; list: unknown[]; broken?: boolean }; pinned?: string[];
+  liked?: () => Promise<unknown[]>; labels?: unknown[]; faces?: { live?: Record<string, string>; friends?: unknown[]; groups?: unknown[] }; archived?: { on: boolean; list: unknown[]; broken?: boolean }; pinned?: string[];
   private doc = Object.assign(new EventTarget(), { visibilityState: "visible", scripts: [], querySelector: () => null });
   constructor(x: Partial<Page> = {}) { Object.assign(this, x); }
 
@@ -50,11 +50,11 @@ class Page {
     };
     const page = this;
     const mods: Record<string, unknown> = {
-      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
+      db: { a: { getInstance() { /* createQueryBuilder */ return { Core: { Message: { getAll }, Friend: { getAll: async () => page.faces?.friends ?? [] }, Group: { getAll: async () => page.faces?.groups ?? [] }, ...(page.labels && { Label: { getAll: async () => page.labels } }) }, ...(page.liked && { Reaction: { Reaction: { getAll: page.liked }, LiveEmoji: { getAll: async () => [{ rType: 95, rIcon: "🎁" }] } } }) }; } } },
       conf: { a: { sendToMeId: "888", storageName: "x", reactionMsgInfo: [{ rType: 5, rIcon: "/-heart" }, { rType: 3, rIcon: "/-strong" }] } },
       ...(this.archived && { arc: { a: { isEnableArchivedChat: () => this.archived!.on, getCurrentListArchivedChat: () => this.archived!.list, isArchivedChat: (k: string) => { if (page.archived!.broken) throw new Error("chưa sẵn sàng"); return k !== "g66"; } } } }),
       ...(this.pinned && { pin: { a: { getListPinnedConversation: () => this.pinned, hasPinnedConversation: () => true } } }),
-      me: { a: { getUserId: () => "999", setDNameAndAvataMe() {}, getDName: (x: string) => x } },
+      me: { a: { getUserId: () => "999", setDNameAndAvataMe() {}, getDName: (x: string) => x, getInfo: (x: string) => { if (x === "13") throw new Error("hỏng"); return page.faces?.live?.[x] ? { avatar: page.faces.live[x] } : null; } } },
       k: { MSG_PHOTO_2: 2, MSG_FILE: 3, MSG_TEXT: 1, MSG_INFO: 9, MSG_E2EE: 3000, MSG_FAIL: 90, MSG_LOCAL: 91, MSG_CANCEL: 92 },
       max: { a: { MAX_MSG_ID: MAX } },
       load: { a: { cacheMessageLoader: this.loaders, loadOldMessagesFromCloudForConversation: this.load } },
@@ -206,5 +206,12 @@ describe("lượt thích và cách xếp cuộc trò chuyện", () => {
     expect(await (await new Page().start()).ask("folders", {})).toEqual({ other: null, pinned: null, labels: null });
     // Zalo chưa mở xong nên mục Khác báo lỗi: ghim và nhãn vẫn phải đọc được
     expect(await (await new Page({ archived: { on: true, list: [{ id: "55", type: 1 }], broken: true }, pinned: ["g55"], labels: [] }).start()).ask("folders", {})).toEqual({ other: null, pinned: ["g55"], labels: [] });
+  });
+
+  it("ảnh đại diện: hỏi phần Zalo đang nhớ trước, rồi tới danh bạ; ai không có thì bỏ qua", async () => {
+    const p = await new Page({ faces: { live: { 7: "https://moi/7" }, friends: [{ userId: "7", avatar: "https://cu/7" }, { userId: "13", avatar: " https://ban/13 " }, { userId: "5" }], groups: [{ userId: "g1", avatar: "https://nhom/1" }, { userId: "g2", avatar: null }] } }).start();
+    expect(await p.ask("avatars", { people: ["7", "13", "5", "6"], groups: ["1", "2", "3"] })).toEqual({ people: { 7: "https://moi/7", 13: "https://ban/13" }, groups: { 1: "https://nhom/1" } });
+    expect(await p.ask("avatars", { people: [], groups: [] })).toEqual({ people: {}, groups: {} });
+    await expect(p.ask("avatars", { accountId: "khác", people: ["7"], groups: [] })).rejects.toThrow("account");
   });
 });

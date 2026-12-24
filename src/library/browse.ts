@@ -1,7 +1,7 @@
 /** Phần tính cho giao diện Thư viện: lọc bằng nút, xem trước, danh sách người, nhóm kết quả. Không đụng tới Chrome hay kho. */
 import { addDays } from "../core/day.ts";
 import type { Folders } from "../core/types.ts";
-import type { Archive, Conv, Hit, Row } from "./library.ts";
+import { senderOf, type Archive, type Conv, type Hit, type Row } from "./library.ts";
 import type { Query } from "./query.ts";
 
 /** Bộ lọc chọn bằng nút. since, until tính cả hai đầu */
@@ -81,6 +81,22 @@ export function overview(a: Pick<Archive, "convs">) {
 
 /** Nhiều lượt thích nhất trước; bằng nhau thì mới hơn trước. */
 export const byLikes = (hits: Hit[]) => [...hits].sort((a, b) => (b.row.r ?? 0) - (a.row.r ?? 0) || b.row.t - a.row.t);
+
+export const ORDERS = { date: "Ngày gửi", size: "Dung lượng", sender: "Người gửi", type: "Loại tệp", likes: "Lượt thích" } as const;
+/** Cách xếp danh sách ảnh và video. up: tăng dần */
+export interface Order { by: keyof typeof ORDERS; up: boolean }
+/** Chiều hợp lý khi vừa chọn: mới nhất, nặng nhất, nhiều nhất trước; chữ thì từ A */
+export const startUp = (by: Order["by"]) => by === "sender" || by === "type";
+const letters = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+/** Bằng nhau thì mới hơn trước. Không biết dung lượng thì luôn đứng cuối. */
+export function ordered(hits: Hit[], { by, up }: Order): Hit[] {
+  const way = up ? 1 : -1, size = (h: Hit) => h.item?.size, newer = (a: Hit, b: Hit) => b.row.t - a.row.t;
+  const text = by === "sender" ? new Map(hits.map((h) => [h, senderOf(h)])) : by === "type" ? new Map(hits.map((h) => [h, facetOf(h)])) : null;
+  if (text) return [...hits].sort((a, b) => way * letters.compare(text.get(a)!, text.get(b)!) || newer(a, b));
+  if (by === "size") return [...hits].sort((a, b) => Number(size(a) === undefined) - Number(size(b) === undefined) || way * ((size(a) ?? 0) - (size(b) ?? 0)) || newer(a, b));
+  if (by === "likes") return [...hits].sort((a, b) => way * ((a.row.r ?? 0) - (b.row.r ?? 0)) || newer(a, b));
+  return [...hits].sort((a, b) => way * (a.row.t - b.row.t));
+}
 
 export interface Label { id: string; name: string; color: string }
 /** Các cuộc trò chuyện được xếp thế nào trong Zalo. Chỉ kể những nhãn có cuộc nằm trong kho. */

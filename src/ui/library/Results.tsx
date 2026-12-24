@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { dayOf } from "../../core/day.ts";
-import { latest, type Label, type Shelves } from "../../library/browse.ts";
+import { facetOf, latest, type Label, type Shelves } from "../../library/browse.ts";
 import { senderOf, type Archive, type Conv, type Hit } from "../../library/library.ts";
 import { snippet } from "../../library/query.ts";
 import type { Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
+import { Face } from "./Face.tsx";
 import { download, Marked, MISSING, openFile, Paged, Picture, sizeOf, viewable, when } from "./parts.tsx";
 import type { Place } from "./Timeline.tsx";
 
@@ -16,13 +17,6 @@ function brief(ts: number, tz: string, today: string) {
   const day = dayOf(ts, tz), [y, m, d] = day.split("-");
   return day === today ? when(ts, tz, false) : y === today.slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${y!.slice(2)}`;
 }
-
-/** Chữ đầu của từ đầu và từ cuối, như Zalo vẽ khi không có ảnh đại diện. */
-function initials(name: string) {
-  const w = name.match(/[\p{L}\p{N}]+/gu) ?? [];
-  return [w[0], w.length > 1 ? w.at(-1) : ""].map((x) => [...(x ?? "")][0] ?? "").join("").toUpperCase() || "#";
-}
-export const Face = ({ c }: { c: Pick<Conv, "name" | "type"> }) => <span className={`face ${c.type}`} aria-hidden="true">{initials(c.name)}</span>;
 
 const Tag = ({ l }: { l: Label }) => <i className="tag" title={l.name} style={l.color ? { background: l.color } : undefined}><span className="sr">{l.name}</span></i>;
 
@@ -36,7 +30,7 @@ export function Conversations({ list, shelves, at, words = [], tz, today, open }
             return (
               <li key={c.key}>
                 <button className="conv" aria-current={c.key === at || undefined} onClick={() => open(c)}>
-                  <Face c={c} />
+                  <Face name={c.name} type={c.type} id={c.info.id} />
                   <span className="top"><b className="veil"><Marked text={c.name} words={words} /></b>{shelves.labelsOf(c.key).map((l) => <Tag key={l.id} l={l} />)}{shelves.pinned.has(c.key) && <Pin />}{r && <time>{brief(r.t, tz, today)}</time>}</span>
                   <span className="sub"><span className="veil">{who && `${who}: `}{r ? r.s.replace(/\s+/g, " ").slice(0, 120) || LABEL[r.k] || "" : ""}</span><small title="Số tin đã lưu">{number(c.info.totals.messages)}</small></span>
                 </button>
@@ -50,7 +44,7 @@ export function Conversations({ list, shelves, at, words = [], tz, today, open }
 }
 
 const Pin = () => <svg className="pin" viewBox="0 0 24 24" width="13" height="13" role="img" aria-label="Đã ghim trong Zalo"><path d="M15 3l6 6-3 1-3.5 3.5L14 18l-2 1-3.2-3.2L4 20.5 3.500 20l4.700-4.800L5 12l1-2 4.500-.5L14 6z" fill="currentColor" /></svg>;
-const Liked = ({ h }: { h: Hit }) => (h.row.r ? <small className="liked">{h.row.e} {number(h.row.r)}</small> : null);
+const Liked = ({ h, inline }: { h: Hit; inline?: boolean }) => (h.row.r ? inline ? <span className="liked">· {h.row.e} {number(h.row.r)}</span> : <small className="liked">{h.row.e} {number(h.row.r)}</small> : null);
 
 const same = (h: Hit, p: Place | null) => !!p && h.conv.key === p.conv && h.row.id === p.id;
 
@@ -110,6 +104,17 @@ export function FileRow({ h, archive, store, words, on, go }: { h: Hit; archive:
     <Row on={on} badge={x.kind === "voice" ? "thoại" : /\.([a-z0-9]{1,5})$/i.exec(x.name ?? x.path ?? "")?.[1]?.toLowerCase() ?? "tệp"} note={<>{x.status === "saved" ? sizeOf(x.size) : MISSING[x.status]} · <From h={h} tz={archive.timezone} /></>}
       acts={<>{path && viewable(path) && <button onClick={() => void openFile(store, path)}>Mở</button>}{path && <button onClick={() => void download(store, path, x.name)}>Tải về</button>}<button onClick={go}>Xem tin</button></>}>
       <span className="veil"><Marked text={name} words={words} /></span>
+    </Row>
+  );
+}
+
+/** Ảnh và video dạng danh sách: chỉ ghi loại tệp, không đọc file ảnh nào cho tới khi bấm xem. */
+export function PhotoRow({ h, archive, store, words, on, go, open }: { h: Hit; archive: Archive; store: Store; words: string[]; on: boolean; go: () => void; open: () => void }) {
+  const x = h.item!, path = archive.root + x.path, name = x.kind === "video" ? `Video${x.duration ? ` ${seconds(x.duration)}` : ""}` : "Ảnh", said = snippet(h.row.s, words);
+  return (
+    <Row on={on} badge={facetOf(h) || name} note={<>{[sizeOf(x.size), x.width && x.height && `${x.width}×${x.height}`].filter(Boolean).join(" · ")}{(x.size !== undefined || x.width) && " · "}<From h={h} tz={archive.timezone} /> <Liked h={h} inline /></>}
+      acts={<><button onClick={() => void download(store, path, x.name)}>Tải về</button><button onClick={go}>Xem tin</button></>}>
+      <button className="title" aria-label={`Xem ${name}, ${senderOf(h)}, ${when(h.row.t, archive.timezone)}`} onClick={open}>{name}{said && <span className="veil"> <Marked text={said} words={words} /></span>}</button>
     </Row>
   );
 }

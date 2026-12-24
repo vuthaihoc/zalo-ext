@@ -23,9 +23,10 @@ function Ask() {
         <section>
           <h2>Extension đọc gì</h2>
           <ul>
-            <li>Tên và mã tài khoản của bạn, danh sách bạn bè, nhóm và cuộc trò chuyện.</li>
+            <li>Tên, ảnh đại diện và mã tài khoản của bạn; danh sách bạn bè, nhóm và cuộc trò chuyện.</li>
             <li>Tin nhắn: nội dung, người gửi, giờ gửi, lượt thích, cả vị trí và danh thiếp được chia sẻ.</li>
             <li>Ảnh, video, tin thoại và tệp.</li>
+            <li>Ảnh đại diện của những người và nhóm có trong bản sao lưu.</li>
           </ul>
           <p>Mặc định là mọi cuộc trò chuyện, <strong>kể cả cuộc ẩn bằng mã PIN</strong>. Bạn tắt được từng cuộc trong mục Chọn nhóm.</p>
         </section>

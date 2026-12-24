@@ -5,7 +5,7 @@
 import type { Reply } from "../zalo/protocol.ts";
 
 /** Đọc thêm loại dữ liệu mới, hay gửi tới nơi mới, thì tăng số này để hỏi lại. */
-export const CONSENT = 1;
+export const CONSENT = 2; // 2: thêm ảnh đại diện
 /** Nằm ở storage.local.agreed */
 export interface Agreed { v: number; at: string }
 

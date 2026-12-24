@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.12.1.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.13.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -12,10 +12,11 @@ Lần mở đầu, extension nói rõ những điều này và hỏi ý kiến b
 
 Chỉ đọc trên trang `chat.zalo.me` mà bạn đã đăng nhập, và chỉ để sao lưu, tìm và xem lại:
 
-- Mã tài khoản và tên hiển thị của bạn.
+- Mã tài khoản, tên hiển thị và ảnh đại diện của bạn.
 - Danh sách cuộc trò chuyện: mã, tên, giờ của tin cuối, và cách bạn xếp chúng (ghim, nhãn, mục Khác). Để lấy tên, extension đọc danh bạ và danh sách nhóm trong Zalo.
 - Tin nhắn trong các cuộc trò chuyện bạn để bật: nội dung, người gửi, giờ gửi, tin được trả lời, link, vị trí, danh thiếp, bình chọn, lượt thích.
 - Ảnh, video, tin thoại và tệp trong các cuộc trò chuyện đó.
+- Ảnh đại diện của những nhóm và những người có trong các cuộc trò chuyện đó.
 
 Cuộc trò chuyện bạn ẩn bằng mã PIN trong Zalo **cũng được sao lưu** như các cuộc khác. Không muốn thì tắt cuộc đó trong mục **Chọn nhóm**.
 
@@ -46,7 +47,7 @@ Extension **không mã hoá thêm** những dữ liệu này. Ai dùng được 
 
 Extension chỉ kết nối tới:
 
-- **Máy chủ của Zalo**, để tải ảnh, video, tệp và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
+- **Máy chủ của Zalo**, để tải ảnh, video, tệp, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
 - **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
 
 Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
@@ -88,7 +89,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.12.1.
+Last updated: 24 December 2026. Applies from version 0.13.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -98,10 +99,11 @@ The first time you open it, the extension explains all this and asks for your co
 
 It reads only the `chat.zalo.me` page you are signed in to, and only to back up, search and show your chats:
 
-- Your account ID and display name.
+- Your account ID, display name and profile picture.
 - Your conversation list: IDs, names, time of the last message, and how you organise them (pins, labels, the "Other" tab). To get names, it reads your Zalo contacts and group list.
 - Messages in the conversations you leave switched on: content, sender, time, quoted message, links, locations, contact cards, polls and reactions.
 - Photos, videos, voice messages and files in those conversations.
+- Profile pictures of the groups and people in those conversations.
 
 Conversations you hide with a PIN in Zalo **are backed up too**, like any other. To exclude one, switch it off under **Chọn nhóm** (Choose conversations).
 
@@ -132,7 +134,7 @@ The extension adds **no extra encryption** to this data. Anyone who can use your
 
 The extension connects only to:
 
-- **Zalo's servers**, to download your own photos, videos, files and older messages, as Zalo Web does.
+- **Zalo's servers**, to download your own photos, videos, files, profile pictures and older messages, as Zalo Web does.
 - **The S3 server you enter**, if you choose to store backups there. Your storage provider handles that data under its own policy.
 
 Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.

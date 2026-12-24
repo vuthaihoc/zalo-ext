@@ -133,5 +133,10 @@ describe("Lượt thích và cách xếp trong kho", () => {
     expect((await open()).folders).toBeNull();
     store.files.set("999/folders.json", JSON.stringify({ other: ["g_1"] }));
     expect((await open()).folders?.other).toEqual(["g_1"]);
+    expect((await open()).avatars).toBeNull();
+    store.files.set("999/avatars.json", JSON.stringify({ people: { 1: { path: "media/avatars/u_1__a.jpg", src: "/a" } }, groups: {} }));
+    expect((await open()).avatars?.people["1"]?.path).toBe("media/avatars/u_1__a.jpg");
+    store.files.set("999/avatars.json", "{hỏng");
+    expect((await open()).avatars).toBeNull();
   });
 });

@@ -180,7 +180,9 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
 - **Đi giữa các kết quả** ngay trong đoạn chat. Nơi đang xem nằm trong địa chỉ trang, nên nút Quay lại của Chrome dùng được. Chữ đang tìm và bộ lọc thì không ghi vào địa chỉ, để không lọt vào lịch sử duyệt web.
 - Tệp HTML và SVG không có nút Mở, vì mở ra là chạy mã trong đó với quyền của extension.
 - Bộ lọc gõ nhanh: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `trước:12/2026`, `từ:01/11/2026`, `ngày:22/12/2026`. Gõ không dấu, hoặc `from: in: has: before: after: on:` cũng được.
-- **Lượt thích** hiện dưới tin, số đếm như Zalo; bấm để xem ai đã thả. Nút "Nhiều lượt thích" lọc và xếp theo số lượt, gõ `có:thích` cũng được.
+- **Ảnh và video có hai dạng**: lưới có ảnh thu nhỏ, và danh sách chỉ ghi loại tệp, không đọc file ảnh nào. Danh sách xếp theo ngày, dung lượng, người gửi, loại tệp, lượt thích; dạng đang chọn được nhớ lại.
+- **Ảnh đại diện** cạnh tin đầu tiên của mỗi người, ở danh sách cuộc trò chuyện và cột thông tin, đọc từ kho. Không có thì hiện chữ đầu của tên.
+- **Lượt thích** đè lên góc dưới của tin như Zalo, không chiếm riêng một dòng; bấm để xem ai đã thả. Nút "Nhiều lượt thích" lọc và xếp theo số lượt, gõ `có:thích` cũng được.
 - **Ưu tiên, Khác, nhãn Phân loại**: danh sách cuộc trò chuyện lọc được như trong Zalo, cuộc đã ghim đứng đầu khi xếp theo mới nhất. Chỉ hiện mục và nhãn nào có cuộc nằm trong kho.
 - Tìm ảnh theo **chữ đi kèm**: chú thích, tin nhắn ngay trước/sau, tên người gửi, tên nhóm.
 - Chạy được trên máy mới: chọn cùng kho rồi mở Thư viện, không cần Zalo.
@@ -313,6 +315,7 @@ Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi 
     ├── backup.json                            ← phiên bản cấu trúc, múi giờ, tuỳ chọn
     ├── conversations.json                     ← mục lục mọi cuộc trò chuyện
     ├── folders.json                           ← mục Khác, ghim, nhãn như trong Zalo
+    ├── avatars.json                           ← ảnh đại diện nào của ai
     ├── conversations/
     │   ├── u_2233445566778899001__nguyen-van-an/
     │   │   ├── info.json
@@ -330,7 +333,8 @@ Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi 
     │   │   └── …
     │   ├── videos/
     │   ├── voices/
-    │   └── files/
+    │   ├── files/
+    │   └── avatars/                           ← ảnh đại diện, u_<id>__<mã nội dung>.jpg và g_<id>__….jpg
     │   ├── messages-2026-12.ndjson.gz
     │   └── media-2026-12.ndjson.gz
     └── _runs/
@@ -511,10 +515,11 @@ Ok để tối chuyển khoản
 
 `end`: `end` (hết tin trên máy chủ), `limit` (tới mốc ngày đã chọn), `local` (chỉ có tin trên máy này, như chat cá nhân), `stuck` (Zalo không trả thêm hoặc chưa nối liền).
 
-### 7.4 `conversations.json`, `folders.json` và `backup.json`
+### 7.4 `conversations.json`, `folders.json`, `avatars.json` và `backup.json`
 
 - `conversations.json`: mảng rút gọn của mọi `info.json` (id, loại, tên, thư mục, tin cuối, khoảng đã lưu, tổng số). Mở Thư viện chỉ cần tải một file.
 - `folders.json`: `other` (mục Khác), `pinned` (đã ghim), `labels` (nhãn: `id`, `name`, `color`, `conversations`), đều theo mã `g_…`, `u_…`. Ghi lại khi có thay đổi. Phần nào Zalo không cho đọc thì giữ như lần trước.
+- `avatars.json`: `people` theo mã người, `groups` theo mã nhóm; mỗi mục có `path` (file trong `media/avatars/`), `src` (đường dẫn ở máy chủ Zalo, bỏ phần chữ ký sau dấu `?` vì Zalo đổi nó liên tục) và `tried` (ngày thử tải mà không được, mai mới thử lại). Tên file theo nội dung ảnh, nên đổi ảnh là thêm file mới, không ghi đè. `swept`: đã xét những người có tin trong kho từ trước.
 - `backup.json`: `schemaVersion`, `timezone`, định dạng (JSON/MD), kiểu chia ảnh, ngày tạo, danh sách máy đã ghi vào kho.
 
 ### 7.5 Mục lục tìm kiếm

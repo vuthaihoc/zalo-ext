@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byLikes, combine, facetOf, facets, latest, overview, peopleIn, PRESETS, shelve, sorted } from "../../src/library/browse.ts";
+import { byLikes, combine, facetOf, facets, latest, ordered, overview, peopleIn, PRESETS, shelve, sorted, startUp } from "../../src/library/browse.ts";
 import { linksOf, search, type Archive, type Conv, type Hit, type Row } from "../../src/library/library.ts";
 import { parseQuery } from "../../src/library/query.ts";
 
@@ -72,5 +72,19 @@ describe("Lượt thích và cách xếp như Zalo", () => {
     expect(sorted([A, B], "recent", s.pinned).map((c) => c.key)).toEqual(["g_2", "g_1"]);
     expect(sorted([A, B], "name", new Set(["g_1"])).map((c) => c.key)).toEqual(["g_2", "g_1"]);
     expect(shelve(null, [A])).toMatchObject({ labels: [] });
+  });
+});
+
+describe("Xếp danh sách ảnh", () => {
+  const people: [string, string][] = [["1", "Bình"], ["2", "Ánh"], ["3", "đức"]];
+  const pic = (id: string, f: number, path: string, size?: number, r?: number): Hit => ({ conv: { people } as Conv, day: "", rank: 0, row: row(id, f, "", { r }), item: { kind: path.endsWith("mp4") ? "video" : "image", status: "saved", path, size } });
+  const hits = [pic("5", 0, "a.jpg", 300), pic("4", 1, "b.png", undefined, 2), pic("3", 2, "c.mp4", 9000), pic("2", 1, "d.jpg", 300, 7), pic("1", 0, "e.jpg", 10)];
+  it("theo ngày, dung lượng, người gửi, loại tệp, lượt thích; bằng nhau thì mới hơn trước", () => {
+    const by = (b: Parameters<typeof ordered>[1]["by"], up = startUp(b)) => ids(ordered(hits, { by: b, up })).join("");
+    expect([by("date"), by("date", true)]).toEqual(["54321", "12345"]);
+    expect([by("size"), by("size", true)]).toEqual(["35214", "15234"]); // không biết dung lượng thì luôn đứng cuối
+    expect([by("sender"), by("sender", true) === by("sender"), by("sender", false)]).toEqual(["42513", true, "35142"]);
+    expect([by("type"), by("likes")]).toEqual(["52134", "24531"]);
+    expect(ids(hits).join("")).toBe("54321");
   });
 });

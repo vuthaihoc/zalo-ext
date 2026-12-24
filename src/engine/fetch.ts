@@ -6,7 +6,7 @@ const HOSTS = /(^|\.)(zalo\.me|zdn\.vn|zadn\.vn|dlfl\.vn|dlfl\.me|dlmd\.me|zaloa
 const STALL = 30_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function fetchMedia(address: string, maxBytes: number, stop: AbortSignal): Promise<{ bytes: Bytes; mime: string }> {
+export async function fetchMedia(address: string, maxBytes: number, stop: AbortSignal): Promise<{ bytes: Bytes; mime: string; from: string }> {
   const url = new URL(address);
   if (url.protocol === "http:") url.protocol = "https:";
   if (!HOSTS.test(url.hostname)) throw new MediaError("failed", `Không tải từ máy chủ lạ (${url.hostname})`);
@@ -17,7 +17,7 @@ export async function fetchMedia(address: string, maxBytes: number, stop: AbortS
     try {
       let r = await get(url, "omit", maxBytes, stop);
       if (r.status === 401 || r.status === 403) r = await get(url, "include", maxBytes, stop);
-      if (r.bytes) return { bytes: r.bytes, mime: r.mime };
+      if (r.bytes) return { bytes: r.bytes, mime: r.mime, from: r.from };
       last = `HTTP ${r.status}`;
       if ([401, 403, 404, 410].includes(r.status)) throw new MediaError("expired", last);
       if (r.status < 500 && r.status !== 429 && r.status !== 408) break;
@@ -38,7 +38,7 @@ async function get(url: URL, credentials: RequestCredentials, maxBytes: number, 
   try {
     const res = await fetch(url, { credentials, signal: AbortSignal.any([stop, quiet.signal]) });
     const mime = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
-    if (!res.ok || !res.body) { void res.body?.cancel(); return { status: res.status, mime, bytes: null }; }
+    if (!res.ok || !res.body) { void res.body?.cancel(); return { status: res.status, mime, from: res.url, bytes: null }; }
     const tooBig = () => { void res.body?.cancel().catch(() => {}); return new MediaError("too-big", `Lớn hơn ${Math.round(maxBytes / 1048576)} MB`); };
     if (Number(res.headers.get("content-length")) > maxBytes) throw tooBig();
     const parts: Bytes[] = [];
@@ -52,7 +52,7 @@ async function get(url: URL, credentials: RequestCredentials, maxBytes: number, 
       if (size > maxBytes) { void reader.cancel(); throw new MediaError("too-big", `Lớn hơn ${Math.round(maxBytes / 1048576)} MB`); }
       parts.push(value as Bytes);
     }
-    if (!size) return { status: 204, mime, bytes: null };
-    return { status: res.status, mime, bytes: new Uint8Array(await new Blob(parts).arrayBuffer()) };
+    if (!size) return { status: 204, mime, from: res.url, bytes: null };
+    return { status: res.status, mime, from: res.url, bytes: new Uint8Array(await new Blob(parts).arrayBuffer()) };
   } finally { clearTimeout(timer!); }
 }

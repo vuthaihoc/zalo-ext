@@ -3,9 +3,10 @@
  * Chỉ đọc kho, không ghi gì vào kho. Tìm bằng cách quét thẳng: 300.000 tin mất chưa tới 0,1 giây nên không cần cơ sở dữ liệu.
  */
 import { conversationDirs, foldersPath, TIMEZONE, type ArchiveInfo } from "../engine/archive.ts";
+import { avatarsPath } from "../engine/faces.ts";
 import { fold } from "../core/naming.ts";
 import { summary } from "../core/reactions.ts";
-import type { ConversationInfo, DayFile, Folders, Media, MessageType } from "../core/types.ts";
+import type { Avatars, ConversationInfo, DayFile, Folders, Media, MessageType } from "../core/types.ts";
 import { exists, readJson, type Store } from "../storage/store.ts";
 import type { Query } from "./query.ts";
 
@@ -29,7 +30,7 @@ export interface Cache { get(key: string): Promise<unknown>; put(key: string, va
 export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"] }
 export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: { url: string; title?: string }; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
 export interface Loading { done: number; total: number }
-export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null }
+export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null }
 
 const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
 const text = (r: Row) => r.z ?? r.s;
@@ -67,7 +68,7 @@ async function pool<T>(list: T[], size: number, fn: (x: T) => Promise<void>) {
 
 /** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. */
 export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive): Promise<Archive> {
-  const root = `${account}/`, [info, folders] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null)]);
+  const root = `${account}/`, [info, folders, avatars] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null), readJson<Avatars>(store, avatarsPath(root)).catch(() => null)]);
   const broken: string[] = [], convs: Conv[] = [];
   const dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
   onStep(step);
@@ -102,7 +103,7 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
     return { dir, key, info: i, people, name: i.name, type: i.type, days: new Map(Object.keys(next.days).sort().map((d) => [d, next.days[d]!.rows])) };
   }
   convs.sort((a, b) => (b.info.newest?.time ?? "").localeCompare(a.info.newest?.time ?? ""));
-  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders };
+  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders, avatars };
 }
 
 /** images gồm cả video, files gồm cả tin nhắn thoại */

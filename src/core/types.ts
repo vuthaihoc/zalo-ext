@@ -133,6 +133,19 @@ export interface ConversationInfo {
   reactedAt?: number;
 }
 
+/** Ảnh đại diện đã lưu. path: file ảnh trong kho. src: đường dẫn ở máy chủ Zalo, để biết khi nào đổi ảnh. tried: ngày thử tải ảnh ở src mà không được */
+export interface Avatar { path?: string; src: string; tried?: string }
+export interface Avatars {
+  schema: "khochat/avatars@1";
+  updatedAt: string;
+  /** Theo mã người, gồm cả trang OA */
+  people: Record<string, Avatar>;
+  /** Theo mã nhóm, không có tiền tố */
+  groups: Record<string, Avatar>;
+  /** Đã xét những người có tin trong kho từ trước */
+  swept?: true;
+}
+
 /** Cách xếp các cuộc trò chuyện như trong Zalo. Khoá là g_123, u_456 */
 export interface Folders {
   schema: "khochat/folders@1";

@@ -9,6 +9,7 @@ import { isBefore, type Shelf } from "../../library/shelf.ts";
 import { readJson, type Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
 import { Calendar } from "./Calendar.tsx";
+import { Face } from "./Face.tsx";
 import { download, Linked, longDay, MISSING, Picture, sizeOf, useFile, useNear, vn, when } from "./parts.tsx";
 import type { Photo } from "./Viewer.tsx";
 
@@ -119,25 +120,40 @@ function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Messag
   if (m.type === "system") return <p id={`m${m.id}`} className={`system ${on ? "on" : ""}`}>{m.text || "Thông báo"}</p>;
   const mine = !!file.participants[m.from]?.self, together = prev?.from === m.from && prev.type !== "system" && m.ts - prev.ts < 300_000;
   const label = LABEL[m.type];
+  const parts = [
+    m.quote && <blockquote key="q"><b>{file.participants[m.quote.from]?.name ?? m.quote.fromName}</b> {m.quote.text}</blockquote>,
+    (m.text || label) && <p key="t" title={when(m.ts, tz)}>{label && <em>{label} </em>}<Linked text={m.text} words={words} /></p>,
+    m.link && <p key="l" className="card">{m.link.title && <b>{m.link.title}</b>} {m.link.description}{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</p>,
+    ...(m.media ?? []).map((x, i) => <Attached key={i} x={x} root={root} store={store} view={() => view(x)} />),
+  ].filter(Boolean);
+  // Lượt thích nằm đè lên góc của phần cuối cùng, như Zalo
+  const last = m.reactions?.length ? <div className="hold">{parts.pop()}<Likes list={m.reactions} file={file} /></div> : null;
   return (
     <article id={`m${m.id}`} className={`bubble ${mine ? "mine" : ""} ${on ? "on" : ""} ${together ? "together" : ""}`}>
+      {!mine && !together && <Face name={nameOf(file, m.from)} id={m.from} />}
       {!together && <small className="by">{mine ? "" : <b>{nameOf(file, m.from)}</b>} {when(m.ts, tz, false)}</small>}
-      {m.quote && <blockquote><b>{file.participants[m.quote.from]?.name ?? m.quote.fromName}</b> {m.quote.text}</blockquote>}
-      {(m.text || label) && <p title={when(m.ts, tz)}>{label && <em>{label} </em>}<Linked text={m.text} words={words} /></p>}
-      {m.link && <p className="card">{m.link.title && <b>{m.link.title}</b>} {m.link.description}{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</p>}
-      {m.media?.map((x, i) => <Attached key={i} x={x} root={root} store={store} view={() => view(x)} />)}
+      {parts}
+      {last}
       {m.recalled && <small className="warn">Đã thu hồi trên Zalo</small>}
-      {m.reactions && <Likes list={m.reactions} file={file} />}
     </article>
   );
 }
 
-/** Lượt thích dưới tin. Bấm vào để xem ai đã thả. */
+/** Lượt thích ở góc dưới của tin. Bấm vào để xem ai đã thả. */
 function Likes({ list, file }: { list: Reaction[]; file: DayFile }) {
-  const [open, set] = useState(false), s = summary(list);
+  const [open, set] = useState(false), box = useRef<HTMLDivElement>(null), s = summary(list);
   const who = (uid: string, n: number) => (file.participants[uid]?.self ? "Tôi" : file.participants[uid]?.name || `Không rõ tên (${uid})`) + (n > 1 ? ` ×${n}` : "");
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector("ul")?.scrollIntoView({ block: "nearest" });
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) set(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); set(false); } };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc, true); };
+  }, [open]);
   return (
-    <div className="likes">
+    <div className="likes" ref={box}>
       <button aria-expanded={open} aria-label={`${number(s.people)} người đã bày tỏ cảm xúc`} onClick={() => set(!open)}>{s.icons} {number(s.total)}</button>
       {open && <ul>{list.map((r) => <li key={r.icon}><span aria-hidden="true">{emojiOf(r.icon)}</span> <span className="veil">{Object.entries(r.by).map(([uid, n]) => who(uid, n)).join(", ")}</span></li>)}</ul>}
     </div>

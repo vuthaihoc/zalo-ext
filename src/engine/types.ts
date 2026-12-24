@@ -64,13 +64,16 @@ export interface ZaloSource {
   reactions?(key: string, after: number): Promise<{ list: ZaloReacted[]; upTo: number; more: boolean }>;
   /** Mục Khác, ghim, nhãn Phân loại */
   folders?(): Promise<ZaloFolders>;
+  /** Đường dẫn ảnh đại diện mà Zalo đang nhớ, theo mã. Ai không có thì không có trong kết quả */
+  avatars?(people: string[], groups: string[]): Promise<{ people: Record<string, string>; groups: Record<string, string> }>;
   /** Tin trong [from, to) đã nằm yên trong kho, phía Zalo không cần giữ hộ nữa */
   saved?(key: string, from: number, to: number): Promise<unknown>;
 }
 
 export type MediaFailure = "expired" | "too-big" | "failed";
 export class MediaError extends Error { constructor(readonly kind: MediaFailure, message: string) { super(message); } }
-export type FetchMedia = (url: string, maxBytes: number) => Promise<{ bytes: Bytes; mime: string }>;
+/** from: địa chỉ thật sự trả về file, sau khi máy chủ chuyển hướng */
+export type FetchMedia = (url: string, maxBytes: number) => Promise<{ bytes: Bytes; mime: string; from?: string }>;
 
 export interface Progress { done: number; total: number; current: string; messages: number; images: number; files: number; /** Đang lùi tới ngày này, và số tin vừa nhận */ back?: { day: string; messages: number } }
 
@@ -114,6 +117,8 @@ export interface Deps {
   /** Vẫn ghi được sau khi bấm Dừng, để kịp ghi mục lục và báo cáo */
   closing?: Store;
   fetchMedia: FetchMedia;
+  /** Mã những người có tin trong kho, theo mục lục Thư viện. Rỗng khi chưa mở Thư viện lần nào */
+  known?: () => Promise<string[]>;
   settings: Settings;
   /** Luật riêng của từng cuộc trong tài khoản này, khoá là g_123, u_456 */
   rules: Overrides;

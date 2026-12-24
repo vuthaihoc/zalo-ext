@@ -8,6 +8,8 @@ import { createLog } from "../engine/log.ts";
 import { fetchMedia } from "../engine/fetch.ts";
 import { move, type MoveReport } from "../engine/move.ts";
 import type { Mark, Progress, ZaloSource } from "../engine/types.ts";
+import { openCache } from "../library/cache.ts";
+import type { Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { openLedger } from "../storage/ledger.ts";
 import { loadNext, loadPlace, placeOf, useSpot } from "../storage/place.ts";
@@ -49,6 +51,13 @@ async function settle(target: Target, accountId: string, signal: AbortSignal) {
     still = now === before && navigator.onLine ? still + 1 : 0;
     before = now;
   }
+}
+
+/** Những người có tin trong mục lục mà Thư viện đã cất trong trình duyệt */
+async function peopleSeen(accountId: string) {
+  const cache = await openCache(), out = new Set<string>();
+  for (const key of await cache.find(`${accountId}/`)) for (const [uid] of ((await cache.get(key)) as Saved | undefined)?.people ?? []) out.add(uid);
+  return [...out];
 }
 
 async function run({ kind, only, reach, settings, rules, closed, repeat, version }: Extract<ToOffscreen, { type: "start" }>) {
@@ -100,10 +109,12 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
       reacted: () => call(target, "reacted", { accountId }),
       reactions: (key, after) => call(target, "reactions", { accountId, key, after }),
       folders: () => call(target, "folders", { accountId }),
+      avatars: (people, groups) => call(target, "avatars", { accountId, people, groups }),
       saved: (key, from, to) => call(target, "saved", { accountId, key, from, to }),
     };
     const limits = kind === "daily" ? { ...settings, maxMB: { ...settings.maxMB, video: Math.min(settings.maxMB.video, settings.daily.videoMB) } } : settings;
-    const once = (to: Store) => backup({ zalo, store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max) => fetchMedia(url, max, abort.signal), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
+    // Phần giữ tạm không cần ảnh đại diện: ảnh đó không hết hạn, và chưa biết kho đã có những ảnh nào
+    const once = (to: Store) => backup({ zalo: to === main ? zalo : { ...zalo, avatars: undefined }, known: () => peopleSeen(accountId), store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max) => fetchMedia(url, max, abort.signal), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
     let report = await once(store);
     if (kind === "daily" && store === main && report.error && UNREACHABLE.has(report.error.code)) {
       why = report.error.message;

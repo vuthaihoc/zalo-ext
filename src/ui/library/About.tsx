@@ -4,8 +4,9 @@ import { search, senderOf, type Archive, type Conv, type Hit, type Want } from "
 import type { Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
 import { Calendar } from "./Calendar.tsx";
+import { Face } from "./Face.tsx";
 import { sizeOf, vn } from "./parts.tsx";
-import { Face, Tile, TYPE } from "./Results.tsx";
+import { Tile, TYPE } from "./Results.tsx";
 
 const ALL = { words: [], from: [], in: [], has: [] };
 
@@ -17,7 +18,7 @@ export function About({ archive, conv, store, at, pick, open, go, all, close }: 
   const i = conv.info, More = ({ want, n, name }: { want: Want; n: number; name: string }) => <h3>{name} <small>{number(n)}</small>{n > 0 && <button className="link" onClick={() => all(want)}>Xem tất cả</button>}</h3>;
   return (
     <aside className="about" aria-label={`Thông tin về ${conv.name}`}>
-      <div className="line"><Face c={conv} /><p className="who"><strong className="veil">{conv.name}</strong><small>{TYPE[conv.type]}</small></p><button className="icon" aria-label="Đóng cột thông tin" onClick={close}>×</button></div>
+      <div className="line"><Face name={conv.name} type={conv.type} id={conv.info.id} /><p className="who"><strong className="veil">{conv.name}</strong><small>{TYPE[conv.type]}</small></p><button className="icon" aria-label="Đóng cột thông tin" onClick={close}>×</button></div>
       <p className="hint">{number(i.totals.messages)} tin{i.oldest && i.newest && `, từ ${vn(i.oldest.time)} đến ${vn(i.newest.time)}`}.</p>
       <Calendar key={conv.key + at} conv={conv} at={at} pick={pick} />
       <section><More want="images" n={images.length} name="Ảnh và video" />{images.length > 0 && <div className="photos">{images.slice(0, 9).map((h, n) => <Tile key={h.item!.path} h={h} root={archive.root} store={store} tz={archive.timezone} open={() => open(images, n)} />)}</div>}</section>

@@ -290,6 +290,9 @@ Bản đưa lên Web Store không có mã Drive và không xin quyền `identity
 - [x] Thiết kế lại cho dễ dùng (0.10.0): hai đến ba cột, ba nút lọc, bốn thẻ có số đếm, đi giữa các kết quả, xem video, mở tệp tại chỗ. `src/library/browse.ts`, `src/ui/library/`.
 - [x] Lượt thích (0.11.0): đọc cùng tin, ghi bù cho tin cũ theo mốc `reactedAt`, hiện dưới tin, lọc và xếp theo số lượt. `src/core/reactions.ts`, `lateReactions` trong `src/engine/backup.ts`. Người dùng đã đối chiếu với Zalo trên tài khoản thật ngày 23/12/2026: khớp.
 - [x] Ưu tiên, Khác, ghim, nhãn (0.11.0): ghi `folders.json` mỗi lượt, Thư viện lọc theo. Đã đối chiếu trên tài khoản thật cùng ngày: khớp.
+- [x] Lượt thích đè lên góc dưới của tin như Zalo (0.13.0).
+- [x] Ảnh đại diện của người và nhóm (0.13.0): lưu vào `media/avatars/`, danh sách ở `avatars.json`, lần đầu xét cả người đã có trong mục lục Thư viện. `src/engine/faces.ts`, `src/ui/library/Face.tsx`. Đã chạy cả lượt backup trong trang Zalo thật với phiên giả, chưa đối chiếu trên tài khoản thật.
+- [x] Ảnh và video dạng danh sách, không tải ảnh thu nhỏ, xếp được (0.13.0). `ordered` trong `src/library/browse.ts`.
 - [ ] Tải bản ảnh sạch (gỡ metadata), xuất ZIP.
 - [ ] "Quét lại ảnh": dựng lại mục lục từ EXIF khi mất file ngày.
 

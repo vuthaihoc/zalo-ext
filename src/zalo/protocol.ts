@@ -19,6 +19,8 @@ export interface Commands {
   /** Những tin có lượt thích thay đổi sau `after`, cũ trước. Nhiều quá thì trả từng phần */
   reactions: { args: { accountId: string; key: string; after: number }; value: { list: ZaloReacted[]; /** Đã tới lúc này */ upTo: number; more: boolean } };
   folders: { args: { accountId: string }; value: ZaloFolders };
+  /** Đường dẫn ảnh đại diện, lấy từ những gì Zalo đã nhớ trên máy. Không hỏi máy chủ Zalo. */
+  avatars: { args: { accountId: string; people: string[]; groups: string[] }; value: { people: Record<string, string>; groups: Record<string, string> } };
   /** Tin trong [from, to) đã lưu xong, bộ đọc thôi giữ hộ */
   saved: { args: { accountId: string; key: string; from: number; to: number }; value: true };
   /** Mở cuộc trò chuyện trên màn hình Zalo, y như tự bấm vào nó: Zalo sẽ báo đã xem. Chỉ gọi khi người dùng bấm nút. */

@@ -31,7 +31,7 @@ DỮ LIỆU THUỘC VỀ BẠN
 • Luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá.
 
 CẦN BIẾT TRƯỚC KHI CÀI
-• Extension đọc nội dung các cuộc trò chuyện bạn để bật, gồm tên người gửi, tin nhắn, ảnh và tệp, chỉ để sao lưu và cho bạn tìm lại.
+• Extension đọc nội dung các cuộc trò chuyện bạn để bật, gồm tên và ảnh đại diện của người gửi, tin nhắn, ảnh và tệp, chỉ để sao lưu và cho bạn tìm lại.
 • Cuộc trò chuyện ẩn bằng mã PIN cũng được sao lưu. Không muốn thì tắt cuộc đó trong mục Chọn nhóm.
 • Tin cũ của nhóm lấy lại được từ máy chủ. Chat cá nhân chỉ lưu được phần đang có trên máy, nên hãy đồng bộ tin nhắn từ điện thoại trước.
 • Bản sao lưu không được mã hoá thêm. Hãy giữ nơi lưu riêng tư.
@@ -127,7 +127,7 @@ Optional https://*/* and http://*/*: never requested at install. S3-compatible s
 
 | Loại | Đánh dấu | Vì sao |
 |---|---|---|
-| Personally identifiable information | Có | Tên, mã tài khoản, danh thiếp trong tin nhắn |
+| Personally identifiable information | Có | Tên, mã tài khoản, ảnh đại diện, danh thiếp trong tin nhắn |
 | Health information | Không | |
 | Financial and payment information | Không | |
 | Authentication information | Có | Khoá S3 do người dùng nhập, chỉ lưu trên máy |
