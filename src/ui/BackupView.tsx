@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { openPage, openPlace } from "../app/go.ts";
-import { send, type AllState, type Held, type Job, type LastRun, type Roster } from "../app/messages.ts";
+import { send, type AllState, type CopyState, type Held, type Job, type LastRun, type Roster } from "../app/messages.ts";
 import { convKey } from "../core/naming.ts";
 import type { RunReport } from "../engine/types.ts";
 import { AllCard } from "./AllCard.tsx";
@@ -9,7 +9,7 @@ import { Moving } from "./Move.tsx";
 import { Setup } from "./Setup.tsx";
 import { useUsed } from "./Usage.tsx";
 import { sizeOf } from "./library/parts.tsx";
-import { number, startRun, useHome, useJob, useStored } from "./hooks.ts";
+import { number, startRun, useCopying, useHome, useJob, useStored, when } from "./hooks.ts";
 
 const openSettings = () => void openPlace();
 
@@ -21,6 +21,7 @@ export function BackupView({ showZalo, choose }: { showZalo: () => void; choose:
   const held = useStored<Held>("local", "held");
   const roster = useStored<Roster>("local", "roster");
   const all = useStored<AllState>("local", "all");
+  const copy = useStored<CopyState>("local", "copy"), copying = useCopying();
   useEffect(() => { void send({ to: "bg", type: "sync" }); }, []);
 
   if (home === undefined || job === undefined || last === undefined) return null;
@@ -34,6 +35,7 @@ export function BackupView({ showZalo, choose }: { showZalo: () => void; choose:
       {job ? job.kind === "move" ? <Moving job={job} /> : <Running job={job} /> : <button className="main big" onClick={start}>Backup hôm nay</button>}
       {!job && <p className="hint">Lưu vào <strong>{home.place.label}</strong>. Chạy lại nhiều lần trong ngày không bị trùng tin.</p>}
       {!job && used && used.files > 0 && <p className="hint">Đã lưu <strong>{sizeOf(used.bytes)}</strong>, {number(used.files)} file. <button className="link" onClick={() => void openPage("usage")}>Xem dung lượng</button></p>}
+      {copy && (copying || copy.done || copy.error) && <p className={copy.error && !copying ? "warn" : "hint"}>Bản sao: {copying ? "đang chép" : copy.error ? "chưa chép được" : `chép xong ${when(copy.done!)}`}. <button className="link" onClick={openSettings}>Xem</button></p>}
       {!job && held && (
         <div className="note" role="status">
           <p><strong>Đang giữ tạm {number(Math.max(1, Math.round(held.bytes / 1048576)))} MB</strong> chưa ghi được vào nơi lưu.</p>

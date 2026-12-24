@@ -4,15 +4,15 @@ Bật mã hoá thì tin nhắn, ảnh, tệp và cả tên file được mã ho�
 
 Đổi lại, bạn chỉ xem được bản backup bằng ZaloKeep Pro (hoặc công cụ `rclone`), không mở trực tiếp trên điện thoại hay trên trang web của Drive.
 
-Bật hay tắt riêng cho từng nơi lưu. Hiện dùng được với Google Drive và S3. Với thư mục trên máy, hãy bật mã hoá ổ đĩa của hệ điều hành (BitLocker, FileVault).
+Bật hay tắt riêng cho kho chính và [bản sao](ban-sao.md). Hiện dùng được với Google Drive và S3. Với thư mục trên máy, hãy bật mã hoá ổ đĩa của hệ điều hành (BitLocker, FileVault).
 
 ## Bật
 
-1. Mở **Cài đặt → Nơi lưu**, chọn Google Drive hoặc Kho S3, điền như thường và tích **Mã hoá trước khi gửi đi**.
+1. Mở **Cài đặt → Nơi lưu**, bấm **Đổi nơi lưu** hoặc **Thêm bản sao**, chọn Google Drive hoặc Kho S3, điền như thường và tích **Mã hoá trước khi gửi đi**.
 2. Đặt mật khẩu, ít nhất 12 ký tự, hoặc bấm **Tạo giúp tôi**.
 3. Cất **mã khôi phục**: chép vào trình quản lý mật khẩu, tải file `.txt`, hoặc in ra giấy. Gõ lại 4 ký tự cuối để xác nhận.
 
-Từ đó extension tự chạy, không hỏi mật khẩu nữa.
+Từ đó extension tự chạy, không hỏi mật khẩu nữa. Kho chính và bản sao dùng chung được một mật khẩu và một mã khôi phục.
 
 > **Mất máy mà không còn mật khẩu lẫn mã khôi phục thì bản mã hoá coi như mất.** Không ai mở giúp được, kể cả tác giả ZaloKeep Pro. Gỡ extension cũng làm mất khoá trên máy này, nên hãy kiểm tra là bạn còn giữ mật khẩu hoặc mã trước khi gỡ.
 
@@ -40,7 +40,7 @@ Cài extension, chọn đúng nơi lưu như máy cũ, bấm kiểm tra. Extensi
 
 ## Lấy bản thường ra
 
-Trong **Nơi lưu**, bấm **Xuất bản thường** rồi chọn một thư mục trống. Extension chép cả kho ra đó ở dạng thường, còn nơi lưu vẫn như cũ.
+Khi kho chính được mã hoá, vào **Nơi lưu**, bấm **Xuất bản thường** rồi chọn một thư mục trống. Extension chép cả kho ra đó ở dạng thường, còn nơi lưu vẫn như cũ.
 
 ## Mở khi không có extension
 

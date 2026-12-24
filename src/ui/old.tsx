@@ -28,7 +28,7 @@ async function find(look: Look): Promise<{ view: View | null; count: number; fro
   const place = await loadPlace();
   if (!place) return none;
   if ((await place.allowed()) === "granted") {
-    const store = place.open(), older = await openOlder(store, look.accountId, look.key, look.before);
+    const store = place.whole(), older = await openOlder(store, look.accountId, look.key, look.before);
     return older ? { view: { look, older, store }, count: older.count, from: older.from } : none;
   }
   const cache = await openCache(), names = await cache.find(`${look.accountId}/`);

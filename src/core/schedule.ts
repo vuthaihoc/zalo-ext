@@ -54,3 +54,19 @@ export function firstDay(today: string, closed: string | undefined) {
 
 /** Ngày được chốt sau lượt trọn vẹn đầu tiên của một ngày. Chỉ chốt tới trước lượt liền trước, để đoạn nào cũng được đọc ít nhất hai lần ở hai ngày khác nhau. */
 export const closeDay = (day: string, ranBefore: string | undefined) => addDays(ranBefore && ranBefore < day ? ranBefore : day, -1);
+
+// ---- Bản sao ----
+
+export interface Copied { /** Lúc bắt đầu lượt chép gần nhất */ tried?: number; /** Số lần bắt đầu mà chưa lần nào xong */ tries?: number; /** Lần gần nhất chép đủ */ done?: number; /** Người dùng bấm Dừng */ stopped?: true }
+const DAY = 24 * 60 * MINUTE;
+/** Chép hỏng thì thử lại sau từng này, rồi cứ 6 giờ một lần: ổ cứng rời có thể mấy ngày mới cắm lại */
+const COPY_RETRY = [10, 30, 120, 360].map((m) => m * MINUTE);
+/** Lúc tự chép sang bản sao, nếu không có lượt backup nào gọi trước. Bị ngắt giữa chừng thì chép tiếp sớm; bấm Dừng thì đợi tới hôm sau. */
+export function nextCopy(now: number, s: Copied): number {
+  const soon = now + SOON, tried = Math.min(s.tried ?? 0, now), done = Math.min(s.done ?? 0, now); // đồng hồ máy có thể vừa bị chỉnh lùi
+  if (s.stopped) return Math.max(tried + DAY, soon);
+  if (s.tries) return Math.max(tried + COPY_RETRY[Math.min(s.tries, COPY_RETRY.length) - 1]!, soon);
+  return done && done >= tried ? Math.max(done + DAY, soon) : soon;
+}
+/** Vừa backup xong thì có chép luôn không: mỗi ngày một lần, và hôm nay người dùng đã bấm Dừng thì thôi */
+export const copyAfterRun = (now: number, s: Copied) => !(s.done && localDay(s.done) === localDay(now)) && !(s.stopped && s.tried && localDay(s.tried) === localDay(now));

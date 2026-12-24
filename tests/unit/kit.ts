@@ -2,7 +2,8 @@
 import type { Bytes, ConversationInfo, ZaloConversation, ZaloMessage } from "../../src/core/types.ts";
 import { backup, type Options } from "../../src/engine/backup.ts";
 import { DEFAULTS, MediaError, type Deps, type Mark, type Older, type RunKind } from "../../src/engine/types.ts";
-import type { Store } from "../../src/storage/store.ts";
+import type { Ledger, Row } from "../../src/storage/ledger.ts";
+import type { ListedStore, Store } from "../../src/storage/store.ts";
 export class Memory implements Store {
   files = new Map<string, Blob>();
   async read(p: string) { return this.files.get(p) ?? null; }
@@ -36,4 +37,27 @@ export class World {
   }
   run(kind: RunKind, o: Options, over: Partial<Deps> = {}) { return backup(this.deps(over), kind, o); }
   info(dir = "g_1__nhom") { return this.store.json<ConversationInfo>(`999/conversations/${dir}/info.json`); }
+}
+
+/** Kho liệt kê được mọi file, để thử chuyển kho và chép bản sao */
+export class Disk implements ListedStore {
+  all_ = new Map<string, { data: Uint8Array; mark: string }>();
+  writes: string[] = []; reads: string[] = [];
+  before: (path: string) => void = () => {};
+  onRead: (path: string) => void = () => {};
+  private n = 0;
+  constructor(files: Record<string, string> = {}) { for (const [k, v] of Object.entries(files)) this.set(k, v); }
+  set(p: string, d: string | Uint8Array) { this.all_.set(p, { data: typeof d === "string" ? new TextEncoder().encode(d) : d, mark: String(++this.n) }); }
+  get(p: string) { const f = this.all_.get(p); return f && new TextDecoder().decode(f.data); }
+  async read(p: string) { this.reads.push(p); this.onRead(p); const f = this.all_.get(p); return f?.data.length ? new Blob([f.data as Bytes]) : null; }
+  async write(p: string, d: Bytes | string | Blob) { this.before(p); this.writes.push(p); this.set(p, new Uint8Array(await new Blob([d]).arrayBuffer())); }
+  async list(dir: string) { const at = dir && `${dir}/`; return [...new Set([...this.all_.keys()].filter((k) => k.startsWith(at)).map((k) => k.slice(at.length).split("/")[0]!))]; }
+  async files(dir: string) { return [...this.all_].filter(([k]) => k.startsWith(`${dir}/`)).map(([path, f]) => ({ path, size: f.data.length, mark: f.mark })); }
+  dump() { return Object.fromEntries([...this.all_].map(([k, f]) => [k, new TextDecoder().decode(f.data)]).sort()); }
+}
+export class Book implements Ledger {
+  rows = new Map<string, Row>();
+  async all() { return new Map(this.rows); }
+  async put(p: string, r: Row) { this.rows.set(p, { ...r }); }
+  async clear() { this.rows.clear(); }
 }

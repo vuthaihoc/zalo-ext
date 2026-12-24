@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openPlace } from "../app/go.ts";
-import { send, type Job, type Rules, type ToPages } from "../app/messages.ts";
+import { send, type Copying, type Job, type Rules, type ToPages } from "../app/messages.ts";
 import { changeRules, type Overrides, type Rule } from "../core/rules.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
-import { loadPlace, type Place } from "../storage/place.ts";
+import { loadCopy, loadPlace, loadSpot, type Main, type Spot } from "../storage/place.ts";
 
 /** Giá trị trong chrome.storage, tự cập nhật khi nơi khác ghi. undefined khi chưa đọc xong. */
 export function useStored<T>(area: "local" | "session", key: string): T | null | undefined {
@@ -38,7 +38,7 @@ export function useRules(accountId: string | undefined): [Overrides, (base: Rule
 }
 const NONE: Overrides = {};
 
-export interface Home { place: Place; state: PermissionState }
+export interface Home { place: Main; state: PermissionState }
 /** Nơi lưu và quyền hiện có. null khi chưa chọn. */
 export function useHome(): [Home | null | undefined, () => Promise<void>] {
   const [home, set] = useState<Home | null>();
@@ -57,17 +57,30 @@ export function useHome(): [Home | null | undefined, () => Promise<void>] {
   return [home, load];
 }
 
+/** Kho chính và bản sao, kèm cách kết nối. Nằm trong IndexedDB nên phải nghe chrome.storage để biết lúc nào đổi. */
+export function useSpots(): [{ main: Spot | null; copy: Spot | null } | undefined, () => Promise<void>] {
+  const [spots, set] = useState<{ main: Spot | null; copy: Spot | null }>();
+  const load = useCallback(async () => { set({ main: await loadSpot(), copy: await loadCopy() }); }, []);
+  useEffect(() => {
+    void load();
+    const hear = (c: Record<string, unknown>) => { if (["placeName", "folderAlways", "copy", "move"].some((k) => k in c)) void load(); };
+    chrome.storage.local.onChanged.addListener(hear);
+    return () => chrome.storage.local.onChanged.removeListener(hear);
+  }, [load]);
+  return [spots, load];
+}
+
 /** Xin quyền ghi nếu cần rồi bắt đầu backup. Phải gọi ngay trong lúc bấm; ở side panel Chrome thường cấp luôn mà không hỏi. */
-export async function startRun(home: Home | null | undefined, reload: () => Promise<void>, kind: RunKind, only?: Only, reach?: Reach) {
+export async function startRun(home: { place: Pick<Main, "allow">; state: PermissionState } | null | undefined, reload: () => Promise<void>, kind: RunKind, only?: Only, reach?: Reach) {
   const ok = home && (home.state === "granted" || (await home.place.allow()) === "granted");
   await reload();
   if (!ok) return openPlace();
   await send({ to: "bg", type: "start", kind, only, reach });
 }
 
-/** Lượt đang chạy. Trang chạy ngầm bị tắt đột ngột thì không còn ai báo kết thúc, nên phải tự hỏi lại. */
-export function useJob() {
-  const job = useStored<Job>("session", "job"), running = !!job;
+/** Trang chạy ngầm bị tắt đột ngột thì không còn ai báo kết thúc, nên phải tự hỏi lại. */
+function useWatch<T>(key: string) {
+  const job = useStored<T>("session", key), running = !!job;
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => void send({ to: "bg", type: "sync" }).catch(() => {}), 3000);
@@ -75,6 +88,10 @@ export function useJob() {
   }, [running]);
   return job;
 }
+/** Lượt đang chạy */
+export const useJob = () => useWatch<Job>("job");
+/** Đang chép sang bản sao */
+export const useCopying = () => useWatch<Copying>("copying");
 
 /** Báo cho service worker khi trang đóng, để nó kiểm tra quyền ghi lâu dài. Đóng cả trang khi được yêu cầu. */
 export function joinPages() {
@@ -87,6 +104,6 @@ export const number = (n: number) => n.toLocaleString("vi-VN");
 export function when(ts: number) {
   const d = new Date(ts), day = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toDateString(); };
   const time = d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-  const name = d.toDateString() === day(0) ? "hôm nay" : d.toDateString() === day(1) ? "ngày mai" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  const name = d.toDateString() === day(0) ? "hôm nay" : d.toDateString() === day(1) ? "ngày mai" : d.toDateString() === day(-1) ? "hôm qua" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
   return `${time} ${name}`;
 }

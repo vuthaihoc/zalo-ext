@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { highlight } from "../../library/query.ts";
 import { readKept } from "../../library/keep.ts";
+import { isAway } from "../../storage/reach.ts";
 import type { Store } from "../../storage/store.ts";
 
 export const vn = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
@@ -63,28 +64,28 @@ export function useHold(box: React.RefObject<HTMLElement | null>, rows: string, 
   return mark;
 }
 
-/** Đường dẫn tạm tới một file trong kho; tự thu hồi để không giữ hết ảnh trong bộ nhớ. */
+/** Đường dẫn tạm tới một file trong kho; tự thu hồi để không giữ hết ảnh trong bộ nhớ. lost: vì sao không có. Cả hai trống là đang đọc */
 export function useFile(store: Store, path: string | undefined, on = true) {
-  const [url, set] = useState<string | null>();
+  const [got, set] = useState<{ url?: string; lost?: string }>({});
   useEffect(() => {
     if (!path || !on) return;
     let alive = true, made: string | undefined;
-    readKept(store, path).then((b) => { if (!alive) return; if (b) made = URL.createObjectURL(b); set(made ?? null); }, () => { if (alive) set(null); });
-    return () => { alive = false; if (made) URL.revokeObjectURL(made); set(undefined); };
+    readKept(store, path).then((b) => { if (!alive) return; if (b) made = URL.createObjectURL(b); set(made ? { url: made } : { lost: MISSING.saved }); }, (e: unknown) => { if (alive) set({ lost: isAway(e) ? e.message : MISSING.saved }); });
+    return () => { alive = false; if (made) URL.revokeObjectURL(made); set({}); };
   }, [store, path, on]);
-  return url;
+  return got;
 }
 
 /** Ảnh chỉ đọc khi cuộn tới gần. Chrome quá cũ không hiện được JPEG XL thì nói rõ thay vì để khung trống. */
 export function Picture({ store, path, alt, width, height, fit }: { store: Store; path: string | undefined; alt: string; width?: number; height?: number; fit?: boolean }) {
   const [box, near] = useNear<HTMLSpanElement>();
-  const url = useFile(store, path, near), [bad, setBad] = useState(false);
+  const { url, lost } = useFile(store, path, near), [bad, setBad] = useState(false);
   // Giữ sẵn chỗ kể cả khi không biết cỡ ảnh, để ảnh hiện ra không đẩy tin đang đọc đi chỗ khác
   const n = width && height ? width / height : 1, ratio = { aspectRatio: n, "--ratio": n } as CSSProperties;
   return (
     <span ref={box} className={`picture ${fit ? "fit" : ""}`} style={fit ? undefined : ratio}>
       {url && !bad ? <img src={url} alt={alt} decoding="async" onError={() => setBad(true)} />
-        : (url === null || bad) && <span className="lost">{!bad ? MISSING.saved : path?.endsWith(".jxl") ? "Chrome này chưa hiện được ảnh JPEG XL" : "Không mở được ảnh này"}</span>}
+        : (lost || bad) && <span className="lost">{!bad ? lost : path?.endsWith(".jxl") ? "Chrome này chưa hiện được ảnh JPEG XL" : "Không mở được ảnh này"}</span>}
     </span>
   );
 }

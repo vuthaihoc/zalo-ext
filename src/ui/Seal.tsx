@@ -5,7 +5,7 @@ import { accountsOf } from "../engine/move.ts";
 import { KEY_FILE, MIN_PASSWORD, newCode, newSeal, readCode, showCode, unlockCode, weakness, type Seal } from "../seal/key.ts";
 import { keysOf, openName } from "../seal/rclone.ts";
 import { recoveryText, type Where } from "../seal/recovery.ts";
-import { changePassword, dropOld, loadKept, loadOld, loadSpot, placeOf, sealSpot, type Kept, type Spot } from "../storage/place.ts";
+import { changePassword, dropOld, loadKept, loadOld, placeOf, sealSpot, type Kept, type Next, type Spot } from "../storage/place.ts";
 import { lookInto, SUB, type Found } from "../storage/sealed.ts";
 import { copy } from "./Move.tsx";
 
@@ -31,7 +31,7 @@ function Secret({ label, value, set, show, fresh, help }: { label: string; value
 }
 
 /** Chạy một việc hơi lâu: khoá nút trong lúc chờ, hỏng thì nói vì sao */
-function useTask() {
+export function useTask() {
   const [busy, setBusy] = useState(false), [said, say] = useState("");
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -116,10 +116,10 @@ function KeepCode({ code, spot, use, cancel }: { code: string; spot: Spot; use: 
 
 // ---- Bật mã hoá cho một nơi vừa chọn, hoặc mở một kho đã mã hoá ----
 
-export interface AskSeal { /** Chưa có seal */ spot: Spot; found: Found; said: (accounts: number) => string }
+export interface AskSeal { /** Chưa có seal */ spot: Next; found: Found; said: (accounts: number) => string }
 type Step = { at: "open" } | { at: "lost" } | { at: "reuse"; kept: Kept } | { at: "password"; /** Kho đã có mã, chỉ thiếu file khoá */ code?: string } | { at: "code"; code: string; password: string };
 
-export function SealSteps({ ask: { spot, found }, done, cancel }: { ask: AskSeal; done: (spot: Spot, accounts: number) => Promise<void>; cancel: () => void }) {
+export function SealSteps({ ask: { spot, found }, done, cancel }: { ask: AskSeal; done: (spot: Next, accounts: number) => Promise<void>; cancel: () => void }) {
   const [step, go] = useState<Step | null>(found.lock ? { at: "open" } : found.strange.length ? { at: "lost" } : null);
   useEffect(() => { if (!step) void loadKept().then(([kept]) => go(kept ? { at: "reuse", kept } : { at: "password" }), () => go({ at: "password" })); }, [step]);
   if (!step) return null;
@@ -179,12 +179,23 @@ function Reuse({ kept, use, fresh, cancel }: { kept: Kept; use: () => Promise<vo
 
 // ---- Khi kho đang dùng được mã hoá ----
 
-export function SealCard({ busy }: { /** Đang có lượt chạy */ busy: boolean }) {
-  const [spot, setSpot] = useState<Spot | null>(null), [open, set] = useState<"password" | "code" | null>(null), [good, setGood] = useState(""), task = useTask();
-  useEffect(() => { void loadSpot().then(setSpot); }, []);
-  if (!spot?.seal) return null;
-  if (open === "password") return <PasswordForm title="Đổi mật khẩu" action="Đổi mật khẩu" note="Mã khôi phục giữ nguyên, dữ liệu không phải ghi lại. Máy khác đang dùng kho này vẫn chạy tiếp, không phải nhập lại." cancel={() => set(null)}
-    use={async (p) => { await changePassword(p); setSpot(await loadSpot()); set(null); setGood("Đã đổi mật khẩu. Mã khôi phục vẫn như cũ."); }} />;
+type Sealed = Spot & { seal: Seal };
+const sealed = (s: Spot | null): s is Sealed => !!s?.seal;
+/** Mỗi khoá một khung: kho chính và bản sao dùng chung khoá thì chỉ có một */
+export function SealCards({ main, copy: second, ...rest }: { main: Spot | null; copy: Spot | null; /** Đang có lượt chạy */ busy: boolean; reload: () => Promise<void> }) {
+  const same = sealed(main) && sealed(second) && main.seal.file.id === second.seal.file.id;
+  return (
+    <>
+      {sealed(main) && <SealCard key={main.seal.file.id} spot={main} main about={same ? "Dùng chung cho kho chính và bản sao." : sealed(second) ? "Dùng cho kho chính." : undefined} {...rest} />}
+      {sealed(second) && !same && <SealCard key={second.seal.file.id} spot={second} about="Dùng cho bản sao." {...rest} />}
+    </>
+  );
+}
+
+function SealCard({ spot, main, about: whom, busy, reload }: { spot: Sealed; main?: true; about?: string; busy: boolean; reload: () => Promise<void> }) {
+  const [open, set] = useState<"password" | "code" | null>(null), [good, setGood] = useState(""), task = useTask();
+  if (open === "password") return <PasswordForm title="Đổi mật khẩu" action="Đổi mật khẩu" about={whom} note="Mã khôi phục giữ nguyên, dữ liệu không phải ghi lại. Máy khác đang dùng kho này vẫn chạy tiếp, không phải nhập lại." cancel={() => set(null)}
+    use={async (p) => { await changePassword(p, spot.seal.file.id).finally(reload); set(null); setGood("Đã đổi mật khẩu. Mã khôi phục vẫn như cũ."); }} />;
   if (open === "code") return <section className="daily s3"><h2>Mã khôi phục</h2><Code code={spot.seal.code} spot={spot} /><div className="row"><button className="main" onClick={() => set(null)}>Xong</button></div></section>;
   const show = (what: "password" | "code") => { setGood(""); task.say(""); set(what); };
   const out = () => void task.run(async () => {
@@ -199,11 +210,12 @@ export function SealCard({ busy }: { /** Đang có lượt chạy */ busy: boole
   const rows: [string, string, string, () => void, boolean?][] = [
     ["Mật khẩu", "Dùng khi mở kho trên máy khác", "Đổi mật khẩu", () => show("password")],
     ["Mã khôi phục", "Dùng khi quên mật khẩu", "Xem lại mã", () => show("code")],
-    ["Bản thường", "Chép cả kho ra một thư mục, mở được không cần extension", "Xuất bản thường", out, busy || task.busy],
+    ...(main ? [["Bản thường", "Chép cả kho ra một thư mục, mở được không cần extension", "Xuất bản thường", out, busy || task.busy] as [string, string, string, () => void, boolean]] : []),
   ];
   return (
     <section className="daily">
       <h2>Mật khẩu và mã khôi phục</h2>
+      {whom && <p>{whom}</p>}
       <ul className="sealing">{rows.map(([name, about, action, act, off]) => <li key={name}><span>{name}<small>{about}</small></span><button disabled={off} onClick={act}>{action}</button></li>)}</ul>
       {task.said}
       {good && <p className="good" role="status">{good}</p>}

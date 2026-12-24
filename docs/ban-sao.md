@@ -1,0 +1,76 @@
+# Bản sao thứ hai
+
+Backup vẫn ghi vào **kho chính** như thường. Mỗi ngày một lần, sau lượt backup, extension chép phần mới sang **bản sao** ở một nơi khác. Hỏng máy hay mất một nơi thì vẫn còn nơi kia.
+
+Kho chính và bản sao bật mã hoá riêng. Ví dụ hay dùng: thư mục trên máy để thường cho dễ mở, bản sao trên S3 thì mã hoá.
+
+## Thêm
+
+1. Mở **Cài đặt → Nơi lưu**, ở khung **Bản sao** bấm **Thêm bản sao**.
+2. Chọn Kho S3, Google Drive, hoặc một thư mục trên ổ cứng rời hay ổ mạng, rồi điền như khi chọn kho chính.
+3. Với S3 và Google Drive, ô **Mã hoá trước khi gửi đi** được tích sẵn. Xem [dung-ma-hoa.md](dung-ma-hoa.md). Thư mục trên máy thì chưa mã hoá được.
+
+Lần đầu chép toàn bộ nên có thể lâu. Đóng trang cũng được, backup vẫn chạy trong lúc chép. Tắt Chrome thì lần sau chép tiếp từ chỗ dở.
+
+Bản sao phải nằm ở chỗ khác kho chính: extension không cho đặt trùng hay lồng vào nhau. Chung bucket hoặc chung tài khoản Google thì vẫn dùng được, nhưng mất chỗ đó là mất cả hai.
+
+## Hai bên có giống nhau không
+
+**Chép xong thì mọi file kho chính có, bản sao cũng có và giống hệt.** Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại, kể cả khi kho chính không còn. Extension không xoá gì ở cả hai nơi.
+
+| Kho chính | Khi chép |
+|---|---|
+| Có tin mới | Chép thêm sang |
+| Một ngày bị thiếu tin mà bản sao còn giữ | Bù tin và ảnh của ngày đó lại cho kho chính, rồi hai bên giống nhau |
+| Cùng một tin có ở cả hai | Dùng bản của kho chính, trừ khi nó đã mất nội dung thu hồi hoặc mất ảnh mà bản sao còn giữ |
+| Mất hẳn một file | Bản sao vẫn giữ, kho chính không tự có lại |
+| Mất hơn 20 file và hơn 10%, hoặc mất hẳn một tài khoản | Dừng lại để hỏi, chưa chép gì |
+
+Vì vậy, muốn bỏ hẳn một tin thì phải bỏ ở cả hai nơi. Chỉ sửa file ở kho chính thì lần chép sau tin đó được bù lại.
+
+Vài chỗ hai bên khác nhau: nhật ký (`_logs`) và file chỉ chỗ phần cũ (`_index`) không được chép; giữa hai lần chép thì bản sao có thể chậm tới một ngày; bản sao mã hoá thì giống ở nội dung khi mở ra; và file bạn sửa tay thành sai định dạng thì để yên cả hai bên.
+
+Gặp trường hợp cuối thì xem lại kho chính trước: có thể ổ đĩa chưa cắm, hoặc đang trỏ nhầm thư mục. Nếu bạn chủ ý xoá bớt thì bấm **Vẫn chép tiếp**.
+
+**Thư viện chỉ đọc kho chính**, nên thứ gì chỉ còn ở bản sao thì chưa hiện ra, trừ khi bạn đã chọn để phần cũ ở lại đó như ở mục dưới. Muốn xem thì dùng bản sao làm kho chính. Chưa có cách lấy riêng phần thiếu về lại kho chính.
+
+Nối vào một nơi đã có backup từ trước cũng theo luật này.
+
+## Đổi kho chính mà vẫn dùng tiếp nơi cũ
+
+Ví dụ đang lưu trên Google Drive, nay muốn kho chính nằm trên máy cho nhanh. Vào **Cài đặt → Nơi lưu → Đổi nơi lưu**, chọn thư mục, rồi chọn một trong hai cách:
+
+| | Để phần cũ ở lại Google Drive | Chép hết sang thư mục |
+|---|---|---|
+| Lúc đổi | Nhanh, chỉ đọc danh sách ngày của từng cuộc | Kho lớn thì mất vài giờ |
+| Chỗ trên máy | Gần như không tốn | Bằng cả kho cũ |
+| Tin mới | Lưu ở máy, mỗi ngày chép sang Drive | Như bên |
+| Xem tin cũ | Đọc từ Drive, cần có mạng | Đọc từ máy |
+| Phần cũ có mấy bản | **Một**, ở Drive | Hai, nếu để tích ô **Giữ Google Drive làm bản sao** |
+
+Cách nào thì những gì đang có trên Drive cũng được dùng tiếp, không phải tải lên lại. Muốn bỏ hết đồ cũ thì bấm **Bắt đầu kho trống**.
+
+Khi để phần cũ ở lại:
+
+- **Đừng xoá thư mục đó trên Drive.** Phần cũ chỉ có một bản ở đấy, giống như trước khi đổi.
+- Không gỡ hay thay được bản sao này. Muốn dùng nơi khác thì bấm **Dùng làm kho chính** trước, rồi thêm bản sao mới.
+- Tin tới muộn cho một ngày cũ thì extension đọc ngày đó về, gộp rồi ghi vào máy. Mất mạng thì để lại cho lượt sau, không ghi bản thiếu.
+- Máy chưa từng mở Thư viện thì lần mở đầu phải đọc các ngày cũ từ Drive nên lâu.
+- **Xuất bản thường** từ kho mã hoá vẫn ra đủ cả phần cũ.
+- Trên máy khác, chọn thẳng Google Drive làm nơi lưu cũng được. Còn nếu chọn thư mục này thì phải thêm Drive làm bản sao mới xem được tin cũ; khung Bản sao có nhắc.
+- Đang có bản sao rồi, hoặc vừa bật mã hoá cho nơi mới, thì không có cách này.
+
+Vì sao làm như vậy và những bước sau: [muc-luc.md](muc-luc.md).
+
+## Kho chính hỏng
+
+Ở khung Bản sao, bấm **Đổi hoặc gỡ bản sao → Dùng làm kho chính**. Nếu đã để phần cũ ở lại đó thì nút đầu tên là **Xem kết nối**. Khi extension thấy kho chính mất nhiều dữ liệu thì có sẵn nút **Dùng bản sao**. Từ đó backup lưu vào đấy và Thư viện đọc từ đấy. Sau đó bạn không còn bản sao nào, nhớ thêm lại một nơi khác.
+
+Mất cả máy thì cài extension trên máy mới, chọn đúng nơi giữ bản sao làm nơi lưu. Nếu bản đó được mã hoá thì nhập mật khẩu hoặc mã khôi phục.
+
+## Cần biết
+
+- Bản sao có thể chậm hơn kho chính tới một ngày. Bấm **Chép ngay** nếu cần.
+- Sau mỗi lần chép, extension mở thử 3 file ngẫu nhiên ở bản sao rồi so với kho chính.
+- Không chép được thì thử lại sau 10 phút, 30 phút, 2 giờ, rồi 6 giờ một lần. Cần bạn xử lý, hoặc quá 3 ngày chưa chép được, thì có thông báo.
+- Gỡ bản sao chỉ là thôi chép. Những gì đã chép vẫn nằm ở đó, bạn tự xoá nếu không cần.

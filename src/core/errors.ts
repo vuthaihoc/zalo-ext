@@ -1,5 +1,5 @@
 export type ErrorCode =
-  | "no-folder" | "permission" | "missing" | "full" | "blocked" | "network" | "key" | "conflict"
+  | "no-folder" | "permission" | "missing" | "full" | "blocked" | "network" | "key" | "conflict" | "shrunk" | "away"
   | "no-zalo" | "consent" | "login" | "silent" | "account" | "changed" | "refused" | "other";
 
 /** Lỗi khiến cả lượt chạy không thể đi tiếp, kèm mã để giao diện đưa đúng nút sửa. */

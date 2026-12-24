@@ -1,13 +1,13 @@
-import { closeDay, localDay, mayOpen, nextRun } from "../core/schedule.ts";
+import { closeDay, copyAfterRun, localDay, mayOpen, nextCopy, nextRun } from "../core/schedule.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { answerToken } from "../storage/google.ts";
-import { loadNext, loadPlace, placeOf } from "../storage/place.ts";
+import { loadCopy, loadNext, loadPlace, placeOf } from "../storage/place.ts";
 import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
 import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
 import { isLive, LIVE_PORT, Watcher, type Around, type LiveState } from "./live.ts";
 import { readReady, READY_KEYS } from "./ready.ts";
-import { VERSION, type AllState, type Connected, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
+import { VERSION, type AllState, type Connected, type Copying, type CopyState, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
 
 const ZALO_TABS = `${ZALO_URL}*`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -179,7 +179,7 @@ const openOffscreen = () => atDoor(async () => {
 });
 /** Đóng khi không còn ai cần tới. Gói live còn dở thì cho nó dừng và ghi nốt nhật ký trước */
 const closeOffscreen = () => atDoor(async () => {
-  const needed = async () => watching || !!(await jobNow());
+  const needed = async () => watching || !!(await jobNow()) || !!(await copyingNow());
   if (!(await hasOffscreen()) || (await needed())) return;
   await toOffscreen({ to: "offscreen", type: "rest" }).catch(() => {});
   if (!(await needed())) await chrome.offscreen.closeDocument().catch(() => {});
@@ -222,6 +222,7 @@ async function finished(run: LastRun, held: Held | null) {
     if (all) await chrome.storage.local.set({ all: { ...all, done: all.total, complete: true } });
   }
   await wrapUp(run.outcome === "failed" || !!held);
+  if (run.outcome !== "failed" && !held && copyAfterRun(Date.now(), (await copyState()) ?? {})) await startCopy();
 }
 async function wrapUp(trouble: boolean) {
   await setJob(null);
@@ -230,6 +231,7 @@ async function wrapUp(trouble: boolean) {
   await releaseZalo().catch(console.error);
   if (starting) await starting;
   await plan();
+  await planCopy();
 }
 
 // ---- Chuyển kho ----
@@ -238,20 +240,90 @@ async function startMove(keep?: true) {
   if (await busy()) return;
   const [home, next] = [await loadPlace(), await loadNext()], startedAt = Date.now();
   if (!home || !next) return;
-  await chrome.storage.local.set({ move: { from: home.label, to: placeOf(next).label, startedAt, report: null, keep } satisfies MoveState });
-  await launch({ kind: "move", startedAt, progress: null, keep }, { to: "offscreen", type: "move", keep, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
+  await haltCopy(); // chuyển xong thì kho chính là nơi khác
+  await chrome.storage.local.set({ move: { from: home.label, to: placeOf(next).label, startedAt, report: null, keep, ...(next.stay && !keep && { stay: true }), ...(next.leave && !keep && { leave: true }) } satisfies MoveState });
+  await launch({ kind: "move", startedAt, progress: null, keep, ...(next.leave && !keep && { leave: true }) }, { to: "offscreen", type: "move", keep, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
 }
 
 async function moved({ report, place }: Extract<ToBackground, { type: "moved" }>) {
   const { move } = await chrome.storage.local.get<{ move?: MoveState }>("move");
   if (move) await chrome.storage.local.set({ move: { ...move, report } satisfies MoveState });
-  if (place) await chrome.storage.local.set({ placeName: place.name, folderAlways: place.always });
+  if (place) {
+    // Kho chính đổi chỗ thì tình trạng cũ của bản sao hết đúng
+    if (await loadCopy()) await chrome.storage.local.set({ copy: { at: Date.now() } satisfies CopyState }); else await chrome.storage.local.remove("copy");
+    await chrome.storage.local.set({ placeName: place.name, folderAlways: place.always });
+  }
   // Chép lâu thì người dùng đã sang việc khác
   const done = !!place || (report.outcome === "done" && !report.failed.length);
   if (move?.keep && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(done ? "Đã xuất xong bản thường" : "Chưa xuất xong bản thường", done ? `Bản này nằm ở ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
   else if (move && report.outcome !== "stopped" && Date.now() - move.startedAt > 60_000) tell(place ? "Đã chuyển xong bản backup" : "Chưa chuyển xong bản backup", place ? `Từ giờ ZaloKeep Pro lưu vào ${move.to}.` : report.error?.message ?? "Có file chưa chép được. Bấm để xem.", "settings");
   await wrapUp(!done && report.outcome !== "stopped");
+  if (place) await startCopy(); // kho chính vừa đổi chỗ: so lại với bản sao
 }
+
+// ---- Bản sao ----
+
+const COPY_ALARM = "copy", HOUR = 3_600_000;
+const copyingNow = async () => (await chrome.storage.session.get<{ copying?: Copying }>("copying")).copying;
+const copyState = async () => (await chrome.storage.local.get<{ copy?: CopyState }>("copy")).copy;
+const mirroring = async () => (await hasOffscreen()) && !!(await toOffscreen({ to: "offscreen", type: "mirroring" }).catch(() => false));
+
+let copyStart: Promise<unknown> | null = null;
+/** hand: người dùng vừa bấm */
+const startCopy = (o: { hand?: true; force?: true } = {}) => (copyStart ??= launchCopy(o).finally(() => { copyStart = null; }));
+async function launchCopy({ hand, force }: { hand?: true; force?: true }) {
+  if (!(await agreed()) || (await jobNow())?.kind === "move" || (await mirroring())) return;
+  const main = await loadPlace(), to = await loadCopy(), startedAt = Date.now();
+  if (!main || !to) return;
+  // Kho chính đang đợi người dùng cho phép thì chưa đọc được gì, và chỗ khác đã báo chuyện đó rồi
+  if (!hand && (await main.allowed()) !== "granted") return chrome.alarms.create(COPY_ALARM, { when: startedAt + HOUR });
+  const copy = await copyState();
+  // Đếm trước khi chạy, để lượt bị ngắt đột ngột cũng tính là một lần thử
+  await chrome.storage.local.set({ copy: { at: startedAt, ...copy, tried: startedAt, tries: hand ? 1 : (copy?.tries ?? 0) + 1, stopped: undefined } satisfies CopyState });
+  await chrome.storage.session.set({ copying: { startedAt, progress: null } satisfies Copying });
+  await openOffscreen();
+  await toOffscreen({ to: "offscreen", type: "copy", force, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
+}
+
+/** Phải người dùng sửa thì mới chép tiếp được, nên báo ngay */
+const URGENT = new Set(["shrunk", "key", "full", "permission"]);
+async function copied(report: Extract<ToBackground, { type: "copied" }>["report"]) {
+  const copy = await copyState(), now = Date.now(), { totalFiles, totalBytes, opened, held, left, failed, mended, error } = report;
+  if (copy && (await loadCopy())) {
+    const { at, tried, tries, told } = copy;
+    if (report.outcome === "stopped") await chrome.storage.local.set({ copy: { ...copy, tries: 0, stopped: true, error: undefined } satisfies CopyState });
+    else if (report.outcome === "done") {
+      await chrome.storage.local.set({ copy: { at, tried, tries: 0, done: now, last: { totalFiles, totalBytes, opened, held, left, failed, mended } } satisfies CopyState });
+      if (!copy.done && totalFiles && now - (tried ?? now) > 60_000) tell("Đã chép xong bản sao", `Đủ ${totalFiles.toLocaleString("vi-VN")} file. Từ giờ phần mới được chép mỗi ngày một lần.`, "settings");
+    } else {
+      const days = Math.floor((now - (copy.done ?? at)) / (24 * HOUR)), loud = !!error && (URGENT.has(error.code) || days >= 3) && now - (told ?? 0) > 72 * HOUR;
+      await chrome.storage.local.set({ copy: { ...copy, tries, error: { ...(error ?? { code: "other", message: "" }), wait: totalFiles - report.files }, ...(loud && { told: now }) } satisfies CopyState });
+      if (loud) tell(days >= 1 ? `Bản sao ${days} ngày chưa chép được` : "Bản sao chưa chép được", error.message, "settings");
+    }
+  }
+  await chrome.storage.session.remove("copying");
+  await closeOffscreen();
+  await planCopy();
+}
+/** Dừng hẳn rồi mới trả lời, để nơi gọi đổi được kho chính hoặc bản sao */
+async function haltCopy() {
+  if (copyStart) await copyStart;
+  if (!(await copyingNow())) return;
+  if (await hasOffscreen()) await toOffscreen({ to: "offscreen", type: "copy-halt" }).catch(() => {});
+  await chrome.storage.session.remove("copying");
+  const copy = await copyState();
+  if (copy) await chrome.storage.local.set({ copy: { ...copy, tries: 0 } satisfies CopyState });
+}
+/** Hẹn lần tự chép kế tiếp. Gọi bao nhiêu lần cũng được. */
+async function planCopy() {
+  if (copyStart || (await copyingNow())) return; // chép xong sẽ tính lại
+  if (!(await loadCopy()) || !(await agreed())) return void (await chrome.alarms.clear(COPY_ALARM));
+  const now = Date.now(), at = nextCopy(now, (await copyState()) ?? {}), alarm = await chrome.alarms.get(COPY_ALARM);
+  // Hẹn cũ sắp tới rồi thì giữ, nếu không mỗi lần thức dậy lại lùi thêm một chút
+  if (alarm && alarm.scheduledTime > now && (alarm.scheduledTime === at || (at < now + HOUR && alarm.scheduledTime <= now + HOUR))) return;
+  await chrome.alarms.create(COPY_ALARM, { when: at });
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === COPY_ALARM) void ready.then(() => startCopy()).catch(console.error); });
 
 /** Nhớ backup tất cả đã tới cuộc thứ mấy, để tắt Chrome giữa chừng vẫn biết là còn dở. */
 async function keepPlace(job: Job) {
@@ -263,6 +335,8 @@ async function keepPlace(job: Job) {
 /** Lượt chạy bị ngắt đột ngột thì trạng thái "đang chạy" còn sót lại; dọn khi mở giao diện và khi service worker khởi động. */
 async function sync() {
   if (starting) await starting;
+  if (copyStart) await copyStart;
+  if ((await copyingNow()) && !(await mirroring())) await chrome.storage.session.remove("copying");
   if (!(await running())) { await setJob(null); void closeOffscreen().catch(console.error); await releaseZalo().catch(console.error); }
   if (await jobNow()) return;
   await paint(!!(await chrome.storage.local.get<{ held?: Held | null }>("held")).held);
@@ -334,7 +408,7 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void fire().cat
 chrome.runtime.onStartup.addListener(() => {}); // chỉ để Chrome đánh thức service worker khi mở máy
 chrome.storage.local.onChanged.addListener((c) => { if (c.settings || c.agreed) void plan(); });
 /** Mỗi lần thức dậy: dọn lượt bị ngắt rồi tính lại lịch. Lượt mới phải đợi xong việc này, nếu không sẽ bị dọn nhầm. */
-const ready = sync().then(plan).catch(console.error);
+const ready: Promise<void> = sync().then(plan).then(planCopy).catch(console.error);
 
 // ---- Live mode ----
 
@@ -433,8 +507,13 @@ chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
       case "start": return ready.then(() => begin(m.kind, m.only, m.reach));
       case "move": return ready.then(() => lock(() => startMove(m.keep)));
       case "moved": return moved(m);
+      case "copy": return ready.then(() => startCopy({ hand: true, force: m.force }));
+      case "copy-stop": return toOffscreen({ to: "offscreen", type: "copy-stop" });
+      case "copy-halt": return haltCopy();
+      case "copying": return chrome.storage.session.set({ copying: m.copying });
+      case "copied": return copied(m.report);
       case "stop": case "skip": return toOffscreen({ to: "offscreen", type: m.type });
-      case "sync": return sync().then(plan);
+      case "sync": return sync().then(plan).then(planCopy);
       case "connect": return m.wake ? connectOrOpen() : connect();
       case "closing": return probe();
       case "reopen": return reopen();

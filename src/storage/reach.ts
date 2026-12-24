@@ -1,0 +1,99 @@
+/**
+ * Kho chính cộng với phần cũ nằm ở bản sao. Đổi kho chính thì không phải chép kho cũ về: file nào kho chính không có thì đọc từ bản sao, còn ghi thì luôn vào kho chính.
+ * Phần cũ nằm ở đâu ghi trong _index/noi-luu.json. File này chỉ có ở kho chính, không bao giờ được chép sang bản sao. Kho nào không có nó thì mọi thứ như thường.
+ * Ngày nào có tin thì xem info.json của cuộc đó, nên ngày mới tinh không bao giờ phải hỏi bản sao.
+ */
+import { AppError, type ErrorCode } from "../core/errors.ts";
+import type { Bytes, ConversationInfo } from "../core/types.ts";
+import { fullNames } from "../engine/full-names.ts";
+import { exists, readJson, StoreError, type FileEntry, type ListedStore, type Store } from "./store.ts";
+
+export const AWAY = "_index/noi-luu.json";
+export interface Away {
+  schema: "khochat/away@1";
+  /** Cho người mở file này ra xem */
+  note: string;
+  /** Nơi giữ phần cũ. id để biết bản sao đang nối có đúng là nơi đó không */
+  where: { id: string; label: string };
+  /** Ngày đổi kho: từ hôm đó tin mới nằm ở kho chính */
+  since: string;
+  /** false khi mới lập được một phần */
+  ready: boolean;
+  accounts: Record<string, { conversations: number; days: number; messages: number; /** Ngày cũ nhất */ from?: string }>;
+}
+/** null khi kho này có đủ mọi thứ */
+export const loadAway = async (main: Store) => { const a = await readJson<Away>(main, AWAY); return a?.ready ? a : null; };
+
+/** Bản sao đang nối với kho chính */
+export interface Copy { id: string; label: string; open(): ListedStore }
+
+/** Phần cũ đang ở nơi khác mà chưa đọc được. Chỉ hỏng những gì cần tới phần đó, không phải cả lượt */
+export const isAway = (e: unknown): e is AppError => e instanceof AppError && e.code === "away";
+const CUT = new Set<ErrorCode>(["no-folder", "permission", "missing", "network", "key"]);
+/** Vừa không vào được thì nghỉ chừng này rồi mới thử lại, để mở Thư viện lúc mất mạng không phải đợi từng ngày một */
+const REST = 30_000;
+const DAY = /^(\d+)\/(conversations\/[^/]+)\/\d{4}\/(\d{4}-\d\d-\d\d)\.(json|md)$/, MEDIA = /^(\d+)\/media\//;
+
+export class Reach implements ListedStore {
+  peek?: (dirs: string[]) => Promise<void>;
+  private away: Promise<Away | null> | undefined;
+  private old: ListedStore | undefined;
+  private infos = new Map<string, Promise<ConversationInfo | null>>();
+  /** Những file mà files() vừa báo là nằm ở nơi cũ */
+  private listed = new Set<string>();
+  private down: { until: number; why: AppError } | null = null;
+
+  constructor(private main: ListedStore, private copy: Copy | null, private now: () => number = Date.now) {
+    if (main.peek) this.peek = (dirs) => main.peek!(dirs);
+  }
+
+  list(dir: string) { return this.main.list(dir); }
+  write(path: string, data: Bytes | string | Blob) { return this.main.write(path, data); }
+  async read(path: string) {
+    return (await this.main.read(path)) ?? ((await this.elsewhere(path)) ? this.ask((s) => s.read(path)) : null);
+  }
+  async has(path: string) {
+    if (await exists(this.main, path)) return true;
+    if (!(await this.elsewhere(path))) return false;
+    // Bản Markdown đi cùng file ngày: ngày đó còn ở nơi cũ thì cả hai cùng ở đó
+    if (path.endsWith(".md") && DAY.test(path)) return !(await exists(this.main, path.replace(/md$/, "json")));
+    try { return await this.ask((s) => exists(s, path)); } catch (e) { if (isAway(e)) return false; throw e; } // ghi thêm một bản nữa cũng không sao
+  }
+  /** Cả hai nơi, mỗi file một lần. Dùng khi xuất cả kho ra ngoài */
+  async files(dir: string): Promise<FileEntry[]> {
+    const mine = await fullNames(this.main).files(dir), a = await this.index();
+    if (!a?.accounts[dir]) return mine;
+    const have = new Set(mine.map((f) => f.path)), rest = (await this.ask((s) => fullNames(s).files(dir))).filter((f) => !have.has(f.path));
+    for (const f of rest) this.listed.add(f.path);
+    return [...mine, ...rest];
+  }
+
+  private index() { return (this.away ??= loadAway(this.main).catch((e) => { this.away = undefined; throw e; })); }
+  /** Kho chính không có file này: nó có nằm ở nơi cũ không? */
+  private async elsewhere(path: string) {
+    if (this.listed.has(path)) return true;
+    const day = DAY.exec(path), account = (day ?? MEDIA.exec(path))?.[1];
+    if (!account || !(await this.index())?.accounts[account]) return false;
+    if (!day) return true;
+    const at = `${account}/${day[2]}/info.json`, info = this.infos.get(at) ?? readJson<ConversationInfo>(this.main, at);
+    this.infos.set(at, info);
+    info.catch(() => this.infos.delete(at));
+    return !!(await info)?.days[day[3]!];
+  }
+  private async ask<T>(fn: (old: ListedStore) => Promise<T>): Promise<T> {
+    const { where } = (await this.index())!;
+    if (this.copy?.id !== where.id) throw new StoreError("away", `Đang ở ${where.label}, mà nơi đó chưa được nối. Hãy thêm nơi đó làm bản sao.`);
+    if (this.down && this.now() < this.down.until) throw this.down.why;
+    try {
+      const got = await fn((this.old ??= this.copy.open()));
+      this.down = null;
+      return got;
+    } catch (e) {
+      if (!(e instanceof AppError) || !CUT.has(e.code)) throw e;
+      this.old = undefined; // có thể đã nhớ một kết nối hỏng
+      const why = new StoreError("away", `Đang ở ${where.label}, ${e.code === "network" ? "cần có mạng" : `chưa mở được: ${e.message}`}`);
+      this.down = { until: this.now() + REST, why };
+      throw why;
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { messageOf } from "../../core/errors.ts";
 import { emojiOf, summary } from "../../core/reactions.ts";
 import type { DayFile, Media, Message, Reaction } from "../../core/types.ts";
 import type { Mark } from "../../engine/types.ts";
-import { dayPath, dayState, stampOf, type Archive } from "../../library/library.ts";
+import { countIn, dayPath, dayState, stampOf, type Archive } from "../../library/library.ts";
 import { isBefore, type Shelf } from "../../library/shelf.ts";
 import { readJson, type Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
@@ -21,7 +21,7 @@ export interface Before { until: Mark | null; title: string; note: string; tools
 
 /** Dòng thời gian của một cuộc trò chuyện. Mở ở một ngày, cuộn lên xuống thì đọc thêm ngày bên cạnh. */
 export function Timeline({ archive, conv, place, words, back, view, before, bar, noCalendar }: { archive: Pick<Archive, "store" | "root" | "timezone">; conv: Shelf; place: Place; words: string[]; back?: () => void; view: (p: Photo) => void; before?: Before; /** Nút thêm ở đầu */ bar?: React.ReactNode; /** Lịch đã hiện ở cột bên cạnh */ noCalendar?: boolean }) {
-  const days = useMemo(() => [...conv.days.keys()].filter((d) => conv.days.get(d)!.length), [conv]);
+  const days = useMemo(() => [...conv.days.keys()].filter((d) => countIn(conv, d)), [conv]);
   const start = (place.day && days.includes(place.day) ? place.day : days.at(-1)) ?? "";
   const [target, setTarget] = useState<{ day: string; id?: string; /** Tới cuối cuộc */ end?: number }>({ day: start, id: place.id, ...(!place.id && !place.day && { end: 0 }) });
   // Nhớ theo ngày chứ không theo thứ tự, vì trong lúc đang xem có thể có thêm ngày mới
@@ -184,11 +184,11 @@ function Likes({ list, file }: { list: Reaction[]; file: DayFile }) {
 
 export function Attached({ x, root, store, view }: { x: Media; root: string; store: Store; view: () => void }) {
   const [open, setOpen] = useState(false), path = x.path ? root + x.path : undefined;
-  const url = useFile(store, path, open);
+  const { url, lost } = useFile(store, path, open);
   const what = { image: "Ảnh", video: "Video", voice: "Tin nhắn thoại", file: "Tệp" }[x.kind];
   if (x.status !== "saved" || !path) return <p className="hint">{what}{x.name && ` ${x.name}`}: {MISSING[x.status].replace(/^[^Z]/, (c) => c.toLowerCase())}</p>;
   if (x.kind === "image") return <button className="photo" onClick={view} aria-label="Xem ảnh lớn"><Picture store={store} path={path} alt="Ảnh trong tin nhắn" width={x.width} height={x.height} /></button>;
   if (x.kind === "file") return <button className="doc" onClick={() => void download(store, path, x.name)}><b>{x.name ?? "Tệp"}</b><small>{sizeOf(x.size)} Bấm để tải về</small></button>;
   if (!open) return <button className="doc" onClick={() => setOpen(true)}><b>{what}</b><small>{x.duration ? `${Math.round(x.duration / (x.duration > 1000 ? 1000 : 1))} giây ` : ""}Bấm để phát</small></button>;
-  return url ? x.kind === "video" ? <video src={url} controls autoPlay /> : <audio src={url} controls autoPlay /> : <p className="hint">{url === null ? MISSING.saved : "Đang mở…"}</p>;
+  return url ? x.kind === "video" ? <video src={url} controls autoPlay /> : <audio src={url} controls autoPlay /> : <p className="hint">{lost ?? "Đang mở…"}</p>;
 }

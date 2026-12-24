@@ -307,7 +307,7 @@ Mã nằm ở `src/storage/sealed.ts` (lớp bọc), `src/seal/rclone.ts` (đị
 
 ## 8. Kho chính và bản sao
 
-Phần "kho chính + bản sao" chưa có trong mã. Thiết kế này dựa trên hướng đã thống nhất: backup ghi vào kho chính, mỗi ngày chép phần mới sang bản sao ở nền bằng `move.ts`.
+**Đã có mã từ 0.18.0**, ở `src/engine/mirror.ts` và `src/engine/union.ts`; hướng dẫn cho người dùng ở [ban-sao.md](ban-sao.md). Backup ghi vào kho chính, mỗi ngày chép phần mới sang bản sao ở nền.
 
 | Tình huống | Kho chính | Bản sao | Lúc chép |
 |---|---|---|---|
@@ -321,12 +321,22 @@ Phần "kho chính + bản sao" chưa có trong mã. Thiết kế này dựa tr�
 - đổi một file và thêm một file thì chỉ ghi đúng hai file;
 - chép ngược ra kho thường giống hệt từng byte.
 
-**Những thứ phần bản sao phải tự lo, và mã hoá làm cho cần thiết hơn**
+**Luật: chép xong thì file nào kho chính có, bản sao cũng có và giống hệt; bản sao chỉ có thể nhiều hơn.** Kho chính có thể mất tin: ổ hỏng, lỡ tay xoá, trỏ nhầm thư mục, hay cài máy mới. Nhìn cỡ file không đoán được, vì một ngày có thể vừa mất tin cũ vừa thêm tin mới. Nên trước khi ghi đè một file ngày, `info.json` hay `conversations.json`, luôn đọc bản đang có ở bản sao rồi gộp:
 
-- **Sổ ghi riêng, giữ lâu dài.** Sổ hiện nay bị xoá sau mỗi lần chuyển kho. Bản sao thì cần nhớ mãi, vì hai bản mã hoá của cùng một file luôn khác nhau, không so trực tiếp được.
-- **Mất sổ thì nhận lại được.** Cài lại extension thì sổ mất, còn `move.ts` sẽ dừng vì "nơi mới có file không phải do lượt chép này tạo ra". Cần luật nhận lại: có khoá đúng, file trong `media/` cùng cỡ thì coi là đã có; file JSON và Markdown thì đọc ra so rồi mới quyết định.
-- **Mở thử định kỳ.** Đủ file và đúng cỡ chưa chứng minh là mở được. Mỗi lượt chép nên đọc lại vài file ngẫu nhiên từ bản sao, giải mã rồi so với kho chính. Báo lần kiểm tra gần nhất trên màn hình Nơi lưu.
-- **Khôi phục.** Bản sao mang đúng cách xếp file như kho chính, nên máy mới chỉ cần chọn S3 làm kho, nhập mật khẩu là dùng tiếp được ngay.
+- Tin, ngày, cuộc trò chuyện chỉ có ở bản sao thì ở lại. Cùng một tin có ở cả hai thì theo kho chính.
+- Hai ngoại lệ, vì máy mới đọc lại từ Zalo không còn lấy được: nội dung của tin đã thu hồi, và ảnh Zalo đã xoá. Bản sao còn giữ thì giữ.
+- **Bản gộp được ghi vào kho chính trước** (`src/engine/mend.ts`), kèm ảnh của những tin vừa thêm vào, rồi mới chép nguyên file đó sang bản sao. File kho chính không có thì vẫn chỉ nằm ở bản sao.
+- Thư mục trên máy không tự phát hiện hai bên cùng ghi một file, nên lúc bù thì backup và Live mode phải đợi. Đang có lượt backup thì chỉ gộp ở bản sao, lượt chép sau mới bù cho kho chính.
+- File của kho chính hỏng, không đọc ra được, thì để yên cả hai bên.
+- Kho chính thiếu hơn 20 file và hơn 10% so với lần trước, hoặc mất hẳn một tài khoản, thì dừng để hỏi.
+
+**Những thứ khác bản sao tự lo**
+
+- **Sổ ghi riêng, giữ lâu dài** (`kho-chat-copy`). Hai bản mã hoá của cùng một file luôn khác nhau, không so trực tiếp được, nên phải nhớ file nào đã sang.
+- **Mất sổ thì nhận lại được.** File trong `media/` cùng cỡ thì coi là đã có; file khác thì đọc ra so rồi gộp theo luật trên. Nhờ vậy nối vào một bản backup cũ cũng được.
+- **Mở thử.** Đủ file và đúng cỡ chưa chứng minh là mở được. Mỗi lượt chép đọc lại 3 file ngẫu nhiên từ bản sao, giải mã rồi so với kho chính; sai thì chép lại.
+- **Chạy song song với backup**, trừ lúc ghi vào kho chính như trên. Phần đổi trong lúc chép để lượt sau. Chuyển kho thì dừng chép trước.
+- **Khôi phục.** Bản sao mang đúng cách xếp file như kho chính, nên chỉ cần chọn nó làm kho, nhập mật khẩu là dùng tiếp được ngay.
 
 **Thứ tự làm:** mã hoá trước, bản sao sau. Nếu phát hành ngược lại, người dùng sẽ có bản sao dạng thường nằm trên S3 mà extension không xoá được.
 
@@ -534,7 +544,7 @@ Mật khẩu hoặc mã khôi phục  [                         ]
 Sai:  Không mở được. Kiểm tra lại mật khẩu, hoặc dùng mã khôi phục.
 ```
 
-Chọn cách đầu thì máy mới chưa có sổ ghi của bản sao, nên phải nhận lại bản sao theo luật ở [mục 8](#8-kho-chính-và-bản-sao). Khi chưa có tính năng bản sao thì chỉ có cách thứ hai.
+Hiện mới có cách thứ hai. Chọn cách đầu thì máy mới chưa có sổ ghi của bản sao, nên phải nhận lại bản sao theo luật ở [mục 8](#8-kho-chính-và-bản-sao).
 
 ### Khi có chuyện
 
@@ -543,7 +553,7 @@ Chọn cách đầu thì máy mới chưa có sổ ghi của bản sao, nên ph�
 | Khoá không khớp | Kho này dùng khoá mã hoá khác. Hãy mở Nơi lưu và nhập mật khẩu của kho. Tin mới đang được giữ tạm trên máy. |
 | Mất file khoá trong kho | Tự ghi lại, chỉ ghi vào nhật ký |
 | Một file bị sửa, tráo hoặc cắt | Có 1 file trong kho không còn nguyên vẹn nên đã bỏ qua, không ghi đè. |
-| Đổi mật khẩu mà bản sao chưa tới được | Kho chính đã dùng mật khẩu mới. Bản sao vẫn dùng mật khẩu cũ, sẽ đổi ở lần chép tới. |
+| Đổi mật khẩu mà bản sao chưa tới được | Đã đổi mật khẩu ở kho chính, nhưng chưa đổi được ở bản sao. Ở đó vẫn dùng mật khẩu cũ. Kết nối lại được thì đổi một lần nữa. |
 
 ---
 
@@ -583,7 +593,7 @@ Cỡ việc: **S** nhỏ, **M** vừa, **L** lớn, như trong [PLAN.MD](../PLAN
 |---|---|---|---|
 | **A. Lõi** (đã có mã, 24/12/2026) | `sealed.ts`, mã hoá tên và nội dung, file khoá, test đối chiếu với `rclone` | M | CI: `rclone` đọc đúng kho do ta ghi |
 | **B. Dùng cho S3 và Drive** (đã có mã, 24/12/2026) | Sửa `drive.ts`, `place.ts`, `checkS3`, `checkDrive`; màn hình đặt mật khẩu, mã khôi phục, mở kho trên máy khác; chuyển kho thường sang kho mã hoá; xuất bản thường; sửa PRIVACY và hồ sơ | M | Một kho S3 mã hoá chạy hằng ngày, mở được ở máy thứ hai |
-| **C. Bản sao** (việc riêng) | Kho chính + bản sao, có sẵn công tắc mã hoá | M đến L | **Tình huống 1 chạy** |
+| **C. Bản sao** (đã có mã, 24/12/2026) | Kho chính + bản sao, có sẵn công tắc mã hoá | M đến L | **Tình huống 1 chạy** |
 | **D. Thư mục trên máy** | Bật cho thư mục; ghi thử đường dẫn dài nhất lúc bật; test trên Windows và macOS bằng GitHub Actions | S đến M | **Tình huống 2 chạy** |
 | **E. Trang giải mã offline** | Một file HTML | S đến M | Mở được kho tải về mà không cần extension |
 
@@ -591,7 +601,7 @@ Cỡ việc: **S** nhỏ, **M** vừa, **L** lớn, như trong [PLAN.MD](../PLAN
 
 **Giai đoạn B làm thêm hoặc khác bản thiết kế:**
 
-- Khung **Mật khẩu và mã khôi phục** nằm ngay trên mẫu của nơi lưu. Hai khung kho chính và bản sao để giai đoạn C.
+- Khung **Mật khẩu và mã khôi phục** nằm ngay trên mẫu của nơi lưu.
 - Máy đã có khoá thì khi bật cho nơi thứ hai được hỏi dùng chung hay đặt mật khẩu mới.
 - Điền chỗ cũ mà ở đó chỉ còn thư mục con `ma-hoa` thì extension tự tìm vào trong, để máy khác không vô tình lập một kho mới.
 - Kho mất file khoá: máy đang giữ khoá tự ghi lại; máy mới thì mở bằng mã khôi phục rồi đặt mật khẩu mới.
@@ -600,6 +610,15 @@ Cỡ việc: **S** nhỏ, **M** vừa, **L** lớn, như trong [PLAN.MD](../PLAN
 - Tên bị rút ngắn (`src/engine/full-names.ts`): lúc chép ra, extension đọc file ngày để trả lại tên đầy đủ, nên link trong JSON và Markdown vẫn đúng. `rclone` thì chỉ thấy tên rút ngắn.
 - Thêm nút **Tải nhật ký gần đây** ở mục Khác.
 - Đã bấm thử cả chuỗi trong Chrome 157 trên Linux, với máy chủ S3 của `rclone serve s3`, trên dữ liệu bịa.
+
+**Giai đoạn C làm thêm hoặc khác bản thiết kế:**
+
+- Khung kho chính hiện email tài khoản Google đang dùng, và mẫu điền chỉ mở ra khi bấm **Đổi nơi lưu**.
+- **Xuất bản thường** chỉ hiện khi kho chính được mã hoá. Kho chính để thường thì đã là bản thường rồi.
+- Bản sao trùng hay lồng vào kho chính thì từ chối; chung bucket hoặc chung tài khoản Google thì chỉ nhắc.
+- Mở bản backup trên máy khác vẫn là chọn thẳng nơi đó làm kho chính. Cách "chép về một thư mục trên máy này" ở mục 12 chưa làm.
+- Thư mục làm bản sao chưa mã hoá được, đợi giai đoạn D.
+- Đã bấm thử trong Chrome 157 trên Linux với dữ liệu bịa: thư mục để thường, bản sao S3 mã hoá trên `rclone serve s3`; có lúc kho chính mất tin, mất sạch, và máy chủ S3 chết rồi sống lại.
 
 **Windows, khi không có máy để thử.** S3 và Drive không bị giới hạn đường dẫn của Windows, nên chỉ giai đoạn D phải lo. Ba lớp phòng:
 

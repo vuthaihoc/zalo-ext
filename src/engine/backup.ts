@@ -9,6 +9,7 @@ import { cleanFileName, convDir, convKey, mediaPath } from "../core/naming.ts";
 import { normalize } from "../core/normalize.ts";
 import { CONTENT, resolveRule, savesNothing, type Rule } from "../core/rules.ts";
 import type { Account, Bytes, ConversationInfo, DayFile, Folders, HistoryEnd, Kept, Media, Message, ZaloConversation, ZaloMessage, ZaloReacted } from "../core/types.ts";
+import { isAway } from "../storage/reach.ts";
 import { readJson, StoreError, writeJson, type Store } from "../storage/store.ts";
 import { again, conversationDirs, FATAL, hasFailed, saveFolders, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
 import { faceSaver } from "./faces.ts";
@@ -86,8 +87,10 @@ export async function backup(given: Deps, kind: RunKind = "today", { sinceOf = (
           const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, stickers, media, report, progress };
           const saved = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, part?.since[conv.key] ?? since, !part)));
           const info = (await again(() => lateReactions(job, reacted?.[conv.key] ?? 0))) ?? saved;
+          const { away } = job;
+          if (away?.days.size && !deps.signal.aborted) report.errors.push({ conversation: job.info?.name ?? conv.name ?? conv.id, message: `Còn ${away.days.size} ngày chưa ghi được, lần backup sau thử lại. Phần cũ của những ngày đó ${away.why.replace(/^Đ/, "đ")}` });
           if (info && (!part || part.order || job.wrote)) infos.push(info);
-          if (!deps.signal.aborted) part?.note(conv.key, { ...(job.wrote && { dir: job.info?.dir ?? job.dir }), ...(report.incomplete.some((x) => x.id === conv.id) && { again: true }) });
+          if (!deps.signal.aborted) part?.note(conv.key, { ...(job.wrote && { dir: job.info?.dir ?? job.dir }), ...((away?.days.size || report.incomplete.some((x) => x.id === conv.id)) && { again: true }) });
           // Lùi về tin cũ có khi chạy nhiều giờ rồi bị dừng, nên lưu dần
           if (reach || seen.size >= 200) { await saveSeen(); await stickers.save(); }
         }
@@ -145,7 +148,7 @@ function together(given: Deps) {
 
 interface Job {
   deps: Deps; account: Account; root: string; tz: string; /** Hôm nay */ day: string;
-  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; /** Chỗ tải ảnh và tệp, dùng chung cho cả lượt */ media: Slots; report: RunReport; progress: Progress;
+  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; /** Những ngày có tin mới mà phần cũ nằm ở bản sao đang không vào được: chưa ghi, vì ghi thì thành một bản thiếu */ away?: { days: Set<string>; why: string }; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; /** Chỗ tải ảnh và tệp, dùng chung cho cả lượt */ media: Slots; report: RunReport; progress: Progress;
 }
 
 interface Got { raw: number; missing: boolean; newest: number }
@@ -211,12 +214,13 @@ async function lateReactions(job: Job, latest: number): Promise<ConversationInfo
     after = r.upTo;
   }
   const found = new Set<string>();
+  let away = false; // ngày nằm ở bản sao đang không vào được: để lượt sau
   // Ngày đúng xét trước, ngày bên cạnh chỉ phải mở khi còn tin chưa thấy
   for (const own of [true, false]) for (const [day, list] of [...todo].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (signal.aborted) break;
     const mine = list.filter((x) => (dayOf(Number(x.cliMsgId), tz) === day) === own && !found.has(x.id));
     if (!mine.length) continue;
-    const file = `${path}/${day.slice(0, 4)}/${day}`, saved = await readJson<DayFile>(store, `${file}.json`);
+    const file = `${path}/${day.slice(0, 4)}/${day}`, saved = await readJson<DayFile>(store, `${file}.json`).catch((e: unknown) => { if (!isAway(e)) throw e; away = true; return null; });
     if (!saved) continue;
     for (const uid of Object.keys(saved.participants)) job.seen.add(uid);
     const by = new Map(mine.map((x) => [x.id, x])), participants = { ...saved.participants };
@@ -232,7 +236,7 @@ async function lateReactions(job: Job, latest: number): Promise<ConversationInfo
     await job.stickers.learn(messages);
     if ((await writeDay(store, file, saved, next, deps.settings.markdown, job.stickers.label)) || old.days[day]!.at !== next.updatedAt) files.push(next);
   }
-  const info: ConversationInfo = { ...updateInfo(old, { conv: job.conv, name: old.name, dir: old.dir, today: job.day, files: files.sort((a, b) => (a.date < b.date ? -1 : 1)), covered: [] }), ...(!signal.aborted && { reactedAt: latest }) };
+  const info: ConversationInfo = { ...updateInfo(old, { conv: job.conv, name: old.name, dir: old.dir, today: job.day, files: files.sort((a, b) => (a.date < b.date ? -1 : 1)), covered: [] }), ...(!signal.aborted && !away && { reactedAt: latest }) };
   await saveInfo(job, info);
   deps.log("reactions", { conv: convKey(job.conv.type, job.conv.id), asked: todo.size, found: found.size, days: files.length });
   return (job.info = info);
@@ -252,7 +256,7 @@ async function backupRecent(job: Job, since: string, retry = true): Promise<Conv
   const s = sweeper(job);
   await s.down(since, false);
   let info = (retry ? await retryFailed(job, since) : null) ?? s.info;
-  if (info && job.rule.messages && !s.gap && !job.deps.signal.aborted) {
+  if (info && job.rule.messages && !s.gap && !job.away?.days.size && !job.deps.signal.aborted) {
     // Đoạn không ai nhắn cũng là đã quét. Đo trên tài khoản thật: Zalo Web chỉ chắc chắn giữ đủ tin của khoảng một tuần gần nhất
     const next = updateInfo(info, { conv: job.conv, name: info.name, dir: info.dir, today: job.day, files: [], covered: [{ from: since > week(job.day) ? since : week(job.day), to: job.day }] });
     if (JSON.stringify(next) !== JSON.stringify(info)) await saveInfo(job, info = next);
@@ -282,7 +286,7 @@ async function backupHistory(job: Job, since: string | null, breaker: Breaker): 
   const joinedTo = () => (s.gap ? s.newest ?? lowest : today);
   const remember = async (history: NonNullable<ConversationInfo["history"]>, covered: { from: string; to: string }[]) => {
     const old = job.dir ? await readJson<ConversationInfo>(deps.store, path()) : null;
-    if (!old) return s.info;
+    if (!old || job.away?.days.size) return s.info; // còn ngày chưa ghi được thì chưa xong, lần sau đi lại đoạn này
     // Đoạn không ai nhắn giữa các lần lưu cũng là đã quét
     const next = updateInfo(old, { conv, name: old.name, dir: old.dir, today, files: [], covered: job.rule.messages ? covered.filter((r) => r.from <= r.to) : [], history });
     if (JSON.stringify(next) !== JSON.stringify(old)) await writeJson(deps.store, path(), next);
@@ -376,7 +380,11 @@ async function saveSpan(job: Job, since: string, until: string, verified = false
   job.info = old;
   // Ngày cũ đã lưu mà Zalo không còn tin vẫn phải ghé qua, để chốt sổ và thử lại ảnh còn thiếu
   const days = new Set([...byDay.keys(), ...Object.keys(old?.days ?? {}).filter((d) => d >= since && d <= until && (d < today || old!.days[d]!.pending))]);
-  const files = (await lanes(DAYS, [...days].sort(), async (day) => (signal.aborted ? null : saveDay(job, { day, incoming: byDay.get(day) ?? [], raw, name, dir })))).filter((f) => f !== null);
+  const files = (await lanes(DAYS, [...days].sort(), async (day) => (signal.aborted ? null : saveDay(job, { day, incoming: byDay.get(day) ?? [], raw, name, dir }).then((f) => { job.away?.days.delete(day); return f; }, (e: unknown) => {
+    if (!isAway(e)) throw e;
+    if (byDay.has(day)) { job.away ??= { days: new Set(), why: e.message }; job.away.days.add(day); }
+    return null;
+  })))).filter((f) => f !== null);
   if (signal.aborted) return null; // bỏ dở: lần sau làm lại cuộc này từ đầu
   if (!files.length) return null;
   job.dir = dir;
@@ -384,7 +392,7 @@ async function saveSpan(job: Job, since: string, until: string, verified = false
 
   // Còn thiếu tin, hoặc tắt lưu tin nhắn, thì chưa được coi là đã quét những ngày này
   const low = verified || since > week(today) ? since : week(today);
-  const info = updateInfo(old, { conv, name, dir, today, files, covered: !missing && rule.messages && low <= until ? [{ from: low, to: until }] : [] });
+  const info = updateInfo(old, { conv, name, dir, today, files, covered: !missing && !job.away?.days.size && rule.messages && low <= until ? [{ from: low, to: until }] : [] });
   if (JSON.stringify(info) !== JSON.stringify(old)) await saveInfo(job, info);
   return (job.info = info);
 }

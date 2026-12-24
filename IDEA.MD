@@ -333,14 +333,23 @@ Policy tối thiểu:
 
 ### 5.4 Chuyển sang nơi lưu khác
 
-Chọn nơi mới khi đang có backup thì extension hỏi: **Chép sang rồi chuyển**, **Chuyển luôn, không chép**, hay **Huỷ**.
+Chọn nơi mới khi đang có backup thì extension hỏi: **Để phần cũ ở lại** (xem 5.5), **Chép hết sang**, **Bắt đầu kho trống**, hay **Huỷ**. Phần dưới nói về cách chép hết.
 
 - **Chỉ chuyển khi đã đủ.** Chép xong thì đọc lại danh sách file ở cả hai nơi; mọi file phải có mặt và đúng dung lượng mới đổi nơi lưu. Còn file hỏng thì liệt kê ra, người dùng chọn thử lại hay vẫn chuyển.
 - **Không xoá gì** ở cả hai nơi. Bản cũ do người dùng tự xoá.
 - **Dừng lúc nào cũng được.** Một cuốn sổ trong IndexedDB ghi file nào đã sang, nên tắt máy giữa chừng vẫn chép tiếp được. File ở nơi cũ vừa thay đổi thì chép lại.
 - **Không ghi đè file của người khác.** Nơi mới có file không do lượt chép này tạo ra thì dừng. Nơi mới đã có backup của cùng tài khoản thì không chép, chỉ cho dùng luôn bản ở đó, vì hai bản có thể chứa những tin khác nhau.
-- Chỉ mang theo thư mục tài khoản và `_logs/`. Thứ khác người dùng để cùng chỗ thì không đụng tới.
+- Chỉ mang theo thư mục tài khoản, `_logs/` và `_index/`. Thứ khác người dùng để cùng chỗ thì không đụng tới.
 - Trong lúc chép, backup tự động đợi. Với thư mục trên máy, phải giữ trang Cài đặt mở, trừ khi đã cho phép "mỗi lần truy cập".
+
+### 5.5 Kho chính và bản sao
+
+Có từ 0.18.0. Backup và Thư viện chỉ dùng kho chính; mỗi ngày một lần, phần mới được chép sang bản sao ở nền. Hai nơi bật mã hoá riêng.
+
+- **Kho chính có gì thì bản sao có hết và giống hệt**, trừ nhật ký. Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại.
+- **File có ở cả hai mà kho chính thiếu tin thì được bù lại.** File kho chính không có thì không tự chép về. Kho chính mất nhiều file cùng lúc thì dừng để hỏi.
+- **Đổi kho chính mà không chép kho cũ.** Kho mới chỉ nhận danh sách ngày của từng cuộc, nơi cũ thành bản sao. File nào kho chính không có thì đọc từ đó; ghi thì luôn vào kho chính. Phần cũ khi đó chỉ có một bản, nên không gỡ bản sao ấy được. Thiết kế: [docs/muc-luc.md](docs/muc-luc.md).
+- Chi tiết: [docs/ma-hoa.md, mục 8](docs/ma-hoa.md#8-kho-chính-và-bản-sao).
 
 ## 6. Cấu trúc thư mục
 

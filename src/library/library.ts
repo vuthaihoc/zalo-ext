@@ -10,6 +10,7 @@ import { fold } from "../core/naming.ts";
 import { summary } from "../core/reactions.ts";
 import { stickerKey, stickerName } from "../core/stickers.ts";
 import type { Avatars, ConversationInfo, DayFile, Folders, Media, MessageType, Stickers } from "../core/types.ts";
+import { isAway } from "../storage/reach.ts";
 import { exists, readJson, type Store } from "../storage/store.ts";
 import type { Query } from "./query.ts";
 
@@ -35,7 +36,7 @@ export interface Cache { get(key: string): Promise<unknown>; put(key: string, va
 export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"] }
 export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: { url: string; title?: string }; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
 export interface Loading { done: number; total: number }
-export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null; /** Chữ và hình của nhãn dán */ stickers: Stickers | null }
+export interface Archive { store: Store; account: string; root: string; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Số ngày cũ đang nằm ở bản sao mà lúc mở chưa đọc được, nên chưa tìm được trong đó */ away?: { days: number; why: string }; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null; /** Chữ và hình của nhãn dán */ stickers: Stickers | null }
 
 /** Đổi khi nội dung của ngày đó đổi */
 export const stampOf = (d: ConversationInfo["days"][string]) => d.at ?? `${d.messages}/${d.images}/${d.files}`;
@@ -77,7 +78,7 @@ function upgrade(kept: Omit<Saved, "v"> & { v: number }): Saved | null {
 /** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. */
 export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive): Promise<Archive> {
   const root = `${account}/`, [info, folders, avatars, stickers] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null), readJson<Avatars>(store, avatarsPath(root)).catch(() => null), readJson<Stickers>(store, stickersPath(root)).catch(() => null)]);
-  const broken: string[] = [], convs: Conv[] = [];
+  const broken: string[] = [], convs: Conv[] = [], away = { days: 0, why: "" };
   const dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
   onStep(step);
   await store.peek?.(dirs.map(([, dir]) => `${root}conversations/${dir}`));
@@ -100,19 +101,23 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
       const have = usable?.days[day];
       if (have?.at === stampOf(d)) next.days[day] = have; else stale.push(day);
     }
+    const gone: string[] = [];
     let failed = false;
     await lanes(8, stale.sort(), async (day) => {
       try {
         const f = await readJson<DayFile>(store, `${path}/${day.slice(0, 4)}/${day}.json`);
         if (f) next.days[day] = { at: stampOf(i.days[day]!), rows: rowsOf(f, people, at) };
-      } catch { failed = true; broken.push(`${dir}/${day}.json`); }
+      } catch (e) {
+        if (isAway(e)) { gone.push(day); away.days++; away.why = e.message; } else { failed = true; broken.push(`${dir}/${day}.json`); }
+      }
     });
-    if (stale.length && !failed) await cache.put(id, next).catch(() => {}); // hết chỗ thì lần sau đọc lại, không sao
+    if (stale.length > gone.length && !failed) await cache.put(id, next).catch(() => {}); // hết chỗ thì lần sau đọc lại, không sao
     if (old && !stale.length) return { ...old, info: i, name: i.name };
-    return { dir, key, info: i, people, name: i.name, type: i.type, days: new Map(Object.keys(next.days).sort().map((d) => [d, next.days[d]!.rows])) };
+    // Ngày chưa đọc được vẫn có mặt, chỉ là chưa có dòng nào: vẫn thấy trong lịch, bấm vào thì thử đọc lại
+    return { dir, key, info: i, people, name: i.name, type: i.type, days: new Map([...Object.keys(next.days), ...gone].sort().map((d) => [d, next.days[d]?.rows ?? []])) };
   }
   convs.sort(byNewest);
-  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, folders, avatars, stickers };
+  return { store, account, root, timezone: info?.timezone ?? TIMEZONE, convs, byKey: new Map(convs.map((c) => [c.key, c])), broken, ...(away.days && { away }), folders, avatars, stickers };
 }
 
 /** Giống hệt thì giữ đối tượng cũ, để giao diện không phải vẽ lại */
@@ -199,5 +204,7 @@ export function search(archive: Archive, want: Want, q: Query, only?: string): H
 
 export const senderOf = (h: Pick<Hit, "conv" | "row">) => h.conv.people[h.row.f]?.[1] || h.conv.people[h.row.f]?.[0] || "";
 export const dayPath = (a: Pick<Archive, "root">, c: Pick<Conv, "dir">, day: string) => `${a.root}conversations/${c.dir}/${day.slice(0, 4)}/${day}.json`;
+/** Số tin của một ngày, kể cả ngày chưa đọc được nội dung vì đang nằm ở bản sao */
+export const countIn = (c: Pick<Conv, "info"> & { days: Map<string, { length: number }> }, day: string) => { const d = c.days.get(day); return d ? d.length || c.info.days[day]?.messages || 0 : 0; };
 /** Có tin, đã quét nhưng không ai nhắn, hay chưa backup. */
-export const dayState = (c: Pick<Conv, "info"> & { days: Map<string, { length: number }> }, day: string): "messages" | "quiet" | "missing" => (c.days.get(day)?.length ? "messages" : c.info.coverage.some((r) => r.from <= day && day <= r.to) ? "quiet" : "missing");
+export const dayState = (c: Pick<Conv, "info"> & { days: Map<string, { length: number }> }, day: string): "messages" | "quiet" | "missing" => (countIn(c, day) ? "messages" : c.info.coverage.some((r) => r.from <= day && day <= r.to) ? "quiet" : "missing");

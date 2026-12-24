@@ -15,6 +15,7 @@ Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc g�
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
 - Lưu vào thư mục trên máy, Google Drive, hoặc S3 và các kho tương thích (R2, MinIO…). Đổi nơi lưu thì chép được bản đang có sang.
+- **Bản sao thứ hai**: mỗi ngày tự chép phần mới sang một nơi nữa, bật mã hoá riêng được. Kho chính lỡ mất tin thì bản sao không mất theo.
 - **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
 - **Ảnh đại diện** của người và nhóm, để Thư viện nhìn như trong Zalo mà không cần mở Zalo.
 - **Nhãn dán**: lưu hình và chữ của từng nhãn, tìm được theo chữ đó.
@@ -111,12 +112,17 @@ Bấm nút bánh răng ở bảng bên cạnh, hoặc bấm chuột phải vào 
 
 ## Đổi nơi lưu
 
-Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác, Google Drive hoặc S3. Extension hỏi có chép bản backup đang có sang không:
+Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác, Google Drive hoặc S3. Extension hỏi làm gì với bản backup đang có:
 
-- **Chép sang rồi chuyển:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
-- **Chuyển luôn, không chép:** từ giờ lưu vào nơi mới, tin cũ ở lại nơi cũ.
+- **Để phần cũ ở lại:** đổi ngay, không chép gì. Tin mới lưu ở nơi mới, nơi cũ thành bản sao, xem tin cũ thì đọc từ đó. Phần cũ vẫn chỉ có một bản nên đừng xoá nơi cũ. Xem [docs/ban-sao.md](docs/ban-sao.md#đổi-kho-chính-mà-vẫn-dùng-tiếp-nơi-cũ).
+- **Chép hết sang rồi chuyển:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
+- **Bắt đầu kho trống** (có chỗ ghi là **Chuyển luôn, không chép**): từ giờ lưu vào nơi mới, không còn thấy tin cũ trong extension.
 
-Bản cũ không bao giờ bị xoá; khi thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
+Bản cũ không bao giờ bị xoá; nếu đã chép hết và thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
+
+## Bản sao thứ hai
+
+Trong **Cài đặt → Nơi lưu**, bấm **Thêm bản sao** để mỗi ngày extension chép phần mới sang một nơi nữa. Thứ gì đã sang đó thì ở lại, kể cả khi kho chính bị mất. Cách dùng và khôi phục: [docs/ban-sao.md](docs/ban-sao.md).
 
 ## Dung lượng
 

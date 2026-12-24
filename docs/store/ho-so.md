@@ -29,6 +29,7 @@ TÌM VÀ XEM LẠI
 DỮ LIỆU THUỘC VỀ BẠN
 • Không có máy chủ trung gian, không thu thập số liệu, không gửi gì cho tác giả.
 • Tin nhắn lưu thành file JSON và Markdown theo ngày, ảnh và tệp giữ nguyên dạng file, mở được mà không cần extension.
+• Có thể giữ thêm một bản sao ở nơi khác, tự chép phần mới mỗi ngày.
 • Có thể mã hoá bản sao lưu trên Google Drive hoặc kho S3 bằng mật khẩu của bạn. Khi đó mở lại bằng extension, hoặc bằng công cụ rclone.
 • Luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá.
 
@@ -98,7 +99,7 @@ After the extension is installed or updated, Zalo tabs that are already open do 
 `alarms`
 
 ```text
-Runs the automatic backup on the schedule the user sets: once a day at a chosen time, or every 30 minutes to 12 hours.
+Runs the automatic backup on the schedule the user sets: once a day at a chosen time, or every 30 minutes to 12 hours. If the user adds a second copy of the backup, it also runs the daily copy to that location and retries it after a failure.
 ```
 
 `notifications`

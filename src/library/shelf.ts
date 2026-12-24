@@ -5,6 +5,7 @@ import { conversationDirs, TIMEZONE, type ArchiveInfo } from "../engine/archive.
 import { avatarsPath } from "../engine/faces.ts";
 import { stickersPath } from "../engine/stickers.ts";
 import type { Mark } from "../engine/types.ts";
+import { isAway } from "../storage/reach.ts";
 import { readJson, type Store } from "../storage/store.ts";
 import type { Saved } from "./library.ts";
 
@@ -34,7 +35,7 @@ export async function openOlder(store: Store, account: string, zaloKey: string, 
     let n = d.messages;
     if (edge && day > edge) continue;
     // Ngày giáp ranh: chỉ tính tin Zalo không có
-    if (n && day === edge) n = ((await readJson<DayFile>(store, `${path}/${day.slice(0, 4)}/${day}.json`))?.messages ?? []).filter((m) => isBefore(m, until)).length;
+    if (n && day === edge) n = await readJson<DayFile>(store, `${path}/${day.slice(0, 4)}/${day}.json`).then((f) => (f?.messages ?? []).filter((m) => isBefore(m, until)).length, (e: unknown) => { if (!isAway(e)) throw e; return n; });
     if (n) days.set(day, { length: n });
   }
   const from = days.keys().next().value;

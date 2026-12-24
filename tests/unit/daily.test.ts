@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { closeDay, firstDay, localDay, mayOpen, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
+import { closeDay, copyAfterRun, firstDay, localDay, mayOpen, nextCopy, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
 import type { Bytes, ConversationInfo, DayFile, ZaloConversation, ZaloMessage } from "../../src/core/types.ts";
 import { backup } from "../../src/engine/backup.ts";
 import { flush } from "../../src/engine/flush.ts";
@@ -217,5 +217,28 @@ describe("Lịch chạy", () => {
     expect(firstDay("2026-12-22", "2026-12-21")).toBe("2026-12-15");
     expect(firstDay("2026-12-22", "2026-12-10")).toBe("2026-12-11");
     expect(firstDay("2026-12-22", "2020-01-01")).toBe("2026-09-23");
+  });
+});
+
+describe("Lịch chép sang bản sao", () => {
+  const H = 3_600_000, now = new Date(2026, 11, 22, 12).getTime();
+  it("mới thêm hoặc bị ngắt giữa chừng thì chép sớm; chép đủ rồi thì hôm sau", () => {
+    expect(nextCopy(now, {})).toBe(now + SOON);
+    expect(nextCopy(now, { tried: now - H, tries: 0, done: now - 2 * H })).toBe(now + SOON);
+    expect(nextCopy(now, { tried: now - 2 * H, tries: 0, done: now - H })).toBe(now + 23 * H);
+    expect(nextCopy(now, { tried: now - 60 * H, tries: 0, done: now - 50 * H })).toBe(now + SOON);
+  });
+  it("hỏng thì thử lại thưa dần, không quá 6 giờ một lần; bấm Dừng thì đợi hôm sau", () => {
+    expect([1, 2, 3, 4, 9].map((tries) => (nextCopy(now, { tried: now, tries, done: now - 99 * H }) - now) / 60_000)).toEqual([10, 30, 120, 360, 360]);
+    expect(nextCopy(now, { tried: now - 30 * H, tries: 3 })).toBe(now + SOON);
+    expect(nextCopy(now, { tried: now - H, tries: 0, stopped: true })).toBe(now + 23 * H);
+  });
+  it("đồng hồ máy bị chỉnh lùi thì không hẹn quá một ngày", () => {
+    expect(nextCopy(now, { tried: now + 900 * H, done: now + 999 * H })).toBe(now + 24 * H);
+    expect(nextCopy(now, { tried: now + 900 * H, tries: 1 })).toBe(now + H / 6);
+  });
+  it("vừa backup xong: mỗi ngày chép một lần", () => {
+    expect(copyAfterRun(now, {})).toBe(true); expect(copyAfterRun(now, { done: now - 20 * H })).toBe(true); expect(copyAfterRun(now, { done: now - H })).toBe(false);
+    expect(copyAfterRun(now, { tried: now - H, stopped: true })).toBe(false); expect(copyAfterRun(now, { tried: now - 30 * H, stopped: true })).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ import { measure } from "../engine/usage.ts";
 import { openCache } from "../library/cache.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { loadUsed, saveUsed, type SavedUsed } from "../storage/place.ts";
+import { loadAway } from "../storage/reach.ts";
 import { askPlace } from "./Allow.tsx";
 import { number, useHome, useStored, when, type Home } from "./hooks.ts";
 import { sizeOf } from "./library/parts.tsx";
@@ -29,7 +30,8 @@ export function useUsed(home: Home | null | undefined) {
       setCounting(true); setProblem("");
       const at = Date.now(); // lượt backup xong trong lúc đang đếm thì lần sau phải đếm lại
       try {
-        const now = { ...(await measure(place.open(stop.signal))), place: place.id, at };
+        const store = place.open(stop.signal), old = await loadAway(store);
+        const now: SavedUsed = { ...(await measure(store)), place: place.id, at, ...(old && { away: { since: old.since, label: old.where.label } }) };
         if (off()) return;
         await saveUsed(now);
         set(now);
@@ -85,6 +87,7 @@ export function UsageView() {
         {!home ? <><p>Chưa chọn nơi lưu.</p><button className="main" onClick={() => void openPlace()}>Chọn nơi lưu</button></> : (
           <>
             {used && <p className="total">{sizeOf(used.bytes)}<small>{number(used.files)} file trong {home.place.label}</small></p>}
+            {used?.away && <p className="hint">Chưa tính tin cũ tới ngày {used.away.since.split("-").reverse().join("/")}, đang nằm ở {used.away.label}.</p>}
             {used && used.files > 0 && (
               <table><tbody>
                 {KINDS.filter((k) => used.kinds[k].files).sort((a, b) => used.kinds[b].bytes - used.kinds[a].bytes).map((k) => <Line key={k} name={NAMES[k]} count={`${number(used.kinds[k].files)} file`} bytes={used.kinds[k].bytes} />)}

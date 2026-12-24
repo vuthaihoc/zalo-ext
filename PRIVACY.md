@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.17.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.18.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -32,7 +32,7 @@ Tin bị thu hồi sau khi đã sao lưu thì bản đã lưu vẫn còn, có đ
 
 ## Dữ liệu được lưu ở đâu
 
-**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Ở đây có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
+**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Nếu bạn thêm **bản sao thứ hai** thì extension chép cùng dữ liệu đó, trừ nhật ký, sang một nơi nữa cũng do bạn chọn. Khi đổi nơi lưu mà để phần cũ ở lại, nơi mới có thêm một file ghi tên và địa chỉ nơi cũ, không có khoá hay mật khẩu; tin cũ được đọc từ nơi cũ khi cần. Ở nơi lưu có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
 
 Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên cuộc trò chuyện và đoạn chat liên quan, để tìm lại dễ hơn. Ai nhận được file ảnh đó cũng đọc được các thông tin này. Bạn tắt được trong mục **Thông tin trong ảnh**.
 
@@ -42,20 +42,21 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
 - khoá S3, nếu bạn dùng S3;
+- danh sách file đã chép sang bản sao thứ hai, nếu bạn dùng; tên file có thể có tên người và tên cuộc trò chuyện;
 - khoá mã hoá và mã khôi phục, nếu bạn bật mã hoá cho nơi lưu;
 - địa chỉ email Google đang dùng, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
 
 Extension **không mã hoá thêm** những dữ liệu trong trình duyệt này, kể cả mục lục của Thư viện và khoá. Ai dùng được máy hoặc hồ sơ Chrome của bạn thì đọc được.
 
-**Mã hoá nơi lưu là tuỳ chọn**, bật riêng cho Google Drive hoặc kho S3. Khi bật, nội dung và tên file được mã hoá trên máy này trước khi gửi đi; nhà cung cấp kho chỉ thấy số file, dung lượng và giờ ghi. Khi tắt, ai mở được nơi lưu đó thì đọc được. Mật khẩu và mã khôi phục không được gửi cho tác giả hay bất kỳ ai. Trong kho có một bản của khoá, được khoá lại bằng mật khẩu của bạn, để bạn mở được trên máy khác.
+**Mã hoá nơi lưu là tuỳ chọn**, bật riêng cho từng nơi, dùng được với Google Drive và kho S3. Khi bật, nội dung và tên file được mã hoá trên máy này trước khi gửi đi; nhà cung cấp kho chỉ thấy số file, dung lượng và giờ ghi. Khi tắt, ai mở được nơi lưu đó thì đọc được. Mật khẩu và mã khôi phục không được gửi cho tác giả hay bất kỳ ai. Trong kho có một bản của khoá, được khoá lại bằng mật khẩu của bạn, để bạn mở được trên máy khác.
 
 ## Dữ liệu được gửi đi đâu
 
 Extension chỉ kết nối tới:
 
 - **Máy chủ của Zalo**, để tải ảnh, video, tệp, nhãn dán, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
-- **Google**, nếu bạn chọn lưu lên Google Drive: để đăng nhập, và để ghi, đọc bản sao lưu trong Drive của chính bạn. Extension chỉ xin quyền `drive.file`, tức là chỉ thấy những thư mục và file do nó tạo ra. Google xử lý dữ liệu theo chính sách của họ.
-- **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
+- **Google**, nếu bạn chọn lưu lên Google Drive, kể cả chỉ để giữ bản sao thứ hai: để đăng nhập, và để ghi, đọc bản sao lưu trong Drive của chính bạn. Extension chỉ xin quyền `drive.file`, tức là chỉ thấy những thư mục và file do nó tạo ra. Google xử lý dữ liệu theo chính sách của họ.
+- **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó, kể cả chỉ để giữ bản sao thứ hai. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
 
 Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
 
@@ -70,7 +71,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 | `sidePanel` | Hiện extension ở bảng bên cạnh |
 | `offscreen` | Chạy sao lưu ở nền, và lưu tin mới khi Thư viện đang mở |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
-| `alarms` | Tự động backup theo lịch bạn đặt |
+| `alarms` | Tự động backup theo lịch bạn đặt, và chép sang bản sao thứ hai mỗi ngày |
 | `notifications` | Báo kết quả và lỗi; không hiện nội dung tin nhắn |
 | `contextMenus` | Hiện số phiên bản khi bấm chuột phải vào biểu tượng |
 
@@ -99,7 +100,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.16.0.
+Last updated: 24 December 2026. Applies from version 0.18.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -129,7 +130,7 @@ If a message is recalled after it was backed up, the saved copy stays and is mar
 
 ## Where data is stored
 
-**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. It holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
+**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. If you add a **second copy**, the extension copies the same data, except the log, to one more place that you also choose. If you change the storage location and leave the older part where it is, the new location also gets a file with the name and address of the old one, without any key or password; older messages are read from there when needed. The storage location holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
 
 By default, photos are tagged with the sender, time, conversation name and related chat text, so they are easier to find later. Anyone who receives such a photo file can read those details. You can turn this off under **Thông tin trong ảnh** (Photo details).
 
@@ -139,20 +140,21 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - the Library index, which includes message text;
 - messages and photos held temporarily while your chosen place cannot be written to;
 - your S3 keys, if you use S3;
+- a list of the files already copied to the second copy, if you use one; file names can include names of people and conversations;
 - the encryption key and recovery code, if you turn on encryption for a storage location;
 - the email address of the Google account in use, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
 The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index and the key. Anyone who can use your computer or your Chrome profile can read it.
 
-**Encrypting the storage location is optional** and set separately for Google Drive or S3. When it is on, file contents and names are encrypted on this computer before they are sent; the storage provider sees only the number, size and time of files. When it is off, anyone who can open that location can read the backup. Your password and recovery code are never sent to the author or anyone else. The storage location holds a copy of the key, locked with your password, so that you can open the backup on another computer.
+**Encrypting the storage location is optional** and set separately for each place; it works with Google Drive and S3. When it is on, file contents and names are encrypted on this computer before they are sent; the storage provider sees only the number, size and time of files. When it is off, anyone who can open that location can read the backup. Your password and recovery code are never sent to the author or anyone else. The storage location holds a copy of the key, locked with your password, so that you can open the backup on another computer.
 
 ## Where data is sent
 
 The extension connects only to:
 
 - **Zalo's servers**, to download your own photos, videos, files, stickers, profile pictures and older messages, as Zalo Web does.
-- **Google**, if you choose to store backups on Google Drive: to sign you in, and to write and read the backup in your own Drive. The extension requests only the `drive.file` scope, so it can see only the folders and files it creates. Google handles that data under its own policy.
-- **The S3 server you enter**, if you choose to store backups there. Your storage provider handles that data under its own policy.
+- **Google**, if you choose to store backups on Google Drive, including only for the second copy: to sign you in, and to write and read the backup in your own Drive. The extension requests only the `drive.file` scope, so it can see only the folders and files it creates. Google handles that data under its own policy.
+- **The S3 server you enter**, if you choose to store backups there, including only for the second copy. Your storage provider handles that data under its own policy.
 
 Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.
 
@@ -167,7 +169,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 | `sidePanel` | Showing the extension in the side panel |
 | `offscreen` | Running backups in the background, and saving new messages while the Library is open |
 | `scripting` | Reloading the reader into an open Zalo tab after an install or update |
-| `alarms` | Automatic backups on the schedule you set |
+| `alarms` | Automatic backups on the schedule you set, and the daily copy to the second copy |
 | `notifications` | Reporting results and errors; never shows message content |
 | `contextMenus` | Showing the version number when you right-click the icon |
 

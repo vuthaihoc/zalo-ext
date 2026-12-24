@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { Conv } from "../../library/library.ts";
 import type { Store } from "../../storage/store.ts";
-import { download, MISSING, Picture, useFile, when } from "./parts.tsx";
+import { download, Picture, useFile, when } from "./parts.tsx";
 
 export interface Photo { conv: Pick<Conv, "key" | "name">; day: string; id: string; item: { kind?: string; path?: string; name?: string; width?: number; height?: number }; sender: string; ts: number; text: string }
 
 function Film({ store, path }: { store: Store; path: string }) {
-  const url = useFile(store, path);
-  return <span className="picture fit">{url ? <video src={url} controls autoPlay /> : <span className="lost">{url === null ? MISSING.saved : "Đang mở…"}</span>}</span>;
+  const { url, lost } = useFile(store, path);
+  return <span className="picture fit">{url ? <video src={url} controls autoPlay /> : <span className="lost">{lost ?? "Đang mở…"}</span>}</span>;
 }
 
 /** Xem ảnh lớn hoặc video. Phím mũi tên để sang bên cạnh, Esc để đóng. */

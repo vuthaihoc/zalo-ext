@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dayState } from "../../library/library.ts";
+import { countIn, dayState } from "../../library/library.ts";
 import type { Shelf } from "../../library/shelf.ts";
 import { number } from "../hooks.ts";
 import { vn } from "./parts.tsx";
@@ -30,7 +30,7 @@ export function Calendar({ conv, at, pick }: { conv: Shelf; at: string; pick: (d
         {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => <small key={d}>{d}</small>)}
         {Array.from({ length: lead }, (_, i) => <span key={i} />)}
         {Array.from({ length: count }, (_, i) => {
-          const day = `${month}-${pad(i + 1)}`, state = dayState(conv, day), n = conv.days.get(day)?.length ?? 0;
+          const day = `${month}-${pad(i + 1)}`, state = dayState(conv, day), n = countIn(conv, day);
           // Có tin nhưng chưa quét trọn ngày, ví dụ chỉ bấm "Backup hôm nay" lúc sáng
           const part = state === "messages" && !conv.info.coverage.some((r) => r.from <= day && day <= r.to);
           return <button key={day} className={day > today || (day === today && state === "missing") ? "later" : part ? "messages part" : state} disabled={state !== "messages"} aria-current={day === at ? "date" : undefined} title={day > today ? undefined : `${vn(day)}: ${state === "messages" ? `${number(n)} tin${part ? ", có thể chưa đủ" : ""}` : day === today ? "chưa có tin nào được lưu" : SAY[state]}`} onClick={() => pick(day)}>{i + 1}</button>;
