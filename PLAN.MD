@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.16.0:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Bản đầu tiên (0.12.0) đã lên Chrome Web Store. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.16.1:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Bản đầu tiên (0.12.0) đã lên Chrome Web Store. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -219,7 +219,10 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 
 **Chung**
 - [x] (giai đoạn 5) Hàng chờ (`outbox.ts`) lưu trong bộ nhớ riêng của extension trên đĩa: giữ dữ liệu khi kho chưa ghi được, giới hạn dung lượng, ghi tiếp đúng thứ tự khi kho sẵn sàng.
-- [x] Tải song song tối đa 4 file, gặp 429/5xx thì chờ tăng dần.
+- [x] Tải song song tối đa 6 file cho cả lượt, gặp 429/5xx thì chờ tăng dần.
+- [x] Lưu nhiều cuộc cùng lúc (0.16.1): 6 cuộc, mỗi cuộc 4 ngày, cả lượt không quá 6 lần đọc ghi kho cùng lúc (`src/core/lanes.ts`). Zalo vẫn được hỏi từng câu một, và "Backup tất cả" vẫn lùi từng cuộc một. Mất kho hay mất Zalo thì mọi cuộc dừng lại, đợi việc đang dở xong rồi mới báo.
+- [x] Đỡ số lần gọi Drive (0.16.1): hỏi gộp 20 thư mục một lần trước khi đọc (`peek`), và lượt đang ghi thì tin vào lần liệt kê gần đây. Đo trên Google giả trễ 30 ms, 33 cuộc: lượt đầu 19,6 xuống 5,8 giây, lượt sau 8,0 xuống 2,9 giây, file lưu ra giống hệt.
+- [ ] Bản sao thứ hai: kho chính nhanh (thư mục hoặc S3), mỗi ngày chép phần mới sang kho kia ở nền. Không chia hot/cold, vì kho không có chức năng xoá và Thư viện sẽ phải tìm ở hai nơi.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
 

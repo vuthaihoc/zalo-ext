@@ -10,7 +10,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.16.0):**
+**Đang có (0.16.1):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.

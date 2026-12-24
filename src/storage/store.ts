@@ -12,6 +12,8 @@ export interface Store {
   has?(path: string): Promise<boolean>;
   /** Tên các mục con; mảng rỗng khi chưa có thư mục */
   list(dir: string): Promise<string[]>;
+  /** Sắp đọc file trong những thư mục này. Kho nào hỏi gộp được nhiều thư mục trong một lần gọi thì làm sẵn ở đây */
+  peek?(dirs: string[]): Promise<void>;
 }
 
 /** Một file trong kho. mark đổi khi nội dung đổi: giờ sửa ở thư mục trên máy, ETag ở S3 */

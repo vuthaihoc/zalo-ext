@@ -113,7 +113,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
     if (version !== VERSION || !rules || !closed) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở ZaloKeep Pro rồi chạy lại.");
     const place = await loadPlace();
     if (!place) throw new AppError("no-folder", "Chưa chọn nơi lưu backup.");
-    const main = place.open(abort.signal), calm = place.open(); // calm: vẫn ghi được sau khi bấm Dừng
+    const main = place.open(abort.signal, true), calm = place.open(); // calm: vẫn ghi được sau khi bấm Dừng
     const trouble = (await place.allowed()) !== "granted" ? new AppError("permission", place.need) : await main.list("").then(() => null, (e: AppError) => e);
     // Lượt tự chạy thì không có ai để hỏi: cứ lấy tin và ảnh về giữ tạm, trước khi chúng hết hạn
     if (trouble && kind !== "daily") throw trouble;
@@ -137,7 +137,7 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
 
     const zalo = zaloOf(target, account), limits = kind === "daily" ? lighter(settings) : settings;
     // Phần giữ tạm không cần ảnh đại diện và hình nhãn dán: những hình đó không hết hạn, và chưa biết kho đã có những ảnh nào
-    const once = (to: Store) => backup({ zalo: to === main ? zalo : { ...zalo, avatars: undefined, stickers: undefined }, known: () => peopleSeen(accountId), stickers: () => stickersSeen(main, accountId), store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max) => fetchMedia(url, max, abort.signal), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
+    const once = (to: Store) => backup({ zalo: to === main ? zalo : { ...zalo, avatars: undefined, stickers: undefined }, known: () => peopleSeen(accountId), stickers: () => stickersSeen(main, accountId), store: to, closing: to === main ? calm : to, log, fetchMedia: (url, max, stop = abort.signal) => fetchMedia(url, max, stop), settings: limits, rules: rules[accountId] ?? {}, now: Date.now, onProgress, signal: abort.signal, pause, skip: () => skipped === job.progress?.done }, kind, { only, reach, name, ...(kind === "daily" && { sinceOf: (today: string) => firstDay(today, closed[accountId]) }) });
     let report = await once(store);
     if (kind === "daily" && store === main && report.error && UNREACHABLE.has(report.error.code)) {
       why = report.error.message;
@@ -234,7 +234,7 @@ async function runLive({ target, account, batch, settings, rules, version }: Ext
 
     const report = await backup({
       zalo: { ...zaloOf(target, account), conversations: () => call(target, "conversations", { accountId, ...(!batch.order && { only: picked }) }), reacted: async () => batch.reacted },
-      store: place.open(signal), closing: calm, log, tired: kept.tired, fetchMedia: (url, max) => fetchMedia(url, max, signal), settings: lighter(settings), rules, now: Date.now, onProgress: () => {}, signal, pause,
+      store: place.open(signal, true), closing: calm, log, tired: kept.tired, fetchMedia: (url, max, stop = signal) => fetchMedia(url, max, stop), settings: lighter(settings), rules, now: Date.now, onProgress: () => {}, signal, pause,
     }, "live", { part: { since: batch.since, order: batch.order, met: kept.met, note: (key, r) => {
       (r.blocked ? out.blocked : r.again ? out.again : out.done).push(key);
       if (!r.dir) return;

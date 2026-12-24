@@ -47,6 +47,29 @@ describe("Kho Google Drive", () => {
     expect(g.inside(g.get("ZaloKeep/999/media/images")!.id)).toHaveLength(12);
   });
 
+  it("sắp đọc nhiều thư mục: hỏi gộp hai chục thư mục một lần, sau đó đọc không phải hỏi lại", async () => {
+    const a = open(), dirs = Array.from({ length: 45 }, (_, i) => `999/conversations/g_${i}__x`);
+    for (const [i, d] of dirs.entries()) await a.write(`${d}/info.json`, String(i));
+    const s = open(); await s.list("999/conversations"); g.calls = [];
+    await s.peek([...dirs, "999/conversations/g_la__x"]);
+    expect(g.calls).toEqual(Array(3).fill("GET /drive/v3/files"));
+    for (const [i, d] of dirs.entries()) expect(await text(await s.read(`${d}/info.json`))).toBe(String(i));
+    expect(count(/^GET \/drive\/v3\/files$/)).toBe(3);
+    await s.peek(dirs); expect(count(/^GET \/drive\/v3\/files$/)).toBe(3);
+  });
+
+  it("lượt đang ghi tin vào lần liệt kê vừa rồi; máy khác chen vào thì báo trùng, làm lại là thấy bản của máy kia", async () => {
+    const path = "999/conversations/g_1__x/2026/2026-12-22.json", sure = () => new DriveStore("goc", token(), undefined, wait, newKnown(), true);
+    await open().write("999/conversations/g_1__x/2026/2026-12-21.json", "hôm qua");
+    const s = sure(); await s.list("999/conversations/g_1__x/2026"); g.calls = [];
+    expect(await s.read(path)).toBeNull(); expect(g.calls).toEqual([]);
+    await open().write(path, "máy kia");
+    await expect(s.write(path, "máy này")).rejects.toMatchObject({ code: "conflict" });
+    expect(await text(await s.read(path))).toBe("máy kia");
+    await s.write(path, "gộp"); expect(g.text(`ZaloKeep/${path}`)).toBe("gộp");
+    expect(g.inside(g.get("ZaloKeep/999/conversations/g_1__x/2026")!.id)).toHaveLength(2);
+  });
+
   it("thư mục ảnh không bị liệt kê cả nghìn file; thư mục ngày chỉ liệt kê một lần", async () => {
     const a = open();
     for (let i = 1; i <= 9; i++) { await a.write(`999/conversations/g_1__x/2026/2026-12-0${i}.json`, `${i}`); await a.write(`999/media/images/${i}.jpg`, "x"); }

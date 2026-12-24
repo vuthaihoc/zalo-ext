@@ -1,6 +1,7 @@
 /** Ảnh đại diện của người và nhóm, để Thư viện hiện như trong Zalo. Hỏng thì thôi, không được làm hỏng việc lưu tin nhắn. */
 import { AppError, messageOf } from "../core/errors.ts";
 import { sniff } from "../core/image/embed.ts";
+import { slots } from "../core/lanes.ts";
 import type { Avatar, Avatars, Bytes } from "../core/types.ts";
 import { exists, readJson, writeJson, type Store } from "../storage/store.ts";
 import { again, FATAL } from "./archive.ts";
@@ -28,10 +29,14 @@ export const hashOf = async (b: Bytes) => [...new Uint8Array(await crypto.subtle
 /** Mỗi lượt backup dùng một bộ này: gọi bao nhiêu lần cũng được, mỗi người và nhóm chỉ xét một lần. met: những ai các lượt trước đã xét rồi, để khỏi xét lại */
 export function faceSaver(deps: Deps, root: string, today: string, at: () => string, met?: Set<string>) {
   const asked: Record<Kind, Set<string>> = { people: new Set(), groups: new Set() }, store = deps.store;
+  /** Nhiều cuộc cùng gọi thì từng lần một, vì tất cả ghi chung một file danh sách */
+  const turn = slots(1);
   let have: Avatars | null | undefined, tired = 0;
 
   /** all: xét cả những người đã có trong mục lục Thư viện, cho kho có từ trước khi biết lưu ảnh đại diện */
-  return async function save(ask: Ask, all = false): Promise<void> {
+  return (ask: Ask, all = false) => turn(() => save(ask, all));
+
+  async function save(ask: Ask, all: boolean): Promise<void> {
     if (!deps.zalo.avatars || tired >= GIVE_UP || deps.signal.aborted) return;
     try {
       have ??= await readJson<Avatars>(store, avatarsPath(root));
@@ -82,7 +87,7 @@ export function faceSaver(deps: Deps, root: string, today: string, at: () => str
       if (e instanceof AppError && FATAL.has(e.code)) throw e;
       deps.log("extra-error", { what: "avatars", error: messageOf(e) });
     }
-  };
+  }
 }
 
 const write = (store: Store, root: string, found: Record<Kind, Record<string, Avatar>>, swept: boolean, updatedAt: string) => again(async () => {

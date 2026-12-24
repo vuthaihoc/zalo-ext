@@ -2,21 +2,23 @@ import { withContext } from "../core/context.ts";
 import { addDays, dayOf, fileStamp, isoLocal, startOfDay } from "../core/day.ts";
 import { AppError, messageOf } from "../core/errors.ts";
 import { embed, sniff } from "../core/image/embed.ts";
+import { lanes, slots, type Slots } from "../core/lanes.ts";
 import { merge } from "../core/merge.ts";
 import { gather, withReactions } from "../core/reactions.ts";
 import { cleanFileName, convDir, convKey, mediaPath } from "../core/naming.ts";
 import { normalize } from "../core/normalize.ts";
 import { CONTENT, resolveRule, savesNothing, type Rule } from "../core/rules.ts";
 import type { Account, Bytes, ConversationInfo, DayFile, Folders, HistoryEnd, Kept, Media, Message, ZaloConversation, ZaloMessage, ZaloReacted } from "../core/types.ts";
-import { readJson, StoreError, writeJson } from "../storage/store.ts";
+import { readJson, StoreError, writeJson, type Store } from "../storage/store.ts";
 import { again, conversationDirs, FATAL, hasFailed, saveFolders, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
 import { faceSaver } from "./faces.ts";
 import { stickerSaver } from "./stickers.ts";
 import { Breaker, walkBack } from "./history.ts";
 import { hostOf } from "./log.ts";
-import { MediaError, type Deps, type Only, type Part, type Progress, type Reach, type RunKind, type RunReport, type Settings } from "./types.ts";
+import { MediaError, type Deps, type Only, type Part, type Progress, type Reach, type RunKind, type RunReport, type Settings, type ZaloSource } from "./types.ts";
 
-const PARALLEL = 4;
+/** Làm cùng lúc: bao nhiêu cuộc trò chuyện, bao nhiêu ngày của một cuộc, bao nhiêu ảnh và tệp của cả lượt, và bao nhiêu lần đọc ghi kho của cả lượt */
+const CONVERSATIONS = 6, DAYS = 4, MEDIA = 6, CALLS = 6;
 const MB = 1024 * 1024;
 
 export interface Options { sinceOf?: (today: string) => string; only?: Only; /** Bắt buộc khi kind là "all" */ reach?: Reach; /** Tên file báo cáo, mặc định theo giờ bắt đầu */ name?: string; /** Bắt buộc khi kind là "live" */ part?: Part }
@@ -25,8 +27,8 @@ export interface Options { sinceOf?: (today: string) => string; only?: Only; /**
  * Backup từ ngày `sinceOf` (mặc định là hôm nay) đến hôm nay, hoặc lùi hết tin cũ khi kind là "all": đọc tin của mọi cuộc trò chuyện từ kho trên máy của Zalo, gộp vào bản đã lưu.
  * Chạy lại bao nhiêu lần cũng được. Mất kho lưu trữ hoặc mất Zalo (AppError) thì dừng cả lượt; lỗi của một cuộc trò chuyện thì ghi lại và đi tiếp.
  */
-export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (today) => today, only, reach, name, part }: Options = {}): Promise<RunReport> {
-  const { zalo, store, now, signal } = deps;
+export async function backup(given: Deps, kind: RunKind = "today", { sinceOf = (today) => today, only, reach, name, part }: Options = {}): Promise<RunReport> {
+  const { deps, halt, lost } = together(given), { zalo, store, now } = deps, { signal } = given;
   const account = await zalo.account();
   if (!/^\w+$/.test(account.id)) throw new Error("Mã tài khoản Zalo không hợp lệ.");
   const root = `${account.id}/`;
@@ -68,32 +70,39 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
     deps.log("conversations", { total: all.length, off: report.skipped.off, blocked: list.filter((c) => c.blocked).length, unnamed: list.filter((c) => !c.name).length });
     const faces = faceSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), stickers = stickerSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), shown = list.filter((c) => !c.blocked), seen = new Set<string>();
     await faces({ people: [account.id, ...shown.filter((c) => c.type !== "group").map((c) => c.id)], groups: shown.filter((c) => c.type === "group").map((c) => c.id) }, !only && !part);
-    const progress: Progress = { done: 0, total: list.length, current: "", messages: 0, images: 0, files: 0 };
+    const progress: Progress = { done: 0, total: list.length, current: "", messages: 0, images: 0, files: 0 }, media = slots(MEDIA);
+    /** Lấy danh sách ra trước rồi mới lưu, vì trong lúc lưu các cuộc khác vẫn thêm người vào */
+    const saveSeen = async () => { const people = [...seen]; seen.clear(); await faces({ people, groups: [] }); };
+    if (shown.length > 1) await store.peek?.(shown.flatMap((c) => { const dir = dirs.get(convKey(c.type, c.id)); return dir ? [`${root}conversations/${dir}`] : []; }));
 
-    for (const conv of list) {
-      if (signal.aborted) { report.outcome = "stopped"; break; }
+    // Lùi về tin cũ thì từng cuộc một: phải hỏi máy chủ Zalo và giãn nhịp như người cuộn tay
+    await lanes(reach ? 1 : CONVERSATIONS, list, async (conv) => {
+      if (deps.signal.aborted) return;
       progress.current = conv.name ?? "";
       deps.onProgress({ ...progress });
       try {
         if (conv.blocked) { report.skipped.blocked++; part?.note(conv.key, { blocked: true }); }
         else {
-          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, stickers, report, progress };
+          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, stickers, media, report, progress };
           const saved = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, part?.since[conv.key] ?? since, !part)));
           const info = (await again(() => lateReactions(job, reacted?.[conv.key] ?? 0))) ?? saved;
           if (info && (!part || part.order || job.wrote)) infos.push(info);
-          if (!signal.aborted) part?.note(conv.key, { ...(job.wrote && { dir: job.info?.dir ?? job.dir }), ...(report.incomplete.some((x) => x.id === conv.id) && { again: true }) });
+          if (!deps.signal.aborted) part?.note(conv.key, { ...(job.wrote && { dir: job.info?.dir ?? job.dir }), ...(report.incomplete.some((x) => x.id === conv.id) && { again: true }) });
           // Lùi về tin cũ có khi chạy nhiều giờ rồi bị dừng, nên lưu dần
-          if (reach || seen.size >= 200) { await faces({ people: seen, groups: [] }); seen.clear(); await stickers.save(); }
+          if (reach || seen.size >= 200) { await saveSeen(); await stickers.save(); }
         }
       } catch (e) {
-        if (e instanceof AppError && FATAL.has(e.code)) throw e;
-        if (!signal.aborted) { report.errors.push({ conversation: conv.name ?? conv.id, message: messageOf(e) }); part?.note(conv.key, { again: true }); }
+        if (e instanceof AppError && FATAL.has(e.code)) return halt(e);
+        if (!deps.signal.aborted) { report.errors.push({ conversation: conv.name ?? conv.id, message: messageOf(e) }); part?.note(conv.key, { again: true }); }
         deps.log("conversation-error", { conv: convKey(conv.type, conv.id), error: messageOf(e), stack: e instanceof Error ? e.stack : undefined });
       }
       progress.done++;
       delete progress.back;
-    }
-    await faces({ people: seen, groups: [] });
+      deps.onProgress({ ...progress });
+    });
+    const why = lost();
+    if (why && !signal.aborted) throw why;
+    await saveSeen();
     await stickers.save(!only && !part);
     if (signal.aborted) report.outcome = "stopped";
     deps.onProgress({ ...progress, current: "" });
@@ -116,9 +125,27 @@ export async function backup(deps: Deps, kind: RunKind = "today", { sinceOf = (t
   return report;
 }
 
+/**
+ * Để nhiều cuộc cùng chạy mà không dồn dập: Zalo vẫn được hỏi từng câu một, kho thì có hạn số lần đọc ghi cùng lúc.
+ * Mất kho hoặc mất Zalo thì `halt` cho mọi cuộc đang dở dừng lại; `lost` là lý do.
+ */
+function together(given: Deps) {
+  const stop = new AbortController(), ask = slots(1), call = slots(CALLS), signal = AbortSignal.any([given.signal, stop.signal]);
+  let why: AppError | undefined;
+  const halt = (e: AppError) => { why ??= e; stop.abort(); };
+  const s = given.store, to = <T,>(fn: () => Promise<T>) => call(fn).catch((e) => { if (e instanceof AppError && FATAL.has(e.code)) halt(e); throw e; });
+  const store: Store = {
+    read: (p) => to(() => s.read(p)), write: (p, d) => to(() => s.write(p, d)), list: (d) => to(() => s.list(d)),
+    ...(s.has && { has: (p: string) => to(() => s.has!(p)) }), ...(s.peek && { peek: (d: string[]) => to(() => s.peek!(d)) }),
+  };
+  const zalo = Object.fromEntries(Object.entries(given.zalo).map(([k, fn]) => [k, fn && ((...a: unknown[]) => ask(() => (fn as (...a: unknown[]) => Promise<unknown>).apply(given.zalo, a)))])) as unknown as ZaloSource;
+  const deps: Deps = { ...given, signal, store, zalo, fetchMedia: (url, max) => given.fetchMedia(url, max, signal) };
+  return { deps, halt, lost: () => why };
+}
+
 interface Job {
   deps: Deps; account: Account; root: string; tz: string; /** Hôm nay */ day: string;
-  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; report: RunReport; progress: Progress;
+  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; /** Chỗ tải ảnh và tệp, dùng chung cho cả lượt */ media: Slots; report: RunReport; progress: Progress;
 }
 
 interface Got { raw: number; missing: boolean; newest: number }
@@ -349,12 +376,8 @@ async function saveSpan(job: Job, since: string, until: string, verified = false
   job.info = old;
   // Ngày cũ đã lưu mà Zalo không còn tin vẫn phải ghé qua, để chốt sổ và thử lại ảnh còn thiếu
   const days = new Set([...byDay.keys(), ...Object.keys(old?.days ?? {}).filter((d) => d >= since && d <= until && (d < today || old!.days[d]!.pending))]);
-  const files: DayFile[] = [];
-  for (const day of [...days].sort()) {
-    const file = await saveDay(job, { day, incoming: byDay.get(day) ?? [], raw, name, dir });
-    if (signal.aborted) return null; // bỏ dở: lần sau làm lại cuộc này từ đầu
-    if (file) files.push(file);
-  }
+  const files = (await lanes(DAYS, [...days].sort(), async (day) => (signal.aborted ? null : saveDay(job, { day, incoming: byDay.get(day) ?? [], raw, name, dir })))).filter((f) => f !== null);
+  if (signal.aborted) return null; // bỏ dở: lần sau làm lại cuộc này từ đầu
   if (!files.length) return null;
   job.dir = dir;
   if (!job.counted) { job.counted = true; report.totals.conversations++; }
@@ -430,32 +453,29 @@ async function saveMedia(job: Job, messages: Message[], convName: string, partic
       return failed ? (Object.assign(media, failed), false) : true;
     });
 
-  let next = 0;
-  const worker = async () => {
-    while (next < jobs.length && !deps.signal.aborted) {
-      const { m, media, index, count } = jobs[next++]!;
-      const sender = participants[m.from]?.name ?? m.from;
-      const began = deps.now();
-      const id = { conv: convKey(job.conv.type, job.conv.id), msg: m.id, kind: media.kind };
-      try {
-        await saveOne(job, m, media, { convName, sender, index, count });
-        if (media.kind === "image") { report.totals.images++; progress.images++; } else { report.totals.files++; progress.files++; }
-        deps.log("media", { ...id, ms: deps.now() - began, bytes: media.size, mime: media.mime, quality: media.quality });
-      } catch (e) {
-        if (e instanceof StoreError && e.code !== "blocked") throw e;
-        const kind = e instanceof MediaError ? e.kind : "failed";
-        media.status = kind === "too-big" ? "skipped" : kind;
-        media.reason = messageOf(e);
-        if (kind === "failed") media.tries = Math.min(TRIES, (media.tries ?? 0) + 1);
-        deps.log("media-error", { ...id, ms: deps.now() - began, status: media.status, reason: media.reason });
-        deps.tired?.set(`${m.id}/${index}`, { status: media.status, reason: media.reason, ...(media.tries && { tries: media.tries }) });
-        if (media.status === "skipped") report.skipped.media++;
-        else if (!deps.signal.aborted) report.mediaFailed.push({ conversation: convName, time: isoLocal(m.ts, tz), what: media.name ?? { image: "Ảnh", video: "Video", voice: "Tin nhắn thoại", file: "File" }[media.kind], reason: media.reason });
-      }
-      deps.onProgress({ ...progress });
+  await lanes(MEDIA, jobs, ({ m, media, index, count }) => job.media(async () => {
+    if (deps.signal.aborted) return;
+    const sender = participants[m.from]?.name ?? m.from;
+    const began = deps.now();
+    const id = { conv: convKey(job.conv.type, job.conv.id), msg: m.id, kind: media.kind };
+    try {
+      await saveOne(job, m, media, { convName, sender, index, count });
+      if (media.kind === "image") { report.totals.images++; progress.images++; } else { report.totals.files++; progress.files++; }
+      deps.log("media", { ...id, ms: deps.now() - began, bytes: media.size, mime: media.mime, quality: media.quality });
+    } catch (e) {
+      if (e instanceof StoreError && e.code !== "blocked") throw e;
+      if (deps.signal.aborted) return; // chưa tải xong chứ không phải hỏng
+      const kind = e instanceof MediaError ? e.kind : "failed";
+      media.status = kind === "too-big" ? "skipped" : kind;
+      media.reason = messageOf(e);
+      if (kind === "failed") media.tries = Math.min(TRIES, (media.tries ?? 0) + 1);
+      deps.log("media-error", { ...id, ms: deps.now() - began, status: media.status, reason: media.reason });
+      deps.tired?.set(`${m.id}/${index}`, { status: media.status, reason: media.reason, ...(media.tries && { tries: media.tries }) });
+      if (media.status === "skipped") report.skipped.media++;
+      else report.mediaFailed.push({ conversation: convName, time: isoLocal(m.ts, tz), what: media.name ?? { image: "Ảnh", video: "Video", voice: "Tin nhắn thoại", file: "File" }[media.kind], reason: media.reason });
     }
-  };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+    deps.onProgress({ ...progress });
+  }));
   return out;
 }
 

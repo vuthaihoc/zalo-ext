@@ -2,6 +2,7 @@
 import { AppError, messageOf } from "../core/errors.ts";
 import { sniff } from "../core/image/embed.ts";
 import { fullestFrame } from "../core/image/frames.ts";
+import { slots } from "../core/lanes.ts";
 import { isKnown, stickerKey, stickerLabel, stickerOf, type StickerId } from "../core/stickers.ts";
 import type { Bytes, Message, Sticker, Stickers } from "../core/types.ts";
 import { exists, readJson, writeJson, type Store } from "../storage/store.ts";
@@ -33,12 +34,14 @@ export function stickerSaver(deps: Deps, root: string, today: string, at: () => 
   const store = deps.store, asked = new Set<string>(), found = new Map<string, Sticker>(), queue = new Map<string, StickerId & { urls?: string[] }>();
   let have: Stickers | null | undefined, tired = 0, silent = 0;
 
-  const safe = async (fn: () => Promise<void>) => {
+  /** Nhiều cuộc cùng gọi thì từng lần một: cuộc tới sau phải đợi biết chữ của nhãn dán rồi mới ghi Markdown */
+  const turn = slots(1);
+  const safe = (fn: () => Promise<void>) => turn(async () => {
     try { await fn(); } catch (e) {
       if (e instanceof AppError && FATAL.has(e.code)) throw e;
       deps.log("extra-error", { what: "stickers", error: messageOf(e) });
     }
-  };
+  });
   const load = async () => { if (have === undefined) have = await readJson<Stickers>(store, stickersPath(root)); };
   const now = (key: string) => found.get(key) ?? have?.stickers[key];
 
@@ -70,12 +73,10 @@ export function stickerSaver(deps: Deps, root: string, today: string, at: () => 
 
   return {
     /** Hỏi chữ của những nhãn chưa biết. Gọi trước khi ghi file ngày, để Markdown ghi được chữ đó. */
-    learn: (messages: Pick<Message, "sticker">[]) => safe(async () => {
+    learn: async (messages: Pick<Message, "sticker">[]) => {
       const list = messages.flatMap((m) => m.sticker ?? []);
-      if (!list.length) return;
-      await load();
-      if (deps.zalo.stickers) await ask(list);
-    }),
+      if (list.length) await safe(async () => { await load(); if (deps.zalo.stickers) await ask(list); });
+    },
     label: (s: StickerId) => stickerLabel({ stickers: Object.fromEntries([[stickerKey(s), now(stickerKey(s)) ?? {}]]) } as Stickers, stickerKey(s)),
 
     /** Tải hình của những nhãn vừa gặp. all: xét cả nhãn trong những tin đã lưu từ trước khi biết lưu hình */

@@ -20,7 +20,8 @@ export interface Place {
   allowed(): Promise<PermissionState>;
   /** Phải gọi ngay trong thao tác bấm của người dùng */
   allow(): Promise<PermissionState>;
-  open(stop?: AbortSignal): ListedStore;
+  /** sure: mở để ghi một lượt backup, chỉ khác ở Google Drive */
+  open(stop?: AbortSignal, sure?: boolean): ListedStore;
 }
 
 /** Quyền thư mục chỉ cất được trong IndexedDB. Khoá S3 và quyền Google cũng để ở đây, vì mã chạy trong trang Zalo đọc được chrome.storage. */
@@ -110,7 +111,7 @@ const drive = (c: DriveConfig): Place => {
     kind: "drive", id: `drive:${c.rootId}`, label: `Google Drive (${c.path})`, path: `Google Drive/${c.path}`, need: "Google cần bạn đăng nhập lại để dùng Google Drive.",
     allowed: async () => { const l = await get<Login | ChromeLogin>(key); return l && !(l.lost && (await stillLost(key))) ? "granted" : "prompt"; },
     allow: () => signInAgain(c).then(() => "granted" as const, () => "denied" as const),
-    open: (stop) => new DriveStore(c.rootId, tokenOf(key), stop, undefined, known),
+    open: (stop, sure) => new DriveStore(c.rootId, tokenOf(key), stop, undefined, known, sure),
   };
 };
 /** Cách đăng nhập người dùng chọn. refreshToken để trống thì mở cửa sổ đăng nhập. */

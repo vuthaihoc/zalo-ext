@@ -5,6 +5,7 @@
 import { conversationDirs, foldersPath, TIMEZONE, type ArchiveInfo } from "../engine/archive.ts";
 import { avatarsPath } from "../engine/faces.ts";
 import { stickersPath } from "../engine/stickers.ts";
+import { lanes } from "../core/lanes.ts";
 import { fold } from "../core/naming.ts";
 import { summary } from "../core/reactions.ts";
 import { stickerKey, stickerName } from "../core/stickers.ts";
@@ -73,18 +74,14 @@ function upgrade(kept: Omit<Saved, "v"> & { v: number }): Saved | null {
   return kept.v === 1 ? { ...kept, v: VERSION, days: Object.fromEntries(Object.entries(kept.days).filter(([, d]) => !d.rows.some((r) => r.k === "sticker"))) } : null;
 }
 
-async function pool<T>(list: T[], size: number, fn: (x: T) => Promise<void>) {
-  let i = 0;
-  await Promise.all(Array.from({ length: Math.min(size, list.length) }, async () => { while (i < list.length) await fn(list[i++]!); }));
-}
-
 /** Mở kho của một tài khoản. `before` là bản đang mở, để sau một lượt backup chỉ đọc phần mới. */
 export async function openArchive(store: Store, account: string, cache: Cache, onStep: (l: Loading) => void, before?: Archive): Promise<Archive> {
   const root = `${account}/`, [info, folders, avatars, stickers] = await Promise.all([readJson<ArchiveInfo>(store, `${root}backup.json`), readJson<Folders>(store, foldersPath(root)).catch(() => null), readJson<Avatars>(store, avatarsPath(root)).catch(() => null), readJson<Stickers>(store, stickersPath(root)).catch(() => null)]);
   const broken: string[] = [], convs: Conv[] = [];
   const dirs = [...(await conversationDirs(store, root)).entries()], step: Loading = { done: 0, total: dirs.length };
   onStep(step);
-  await pool(dirs, 12, async ([key, dir]) => {
+  await store.peek?.(dirs.map(([, dir]) => `${root}conversations/${dir}`));
+  await lanes(12, dirs, async ([key, dir]) => {
     try {
       const path = `${root}conversations/${dir}`, i = await readJson<ConversationInfo>(store, `${path}/info.json`);
       if (i) convs.push(await openConversation(i, key, dir, path));
@@ -104,7 +101,7 @@ export async function openArchive(store: Store, account: string, cache: Cache, o
       if (have?.at === stampOf(d)) next.days[day] = have; else stale.push(day);
     }
     let failed = false;
-    await pool(stale.sort(), 8, async (day) => {
+    await lanes(8, stale.sort(), async (day) => {
       try {
         const f = await readJson<DayFile>(store, `${path}/${day.slice(0, 4)}/${day}.json`);
         if (f) next.days[day] = { at: stampOf(i.days[day]!), rows: rowsOf(f, people, at) };
@@ -126,13 +123,13 @@ const fresher = <T>(old: T | null, next: T | null) => (!next || JSON.stringify(o
  */
 export async function refreshArchive(a: Archive, dirs: string[], around: boolean): Promise<Archive> {
   const changed = new Map<string, Conv>();
-  await pool(dirs, 8, async (dir) => {
+  await lanes(8, dirs, async (dir) => {
     const key = dir.split("__")[0]!, old = a.byKey.get(key), path = `${a.root}conversations/${dir}`;
     const info = await readJson<ConversationInfo>(a.store, `${path}/info.json`).catch(() => null);
     if (!info) return; // lượt mở sau đọc lại
     const people = (old?.people ?? []).map(([uid, name]): [string, string] => [uid, name]), at = new Map(people.map(([uid], n) => [uid, n])), days = new Map(old?.days), had = old?.info.days ?? {};
     const stamps = { ...info.days };
-    await pool(Object.keys(info.days).filter((d) => !had[d] || stampOf(had[d]) !== stampOf(info.days[d]!)).sort(), 8, async (day) => {
+    await lanes(8, Object.keys(info.days).filter((d) => !had[d] || stampOf(had[d]) !== stampOf(info.days[d]!)).sort(), async (day) => {
       const f = await readJson<DayFile>(a.store, `${path}/${day.slice(0, 4)}/${day}.json`).catch(() => null);
       if (f) days.set(day, rowsOf(f, people, at));
       // Chưa đọc được thì giữ dấu cũ, để lần sau biết là còn phải đọc

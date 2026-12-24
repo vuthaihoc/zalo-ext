@@ -75,8 +75,8 @@ export interface ZaloSource {
 
 export type MediaFailure = "expired" | "too-big" | "failed";
 export class MediaError extends Error { constructor(readonly kind: MediaFailure, message: string) { super(message); } }
-/** from: địa chỉ thật sự trả về file, sau khi máy chủ chuyển hướng */
-export type FetchMedia = (url: string, maxBytes: number) => Promise<{ bytes: Bytes; mime: string; from?: string }>;
+/** stop: thôi tải khi lượt chạy phải dừng. from: địa chỉ thật sự trả về file, sau khi máy chủ chuyển hướng */
+export type FetchMedia = (url: string, maxBytes: number, stop?: AbortSignal) => Promise<{ bytes: Bytes; mime: string; from?: string }>;
 
 export interface Progress { done: number; total: number; current: string; messages: number; images: number; files: number; /** Đang lùi tới ngày này, và số tin vừa nhận */ back?: { day: string; messages: number } }
 

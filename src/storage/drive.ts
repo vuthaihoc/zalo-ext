@@ -8,6 +8,7 @@
  */
 import type { ErrorCode } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
+import { lanes } from "../core/lanes.ts";
 import { sha256 } from "./sigv4.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
 import { typeOf } from "./types.ts";
@@ -17,9 +18,11 @@ const FOLDER = "application/vnd.google-apps.folder", FIELDS = "id,name,mimeType,
 const MB = 1024 * 1024;
 /** Google chỉ nhận tối đa 5 MB trong một lần gửi. Lớn hơn thì chia phần, mỗi phần là bội của 256 KB. */
 const SMALL = 4.5 * MB, PART = 8 * MB;
-/** Google giới hạn số lần ghi mỗi giây, nên phải chờ lâu dần chứ không bỏ cuộc sớm */
 /** Sắp ghi mà thư mục vừa liệt kê trong khoảng này thì khỏi hỏi lại từng tên; ghi xong vẫn xem có trùng với máy khác không */
 const FRESH = 120_000;
+/** Mỗi lần hỏi gộp chừng này thư mục */
+const GROUP = 20;
+/** Google giới hạn số lần ghi mỗi giây, nên phải chờ lâu dần chứ không bỏ cuộc sớm */
 const BUSY = [1000, 2000, 4000, 8000, 16000, 32000], OFFLINE = [1000, 4000];
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -45,7 +48,7 @@ interface Ask { query?: Record<string, string>; json?: unknown; body?: Blob; hea
 export class DriveStore implements ListedStore {
   /** Nội dung file lúc đọc, để không ghi đè lên bản mới hơn của máy khác. null là lúc đó chưa có file. */
   private seen = new Map<string, string | null>();
-  constructor(private rootId: string, private token: (fresh: boolean) => Promise<string>, private stop?: AbortSignal, private wait: (ms: number) => Promise<void> = sleep, private known: Known = newKnown()) {}
+  constructor(private rootId: string, private token: (fresh: boolean) => Promise<string>, private stop?: AbortSignal, private wait: (ms: number) => Promise<void> = sleep, private known: Known = newKnown(), /** Lượt đang ghi vào kho: đọc cũng tin vào lần liệt kê gần đây. Lỡ máy khác vừa tạo file đó thì lúc ghi sẽ thấy trùng và làm lại */ private sure = false) {}
 
   private async pause(ms: number) {
     let quit = () => {};
@@ -113,7 +116,7 @@ export class DriveStore implements ListedStore {
     return done;
   }
 
-  /** trust: tin vào lần liệt kê gần đây. Chỉ dùng khi sắp ghi; còn đọc thì phải thấy cả file trang khác vừa tạo. */
+  /** trust: tin vào lần liệt kê gần đây. Chỉ dùng khi đang ghi; còn trang chỉ đọc thì phải thấy cả file trang khác vừa tạo. */
   private async find(path: string, trust = false): Promise<Node | null> {
     const { nodes, listed } = this.known, have = nodes.get(path);
     if (have) return have;
@@ -180,7 +183,7 @@ export class DriveStore implements ListedStore {
 
   async read(path: string): Promise<Blob | null> {
     for (let i = 0; ; i++) {
-      const node = await this.find(path);
+      const node = await this.find(path, this.sure && !i);
       if (!node || node.dir) { this.seen.set(path, null); return null; }
       const r = await this.send("GET", `/drive/v3/files/${node.id}`, { query: { alt: "media" }, accept: i ? [] : [404] });
       if (r.status === 404) { this.known.nodes.delete(path); continue; } // đã bị xoá sau khi liệt kê
@@ -191,11 +194,11 @@ export class DriveStore implements ListedStore {
     }
   }
 
-  has = async (path: string) => { const n = await this.find(path); return !!n && !n.dir && n.size > 0; };
+  has = async (path: string) => { const n = await this.find(path, this.sure); return !!n && !n.dir && n.size > 0; };
 
   async write(path: string, data: Bytes | string | Blob) {
-    const body = new Blob([data], { type: typeOf(path) }), was = shared(path) ? this.seen.get(path) : undefined, { nodes } = this.known;
-    const clash = () => { this.seen.delete(path); nodes.delete(path); return new StoreError("conflict", "Có máy khác vừa ghi vào cùng chỗ này trong kho."); };
+    const body = new Blob([data], { type: typeOf(path) }), was = shared(path) ? this.seen.get(path) : undefined, { nodes, listed } = this.known;
+    const clash = () => { this.seen.delete(path); nodes.delete(path); listed.delete(cut(path)[0]); return new StoreError("conflict", "Có máy khác vừa ghi vào cùng chỗ này trong kho."); };
     const node = await this.find(path, true);
     if (node) {
       if (was === null) throw clash();
@@ -257,25 +260,34 @@ export class DriveStore implements ListedStore {
     return this.look(dir, id);
   }
 
-  /** Đi từng tầng thư mục, mỗi lần hỏi hai chục thư mục một lúc để đỡ số lần gọi. */
-  async files(dir: string) {
-    const found: FileEntry[] = [], top = await this.folder(dir), { nodes, listed } = this.known;
-    for (let level = new Map(top ? [[top, dir]] : []); level.size;) {
-      const ids = [...level.keys()], groups = Array.from({ length: Math.ceil(ids.length / 20) }, (_, i) => ids.slice(i * 20, i * 20 + 20)), here = new Map<string, Node>(), at = Date.now();
-      const all: [string, Node][] = [];
-      await Promise.all(Array.from({ length: 4 }, async () => {
-        for (let g; (g = groups.pop());) for (const f of await this.search(`(${g.map((id) => `${quote(id)} in parents`).join(" or ")})`)) {
-          const up = f.parents?.map((p) => level.get(p)).find((p) => p !== undefined);
-          if (up !== undefined) all.push([join(up, f.name), nodeOf(f)]);
-        }
-      }));
-      for (const [path, node] of all.sort((a, b) => oldest(a[1], b[1]))) if (!here.has(path)) here.set(path, node);
-      for (const path of level.values()) listed.set(path, { at, done: Promise.resolve() });
-      level = new Map();
-      for (const [path, node] of here) {
-        nodes.set(path, node);
-        if (node.dir) level.set(node.id, path); else found.push({ path, size: node.size, mark: node.sum || node.id });
+  /** Liệt kê nhiều thư mục (mã → đường dẫn) và nhớ lại, mỗi lần hỏi một nhóm để đỡ số lần gọi. Trả về mọi mục bên trong. */
+  private async level(dirs: Map<string, string>): Promise<Map<string, Node>> {
+    const { nodes, listed } = this.known, ids = [...dirs.keys()], at = Date.now(), all: [string, Node][] = [], here = new Map<string, Node>();
+    await lanes(4, Array.from({ length: Math.ceil(ids.length / GROUP) }, (_, i) => ids.slice(i * GROUP, (i + 1) * GROUP)), async (g) => {
+      for (const f of await this.search(`(${g.map((id) => `${quote(id)} in parents`).join(" or ")})`)) {
+        const up = f.parents?.map((p) => dirs.get(p)).find((p) => p !== undefined);
+        if (up !== undefined) all.push([join(up, f.name), nodeOf(f)]);
       }
+    });
+    for (const [path, node] of all.sort((a, b) => oldest(a[1], b[1]))) if (!here.has(path)) here.set(path, node);
+    for (const [path, node] of here) nodes.set(path, node);
+    for (const path of dirs.values()) listed.set(path, { at, done: Promise.resolve() });
+    return here;
+  }
+
+  async peek(dirs: string[]) {
+    const { nodes, listed } = this.known, ask = new Map<string, string>();
+    for (const dir of dirs) { const n = nodes.get(dir); if (n?.dir && !listed.has(dir)) ask.set(n.id, dir); }
+    if (ask.size) await this.level(ask);
+  }
+
+  /** Đi từng tầng thư mục */
+  async files(dir: string) {
+    const found: FileEntry[] = [], top = await this.folder(dir);
+    for (let level = new Map(top ? [[top, dir]] : []); level.size;) {
+      const here = await this.level(level);
+      level = new Map();
+      for (const [path, node] of here) if (node.dir) level.set(node.id, path); else found.push({ path, size: node.size, mark: node.sum || node.id });
     }
     return found;
   }
