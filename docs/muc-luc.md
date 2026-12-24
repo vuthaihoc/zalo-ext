@@ -1,6 +1,6 @@
 # Đổi kho chính mà không phải chép kho cũ: thiết kế
 
-> **Bước 1 đã có từ 0.18.0**, cách dùng ở [ban-sao.md](ban-sao.md#đổi-kho-chính-mà-vẫn-dùng-tiếp-nơi-cũ). Bước 2 và 3 chưa có mã. Số đo lấy từ một kho thử (53 cuộc trò chuyện, 3.531 tin, 1.174 file, 368 MB) trên máy Linux, chỉ đếm số và dung lượng. Số ghi "10 năm" là nhân lên theo nhịp 7 ngày cuối của kho đó.
+> **Bước 1 đã có từ 0.18.0, bước 2 từ 0.19.0**, cách dùng ở [ban-sao.md](ban-sao.md#đổi-kho-chính-mà-vẫn-dùng-tiếp-nơi-cũ). Bước 3 chưa có mã. Số đo lấy từ một kho thử (53 cuộc trò chuyện, 3.531 tin, 1.174 file, 368 MB) trên máy Linux, chỉ đếm số và dung lượng. Số ghi "10 năm" là nhân lên theo nhịp 7 ngày cuối của kho đó.
 
 ## 1. Bài toán
 
@@ -39,9 +39,10 @@ Ba file `folders`, `avatars`, `stickers` cũng phải mang theo. Thiếu thì ba
 
 ```
 _index/
-  noi-luu.json          nơi giữ phần cũ, ngày đổi kho                 bước 1, đã có
+  noi-luu.json          nơi giữ phần cũ, ngày đổi kho
   <tài khoản>/
-    chu/2025-03.json.gz chữ của tháng đó, để tìm                      bước 2
+    chu.json            tháng nào đã lập xong gói chữ
+    chu/2025-03.json.gz chữ của tin cũ trong tháng đó, để tìm
 ```
 
 - **Chỉ có ở kho chính**, không chép sang bản sao. Ngoài `_index` và nhật ký thì mọi file kho chính có, bản sao cũng có và giống hệt, kể cả `info.json`. Mỗi máy có kho chính riêng thì có mục lục riêng.
@@ -70,15 +71,29 @@ Số lượt gọi Drive dưới đây đo bằng mã thật (0.18.0) trên máy
 
 Tức là đồ cũ vẫn chậm như khi dùng Drive làm kho chính; đồ mới thì nhanh.
 
-**Tìm** (bước 2). Chữ gom theo tháng, tìm từ mới tới cũ và hiện dần. Đo trên máy này, một luồng: 12 tháng gần nhất 0,8 giây, cả 10 năm (662.000 tin) 7 giây.
+**Tìm.** Chữ của tin cũ gom theo tháng, mỗi tháng một gói nén ở kho chính. Thư viện mở gói ra rồi tìm như thường, không hỏi bản sao.
 
-Chữ lấy từ đâu mà không phải đọc 62.000 file? Thư viện vốn cất sẵn chữ trong trình duyệt khi mở kho Drive, nên phần lớn chỉ việc đóng gói lại. Ngày nào trình duyệt chưa có thì đọc bù ở nền, từ mới tới cũ, dừng được. Trong lúc đó ô tìm ghi rõ đã tìm được tới tháng nào.
+- **Lập gói** chạy ở nền ngay sau lần chép bản sao đầu tiên, từ tháng mới tới tháng cũ. Chữ lấy từ mục lục Thư viện đã cất sẵn trong trình duyệt; ngày nào không có mới đọc từ bản sao. Máy đã từng mở Thư viện thì gần như không gọi Drive lần nào.
+- **Dừng được**, tháng nào xong là xong. Tắt Chrome hay mất mạng thì lần sau làm nốt. Thư viện ghi rõ đang tìm được từ ngày nào, và tự hiện thêm khi có tháng mới.
+- **Không phải cập nhật gói.** Ngày cũ có thay đổi thì ngày đó đã được ghi đủ vào kho chính, nên Thư viện đọc thẳng ở đấy. Mỗi ngày trong gói có dấu lấy từ `info.json`; dấu lệch thì bỏ qua.
+- **Gói mất hay hỏng** thì Thư viện thấy thiếu và nhờ lập lại đúng gói đó.
+- Ngày nào ở bản sao không đọc được thì ghi là hỏng, và mỗi ngày thử lại một lần.
+
+| Đo bằng mã thật, dữ liệu bịa | |
+|---|---|
+| Lấy chữ 1.200 ngày khi máy chưa có gì, máy chủ Google giả | 1.284 lượt gọi, một lần duy nhất |
+| Những ngày sau đó | 0 lượt gọi |
+| 10 năm, 673.000 tin, 120 gói: mở Thư viện trên máy mới | 4,4 giây |
+| Tìm một chữ trong cả 10 năm | 0,16 giây |
+| 10 năm: xem mỗi ngày còn thiếu gói nào không | 0,2 giây |
+
+Ba dòng cuối đo bằng Node trên máy Linux này, kho nằm trong bộ nhớ. Thư viện vẫn nạp mọi tin vào bộ nhớ: mức đó tốn khoảng 700 MB cả chương trình đo. Bước 3 sẽ chỉ mở những tháng cần.
 
 **Backup.** Chỉ hỏi bản sao khi có thay đổi ở một ngày cũ, ví dụ tin tới muộn hay lượt thích. Lúc đó đọc ngày ấy về, gộp, rồi ghi bản đủ vào kho chính. Không vào được bản sao thì để ngày đó lại cho lượt sau, không ghi bản thiếu, và lượt đó báo cuộc nào còn thiếu mấy ngày. Các ngày khác vẫn lưu như thường.
 
 Hôm đổi kho là ca hay gặp nhất: tin buổi sáng ở nơi cũ, tin buổi chiều vừa tới. Lượt backup đầu tiên gộp lại thành một ngày đủ ở kho chính.
 
-**Mất mạng.** Vẫn thấy có tin ngày nào, và vẫn tìm được chữ của những ngày trình duyệt đã đọc. Ngày cũ và ảnh cũ hiện "Đang ở Google Drive, cần có mạng". Đã không vào được thì nghỉ 30 giây rồi mới thử lại, để mở Thư viện không phải đợi từng ngày một.
+**Mất mạng.** Vẫn thấy có tin ngày nào, và vẫn tìm được mọi chữ đã có gói. Ngày cũ và ảnh cũ hiện "Đang ở Google Drive, cần có mạng". Đã không vào được thì nghỉ 30 giây rồi mới thử lại, để mở Thư viện không phải đợi từng ngày một.
 
 ## 5. Điều phải chấp nhận
 
@@ -115,9 +130,7 @@ Hôm đổi kho là ca hay gặp nhất: tin buổi sáng ở nơi cũ, tin bu�
 ## 8. Thứ tự làm
 
 1. **Đổi kho không chép** (đã có, 0.18.0). Phần khung, Thư viện và backup đọc được đồ cũ từ bản sao, cảnh báo phần cũ chỉ còn một bản. `src/engine/leave.ts` lập khung, `src/storage/reach.ts` đọc xuyên sang bản sao, test ở `tests/unit/reach.test.ts`.
-2. **Tìm trong tin cũ.** Gói chữ theo tháng, đọc bù ở nền.
+2. **Tìm trong tin cũ** (đã có, 0.19.0). Gói chữ theo tháng, đọc bù ở nền. Dạng gói ở `src/library/pack.ts`, lập gói ở `src/library/gather.ts`, test ở `tests/unit/words.test.ts`.
 3. **Chạy lâu dài.** Chép mỗi ngày không liệt kê cả kho, phát hiện bản sao bị mất, Thư viện mở theo tháng, nút Dọn máy.
-
-Chưa có bước 2 thì chữ cũ vẫn tìm được trên máy từng mở Thư viện, vì trình duyệt còn giữ. Máy chưa từng mở thì lần đầu vào Thư viện phải đọc mọi ngày cũ từ bản sao, lâu bằng lần đầu mở kho trên Drive.
 
 **Chưa đo:** Google Drive thật (tốc độ mỗi lượt gọi, giới hạn [hạn mức](https://developers.google.com/workspace/drive/api/guides/quotas) khi đọc bù nhiều), kho thật đủ nhiều năm, và Windows.

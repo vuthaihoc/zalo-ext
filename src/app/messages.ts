@@ -5,6 +5,7 @@ import type { Copied, Tried } from "../core/schedule.ts";
 import type { MirrorReport } from "../engine/mirror.ts";
 import type { MoveProgress, MoveReport } from "../engine/move.ts";
 import type { Only, Progress, Reach, RunKind, RunReport, Settings } from "../engine/types.ts";
+import type { GatherProgress, GatherReport } from "../library/gather.ts";
 import type { Command, Reply, Target } from "../zalo/protocol.ts";
 import type { Batch, BatchResult } from "./live.ts";
 
@@ -21,6 +22,11 @@ export type ToBackground =
   | { to: "bg"; type: "copy-stop" | "copy-halt" }
   | { to: "bg"; type: "copying"; copying: Copying }
   | { to: "bg"; type: "copied"; report: MirrorReport }
+  /** Thư viện thấy tin cũ còn chưa có chữ để tìm. hand: người dùng vừa bấm */
+  | { to: "bg"; type: "words"; hand?: true }
+  | { to: "bg"; type: "words-stop" }
+  | { to: "bg"; type: "wording"; wording: Wording }
+  | { to: "bg"; type: "worded"; report: GatherReport }
   | { to: "bg"; type: "stop" }
   /** Bỏ qua cuộc trò chuyện đang tải tin cũ */
   | { to: "bg"; type: "skip" }
@@ -40,11 +46,11 @@ export type ToBackground =
 
 /** Gửi tới các trang giao diện */
 /** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true. saved: Live mode vừa ghi thêm vào cuộc nằm ở thư mục này; dir rỗng là vừa xong một gói, ảnh đại diện và cách xếp có thể đã đổi */
-export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "saved"; account: string; dir: string } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
+export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "saved"; account: string; dir: string } | { to: "pages"; type: "words"; account: string; /** Tháng vừa có chữ để tìm */ month: string } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
 
-export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; keep?: true; log: boolean; version: string } | { to: "offscreen"; type: "copy"; force?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" | "copy-stop" | "copy-halt" } | ToLive;
-/** live: ghi một gói nhỏ, xong thì trả lời LiveReply. rest: hết theo dõi, dừng gói đang dở và ghi nốt nhật ký. running: có lượt backup hoặc chuyển kho đang chạy không. mirroring: có đang chép sang bản sao không */
-export type ToLive = { to: "offscreen"; type: "live"; target: Target; account: Account; batch: Batch; settings: Settings; rules: Overrides; version: string } | { to: "offscreen"; type: "rest" | "running" | "mirroring" };
+export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; keep?: true; log: boolean; version: string } | { to: "offscreen"; type: "copy"; force?: true; log: boolean; version: string } | { to: "offscreen"; type: "words"; /** Mở lại từng gói ra xem */ check?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" | "copy-stop" | "copy-halt" | "words-stop" } | ToLive;
+/** live: ghi một gói nhỏ, xong thì trả lời LiveReply. rest: hết theo dõi, dừng gói đang dở và ghi nốt nhật ký. running: có lượt backup hoặc chuyển kho đang chạy không. mirroring: có đang chép sang bản sao không. gathering: có đang lấy chữ của tin cũ không */
+export type ToLive = { to: "offscreen"; type: "live"; target: Target; account: Account; batch: Batch; settings: Settings; rules: Overrides; version: string } | { to: "offscreen"; type: "rest" | "running" | "mirroring" | "gathering" };
 export type LiveReply = BatchResult;
 export type ToPanel = { to: "panel"; cmd: Command; args: unknown };
 export type Connected = Reply<{ target: Target; account: Account }>;
@@ -84,6 +90,10 @@ export interface Job { kind: RunKind | "move"; only?: Only; startedAt: number; s
 export interface MoveState { from: string; to: string; startedAt: number; report: MoveReport | null; /** Chỉ chép ra, không chuyển */ keep?: true; /** Nơi cũ ở lại làm bản sao */ stay?: true; /** Phần cũ không chép sang, nằm lại ở nơi cũ. Số file trong report là số cuộc trò chuyện */ leave?: true }
 /** Đang chép sang bản sao. Chạy song song với backup nên không nằm trong Job. Nằm ở storage.session.copying */
 export interface Copying { startedAt: number; stopping?: true; progress: MoveProgress | null }
+/** Đang lấy chữ của tin cũ về để tìm. Nằm ở storage.session.wording */
+export interface Wording { startedAt: number; stopping?: true; progress: GatherProgress | null }
+/** Lần lấy chữ gần nhất chưa xong. Xong rồi thì không có. Nằm ở storage.local.words */
+export interface WordsState { at: number; stopped?: true; error?: { code: string; message: string } }
 /** Tình trạng bản sao. Nơi giữ bản sao nằm trong IndexedDB. Nằm ở storage.local.copy */
 export interface CopyState extends Copied {
   /** Lúc thêm bản sao */

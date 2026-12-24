@@ -7,7 +7,7 @@ import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
 import { isLive, LIVE_PORT, Watcher, type Around, type LiveState } from "./live.ts";
 import { readReady, READY_KEYS } from "./ready.ts";
-import { VERSION, type AllState, type Connected, type Copying, type CopyState, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel } from "./messages.ts";
+import { VERSION, type AllState, type Connected, type Copying, type CopyState, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel, type Wording, type WordsState } from "./messages.ts";
 
 const ZALO_TABS = `${ZALO_URL}*`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -179,7 +179,7 @@ const openOffscreen = () => atDoor(async () => {
 });
 /** Đóng khi không còn ai cần tới. Gói live còn dở thì cho nó dừng và ghi nốt nhật ký trước */
 const closeOffscreen = () => atDoor(async () => {
-  const needed = async () => watching || !!(await jobNow()) || !!(await copyingNow());
+  const needed = async () => watching || !!(await jobNow()) || !!(await copyingNow()) || !!(await wordingNow());
   if (!(await hasOffscreen()) || (await needed())) return;
   await toOffscreen({ to: "offscreen", type: "rest" }).catch(() => {});
   if (!(await needed())) await chrome.offscreen.closeDocument().catch(() => {});
@@ -302,11 +302,17 @@ async function copied(report: Extract<ToBackground, { type: "copied" }>["report"
     }
   }
   await chrome.storage.session.remove("copying");
+  if (report.outcome === "done") await startWords(); // phần cũ có thể còn chưa có chữ để tìm
   await closeOffscreen();
   await planCopy();
 }
 /** Dừng hẳn rồi mới trả lời, để nơi gọi đổi được kho chính hoặc bản sao */
 async function haltCopy() {
+  if (wordsStart) await wordsStart;
+  if (await wordingNow()) {
+    if (await hasOffscreen()) await toOffscreen({ to: "offscreen", type: "copy-halt" }).catch(() => {});
+    await chrome.storage.session.remove("wording");
+  }
   if (copyStart) await copyStart;
   if (!(await copyingNow())) return;
   if (await hasOffscreen()) await toOffscreen({ to: "offscreen", type: "copy-halt" }).catch(() => {});
@@ -325,6 +331,30 @@ async function planCopy() {
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === COPY_ALARM) void ready.then(() => startCopy()).catch(console.error); });
 
+// ---- Chữ của tin cũ ----
+
+/** Phần cũ nằm ở nơi khác thì phải lấy chữ về mới tìm được. Kho nào có đủ mọi thứ thì trang ẩn thấy ngay là không có gì phải làm */
+const wordingNow = async () => (await chrome.storage.session.get<{ wording?: Wording }>("wording")).wording;
+const gathering = async () => (await hasOffscreen()) && !!(await toOffscreen({ to: "offscreen", type: "gathering" }).catch(() => false));
+let wordsStart: Promise<unknown> | null = null;
+/** check: Thư viện vừa thấy có ngày còn thiếu. hand: người dùng vừa bấm */
+const startWords = (o: { check?: true; hand?: true } = {}) => (wordsStart ??= launchWords(o).finally(() => { wordsStart = null; }));
+async function launchWords({ check, hand }: { check?: true; hand?: true }) {
+  if (!(await agreed()) || (await jobNow())?.kind === "move" || (await gathering())) return;
+  const main = await loadPlace(), startedAt = Date.now(), { words } = await chrome.storage.local.get<{ words?: WordsState }>("words");
+  if (!main || (await main.allowed()) !== "granted") return;
+  if (!hand && words?.stopped && localDay(words.at) === localDay(startedAt)) return; // hôm nay người dùng đã bấm Dừng
+  await chrome.storage.session.set({ wording: { startedAt, progress: null } satisfies Wording });
+  await openOffscreen();
+  await toOffscreen({ to: "offscreen", type: "words", check, log: readSettings((await chrome.storage.local.get("settings")).settings).log, version: VERSION });
+}
+async function worded({ outcome, error }: Extract<ToBackground, { type: "worded" }>["report"]) {
+  if (outcome === "done") await chrome.storage.local.remove("words");
+  else await chrome.storage.local.set({ words: { at: Date.now(), ...(outcome === "stopped" ? { stopped: true } : { error }) } satisfies WordsState });
+  await chrome.storage.session.remove("wording");
+  await closeOffscreen();
+}
+
 /** Nhớ backup tất cả đã tới cuộc thứ mấy, để tắt Chrome giữa chừng vẫn biết là còn dở. */
 async function keepPlace(job: Job) {
   if (job.kind !== "all" || job.only || !job.progress) return;
@@ -337,6 +367,8 @@ async function sync() {
   if (starting) await starting;
   if (copyStart) await copyStart;
   if ((await copyingNow()) && !(await mirroring())) await chrome.storage.session.remove("copying");
+  if (wordsStart) await wordsStart;
+  if ((await wordingNow()) && !(await gathering())) await chrome.storage.session.remove("wording");
   if (!(await running())) { await setJob(null); void closeOffscreen().catch(console.error); await releaseZalo().catch(console.error); }
   if (await jobNow()) return;
   await paint(!!(await chrome.storage.local.get<{ held?: Held | null }>("held")).held);
@@ -512,6 +544,10 @@ chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
       case "copy-halt": return haltCopy();
       case "copying": return chrome.storage.session.set({ copying: m.copying });
       case "copied": return copied(m.report);
+      case "words": return ready.then(() => startWords({ check: true, hand: m.hand }));
+      case "words-stop": return toOffscreen({ to: "offscreen", type: "words-stop" });
+      case "wording": return chrome.storage.session.set({ wording: m.wording });
+      case "worded": return worded(m.report);
       case "stop": case "skip": return toOffscreen({ to: "offscreen", type: m.type });
       case "sync": return sync().then(plan).then(planCopy);
       case "connect": return m.wake ? connectOrOpen() : connect();

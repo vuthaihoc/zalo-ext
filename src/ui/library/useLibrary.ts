@@ -2,7 +2,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from "react
 import type { LastRun, Roster, ToPages } from "../../app/messages.ts";
 import { messageOf } from "../../core/errors.ts";
 import { openCache } from "../../library/cache.ts";
-import { accountsIn, openArchive, refreshArchive, type Archive, type Loading } from "../../library/library.ts";
+import { accountsIn, addWords, openArchive, refreshArchive, type Archive, type Loading } from "../../library/library.ts";
 import type { Store } from "../../storage/store.ts";
 import { useStored } from "../hooks.ts";
 
@@ -24,7 +24,7 @@ export function useLibrary(store: Store | null): Library {
   const finished = last?.finishedAt, mine = roster?.account.id;
   const ready = !!store && roster !== undefined && last !== undefined;
 
-  /** Những thư mục Live mode vừa ghi mà ở đây chưa đọc lại. "": cách xếp và ảnh đại diện */
+  /** Những thư mục Live mode vừa ghi mà ở đây chưa đọc lại. "": cách xếp và ảnh đại diện. "#2025-03": tháng vừa có chữ của tin cũ */
   const dirty = useRef(new Map<string, Set<string>>()), opening = useRef(0), pumping = useRef(false);
   const pump = useCallback(async () => {
     if (pumping.current) return;
@@ -34,7 +34,8 @@ export function useLibrary(store: Store | null): Library {
         const list = dirty.current.get(base.account);
         if (!list?.size) break;
         dirty.current.delete(base.account);
-        const next = await refreshArchive(base, [...list].filter(Boolean), list.has("")).catch(() => null);
+        const months = [...list].filter((x) => x.startsWith("#")).map((x) => x.slice(1)), dirs = [...list].filter((x) => x && !x.startsWith("#"));
+        const next = await refreshArchive(base, dirs, list.has("")).then((a) => (months.length ? addWords(a, months) : a)).catch(() => null);
         // Kho vừa được mở lại từ đầu trong lúc đang đọc: làm lại trên bản mới
         if (now.current !== base || opening.current) { dirty.current.set(base.account, new Set([...list, ...(dirty.current.get(base.account) ?? [])])); continue; }
         if (next && next !== base) { now.current = next; startTransition(() => setArchive(next)); }
@@ -44,8 +45,8 @@ export function useLibrary(store: Store | null): Library {
   }, []);
   useEffect(() => {
     const hear = (m: ToPages) => {
-      if (m?.to !== "pages" || m.type !== "saved") return;
-      dirty.current.set(m.account, (dirty.current.get(m.account) ?? new Set()).add(m.dir));
+      if (m?.to !== "pages" || (m.type !== "saved" && m.type !== "words")) return;
+      dirty.current.set(m.account, (dirty.current.get(m.account) ?? new Set()).add(m.type === "words" ? `#${m.month}` : m.dir));
       void pump();
     };
     chrome.runtime.onMessage.addListener(hear);

@@ -12,6 +12,7 @@ import { inherit, mirror, type MirrorReport } from "../engine/mirror.ts";
 import { move, type MoveProgress, type MoveReport } from "../engine/move.ts";
 import type { Mark, Progress, Settings, Tired, ZaloSource } from "../engine/types.ts";
 import { openCache } from "../library/cache.ts";
+import { gather, type GatherReport } from "../library/gather.ts";
 import { openArchive, type Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { openLedger } from "../storage/ledger.ts";
@@ -19,7 +20,7 @@ import { dropNext, loadCopy, loadNext, loadPair, loadPlace, loadSpot, placeOf, s
 import type { Store } from "../storage/store.ts";
 import type { Command, Commands, Reply, Target } from "../zalo/protocol.ts";
 import type { BatchResult } from "./live.ts";
-import { send, VERSION, type Connected, type Copying, type Job, type LastRun, type LiveReply, type ToBackground, type ToOffscreen, type ToPages } from "./messages.ts";
+import { send, VERSION, type Connected, type Copying, type Job, type LastRun, type LiveReply, type ToBackground, type ToOffscreen, type ToPages, type Wording } from "./messages.ts";
 
 async function call<C extends Command>(target: Target, cmd: C, args: Commands[C]["args"]): Promise<Commands[C]["value"]> {
   // Service worker bị tắt giữa chừng thì không có câu trả lời; mọi lệnh đều chỉ đọc nên cứ hỏi lại
@@ -92,7 +93,7 @@ async function stickersSeen(store: Store, accountId: string) {
   const cache = await openCache(), out = new Set<string>();
   if (!(await cache.find(`${accountId}/`)).length) return null;
   const { convs, broken, away } = await openArchive(store, accountId, cache, () => {});
-  if (away) throw new Error(away.why);
+  if (away) throw new Error(`Còn ${away.days} ngày cũ chưa có chữ`);
   if (broken.length > 5) throw new Error(`Không đọc được ${broken.length} file`); // chắc do mạng, để lượt sau
   for (const c of convs) for (const rows of c.days.values()) for (const r of rows) if (r.n) out.add(r.n);
   return [...out];
@@ -259,7 +260,48 @@ function startCopy(m: Extract<ToOffscreen, { type: "copy" }>) {
     if (!mine.halted) for (let i = 0; i < 3; i++) if (await send({ to: "bg", type: "copied", report: { ...report, failed: report.failed.slice(0, 50) } }).then(() => true, () => false)) break;
   });
 }
-async function haltCopy() { if (copying) { copying.halted = true; copying.abort.abort(); await copying.done; } }
+/** Dừng mọi việc nền đang dùng nơi lưu cũ */
+async function haltCopy() {
+  const all = [copying, gathering].filter((x) => x !== null);
+  for (const x of all) { x.halted = true; x.abort.abort(); }
+  for (const x of all) await x.done;
+}
+
+// ---- Chữ của tin cũ, để tìm ----
+
+/** Lập gói chữ của phần cũ, xem library/gather.ts. Chỉ ghi vào _index nên chạy song song được với mọi việc khác, trừ chuyển kho */
+interface Gathering { state: Wording; abort: AbortController; done: Promise<void>; halted?: true }
+let gathering: Gathering | null = null;
+async function runWords({ check, log: logged, version }: Extract<ToOffscreen, { type: "words" }>, state: Wording, signal: AbortSignal): Promise<GatherReport> {
+  let timer: ReturnType<typeof setTimeout> | undefined, logger: ReturnType<typeof createLog> | undefined, report: GatherReport;
+  try {
+    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions và bấm nút tải lại ở ZaloKeep Pro.");
+    const main = await loadPlace();
+    if (!main) throw new AppError("no-folder", "Chưa chọn nơi lưu backup.");
+    if ((await main.allowed()) !== "granted") throw new AppError("permission", main.need);
+    const path = `_logs/${fileStamp(state.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-words.jsonl`;
+    report = await gather({
+      store: main.whole(signal), cache: await openCache(), signal, check,
+      log: (event, data) => { if (logged) (logger ??= createLog(main.open(), path, Date.now)).log(event, data); }, // không có gì phải làm thì không có file nhật ký
+      onProgress: (p) => { state.progress = p; timer ??= setTimeout(() => { timer = undefined; void send({ to: "bg", type: "wording", wording: state }).catch(() => {}); }, 500); },
+      onMonth: (account, month) => void chrome.runtime.sendMessage<ToPages>({ to: "pages", type: "words", account, month }).catch(() => {}),
+    });
+  } catch (e) { report = { outcome: "failed", packs: 0, kept: 0, read: 0, bad: 0, error: { code: e instanceof AppError ? e.code : "other", message: messageOf(e) } }; }
+  logger?.log("end", { ...report });
+  await logger?.close();
+  clearTimeout(timer);
+  timer = 0 as never; // không gửi tiến độ sau khi đã xong
+  return report;
+}
+function startWords(m: Extract<ToOffscreen, { type: "words" }>) {
+  if (gathering) return;
+  const abort = new AbortController(), state: Wording = { startedAt: Date.now(), progress: null }, mine: Gathering = { state, abort, done: Promise.resolve() };
+  gathering = mine;
+  mine.done = runWords(m, state, abort.signal).then(async (report) => {
+    gathering = null;
+    if (!mine.halted) for (let i = 0; i < 3; i++) if (await send({ to: "bg", type: "worded", report }).then(() => true, () => false)) break;
+  });
+}
 
 async function haltLive() { live?.abort.abort(); wake(); await live?.done; }
 /** Xong lượt thì sẵn sàng nhận lượt sau: Live mode giữ trang này mở. Phải gọi trước khi báo xong. */
@@ -332,9 +374,12 @@ chrome.runtime.onMessage.addListener((m: ToOffscreen, _sender, reply) => {
   if (m.type === "rest") { void haltLive().then(closeDiary).then(() => reply(true), () => reply(false)); return true; }
   if (m.type === "running") { reply(taken); return; }
   if (m.type === "mirroring") { reply(!!copying); return; }
+  if (m.type === "gathering") { reply(!!gathering); return; }
   if (m.type === "copy-halt") { void haltCopy().then(() => reply(true), () => reply(false)); return true; }
   if (m.type === "copy") startCopy(m);
   if (m.type === "copy-stop" && copying) { copying.state.stopping = true; copying.abort.abort(); void send({ to: "bg", type: "copying", copying: copying.state }).catch(() => {}); }
+  if (m.type === "words") startWords(m);
+  if (m.type === "words-stop" && gathering) { gathering.state.stopping = true; gathering.abort.abort(); void send({ to: "bg", type: "wording", wording: gathering.state }).catch(() => {}); }
   if (m.type === "start") void begin(() => run(m));
   if (m.type === "move") void begin(async () => { await haltCopy(); await runMove(m); });
   if (m.type === "stop" && current) { current.job.stopping = true; current.abort.abort(); wake(); void send({ to: "bg", type: "progress", job: current.job }).catch(() => {}); }

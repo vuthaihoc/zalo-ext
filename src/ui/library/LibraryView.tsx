@@ -10,6 +10,7 @@ import { About, Welcome } from "./About.tsx";
 import { FilterBar, walk } from "./Filters.tsx";
 import { Faces } from "./Face.tsx";
 import { LiveBar, useLive } from "./Live.tsx";
+import { OldWords } from "./OldWords.tsx";
 import { Paged, useHold } from "./parts.tsx";
 import { Conversations, FileRow, LinkRow, Messages, PhotoRow, Photos } from "./Results.tsx";
 import { Timeline, type Place } from "./Timeline.tsx";
@@ -140,7 +141,7 @@ export function LibraryView({ store, first, go, expand }: { store: Store; first?
       </div>
       <div className="panes">
         <div className="results" ref={list} onScroll={mark} hidden={!!conv && !room}>
-          {archive.away && <p className="hint">Chưa tìm được trong {number(archive.away.days)} ngày cũ. Những ngày đó {archive.away.why.replace(/^Đ/, "đ")}</p>}
+          {archive.away && <OldWords newest={archive.away.newest} today={today} />}
           {archive.broken.length > 0 && <p className="hint">{number(archive.broken.length)} file trong kho không đọc được, ví dụ {archive.broken[0]}.</p>}
           {mode === "messages" && !asking && (
             <>

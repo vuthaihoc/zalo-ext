@@ -14,6 +14,8 @@ export interface Store {
   list(dir: string): Promise<string[]>;
   /** Sắp đọc file trong những thư mục này. Kho nào hỏi gộp được nhiều thư mục trong một lần gọi thì làm sẵn ở đây */
   peek?(dirs: string[]): Promise<void>;
+  /** Trong những ngày này của một cuộc, ngày nào đang nằm ở nơi giữ phần cũ chứ không có ở kho chính. Kho nào không có thì mọi ngày đều ở ngay đây */
+  oldDays?(dir: string, days: string[]): Promise<Set<string>>;
   /** Đường dẫn mà files() sẽ báo cho một file đã ghi, khi kho phải rút ngắn những tên quá dài */
   kept?(path: string): string;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openPlace } from "../app/go.ts";
-import { send, type Copying, type Job, type Rules, type ToPages } from "../app/messages.ts";
+import { send, type Copying, type Job, type Rules, type ToPages, type Wording } from "../app/messages.ts";
 import { changeRules, type Overrides, type Rule } from "../core/rules.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { loadCopy, loadPlace, loadSpot, type Main, type Spot } from "../storage/place.ts";
@@ -92,6 +92,8 @@ function useWatch<T>(key: string) {
 export const useJob = () => useWatch<Job>("job");
 /** Đang chép sang bản sao */
 export const useCopying = () => useWatch<Copying>("copying");
+/** Đang lấy chữ của tin cũ về để tìm */
+export const useWording = () => useWatch<Wording>("wording");
 
 /** Báo cho service worker khi trang đóng, để nó kiểm tra quyền ghi lâu dài. Đóng cả trang khi được yêu cầu. */
 export function joinPages() {

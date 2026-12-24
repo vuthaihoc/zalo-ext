@@ -140,15 +140,14 @@ describe("Thư viện sau khi đổi kho", () => {
   beforeEach(async () => { await go(); });
   const find = (a: Awaited<ReturnType<typeof library>>, q: string) => search(a, "messages", { ...parseQuery(q) }).map((h) => h.day);
 
-  it("thấy và tìm được tin cũ như trước; mở lại thì không phải đọc nơi cũ nữa", async () => {
-    const cache = new Map<string, Saved>(), a = await library(cache); expect(a.away).toBeUndefined(); expect(a.broken).toEqual([]); expect([...a.convs[0]!.days.keys()]).toEqual([D1, D2, D3]); expect(find(a, "tin 1")).toContain(D1);
-    online = false; old.reads = []; const b = await library(cache); expect(b.away).toBeUndefined(); expect(find(b, "tin 1")).toContain(D1); expect(old.reads).toEqual([]);
+  it("máy đã từng mở Thư viện: thấy và tìm được tin cũ như trước, không đọc gì ở nơi cũ", async () => {
+    const cache = new Map<string, Saved>(); await openArchive(old, "999", { get: async (k) => cache.get(k), put: async (k, v) => void cache.set(k, structuredClone(v)) }, () => {}); old.reads = []; online = false;
+    const a = await library(cache); expect(a.away).toBeUndefined(); expect(a.broken).toEqual([]); expect([...a.convs[0]!.days.keys()]).toEqual([D1, D2, D3]); expect(find(a, "tin 1")).toContain(D1); expect(old.reads).toEqual([]);
   });
 
-  it("mất mạng và máy chưa từng mở: vẫn thấy có tin ngày nào, không coi là file hỏng, có mạng thì đọc bù", async () => {
-    online = false; const cache = new Map<string, Saved>(), a = await library(cache), c = a.convs[0]!; expect(a.away).toMatchObject({ days: 3, why: "Đang ở Google Drive (ZaloKeep), cần có mạng" }); expect(a.broken).toEqual([]);
+  it("máy chưa từng mở: mở ngay mà không đợi nơi cũ, vẫn thấy có tin ngày nào, và biết là chưa tìm được", async () => {
+    old.reads = []; const a = await library(), c = a.convs[0]!; expect(a.away).toEqual({ days: 3, newest: D3 }); expect(a.broken).toEqual([]); expect(old.reads).toEqual([]);
     expect([D1, D2, "2026-12-10"].map((d) => [dayState(c, d), countIn(c, d)])).toEqual([["messages", 2], ["messages", 1], ["missing", 0]]);
-    online = true; const b = await library(cache); expect(b.away).toBeUndefined(); expect(countIn(b.convs[0]!, D1)).toBe(2); expect(find(b, "tin 1")).toContain(D1);
   });
 });
 

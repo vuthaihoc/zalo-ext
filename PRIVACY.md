@@ -32,7 +32,7 @@ Tin bị thu hồi sau khi đã sao lưu thì bản đã lưu vẫn còn, có đ
 
 ## Dữ liệu được lưu ở đâu
 
-**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Nếu bạn thêm **bản sao thứ hai** thì extension chép cùng dữ liệu đó, trừ nhật ký, sang một nơi nữa cũng do bạn chọn. Khi đổi nơi lưu mà để phần cũ ở lại, nơi mới có thêm một file ghi tên và địa chỉ nơi cũ, không có khoá hay mật khẩu; tin cũ được đọc từ nơi cũ khi cần. Ở nơi lưu có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
+**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Nếu bạn thêm **bản sao thứ hai** thì extension chép cùng dữ liệu đó, trừ nhật ký, sang một nơi nữa cũng do bạn chọn. Khi đổi nơi lưu mà để phần cũ ở lại, nơi mới có thêm một file ghi tên và địa chỉ nơi cũ, không có khoá hay mật khẩu, và chữ của tin cũ để tìm được; phần còn lại được đọc từ nơi cũ khi cần. Ở nơi lưu có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
 
 Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên cuộc trò chuyện và đoạn chat liên quan, để tìm lại dễ hơn. Ai nhận được file ảnh đó cũng đọc được các thông tin này. Bạn tắt được trong mục **Thông tin trong ảnh**.
 
@@ -130,7 +130,7 @@ If a message is recalled after it was backed up, the saved copy stays and is mar
 
 ## Where data is stored
 
-**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. If you add a **second copy**, the extension copies the same data, except the log, to one more place that you also choose. If you change the storage location and leave the older part where it is, the new location also gets a file with the name and address of the old one, without any key or password; older messages are read from there when needed. The storage location holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
+**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. If you add a **second copy**, the extension copies the same data, except the log, to one more place that you also choose. If you change the storage location and leave the older part where it is, the new location also gets a file with the name and address of the old one, without any key or password, and the text of older messages so they can be searched; everything else is read from the old location when needed. The storage location holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
 
 By default, photos are tagged with the sender, time, conversation name and related chat text, so they are easier to find later. Anyone who receives such a photo file can read those details. You can turn this off under **Thông tin trong ảnh** (Photo details).
 

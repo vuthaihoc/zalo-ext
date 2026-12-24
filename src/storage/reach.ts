@@ -68,6 +68,14 @@ export class Reach implements ListedStore {
     return [...mine, ...rest];
   }
 
+  async oldDays(dir: string, days: string[]) {
+    const old = new Set(days), account = dir.slice(0, dir.indexOf("/"));
+    if (!days.length || !(await this.index())?.accounts[account]) return new Set<string>();
+    // Xem danh sách của từng năm thay vì hỏi từng ngày: kho trên mạng thì mỗi lần hỏi là một lượt gọi
+    for (const year of new Set(days.map((d) => d.slice(0, 4)))) for (const name of await this.main.list(`${dir}/${year}`)) if (name.endsWith(".json")) old.delete(name.slice(0, -5));
+    return old;
+  }
+
   private index() { return (this.away ??= loadAway(this.main).catch((e) => { this.away = undefined; throw e; })); }
   /** Kho chính không có file này: nó có nằm ở nơi cũ không? */
   private async elsewhere(path: string) {

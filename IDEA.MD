@@ -348,7 +348,7 @@ Có từ 0.18.0. Backup và Thư viện chỉ dùng kho chính; mỗi ngày mộ
 
 - **Kho chính có gì thì bản sao có hết và giống hệt**, trừ nhật ký. Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại.
 - **File có ở cả hai mà kho chính thiếu tin thì được bù lại.** File kho chính không có thì không tự chép về. Kho chính mất nhiều file cùng lúc thì dừng để hỏi.
-- **Đổi kho chính mà không chép kho cũ.** Kho mới chỉ nhận danh sách ngày của từng cuộc, nơi cũ thành bản sao. File nào kho chính không có thì đọc từ đó; ghi thì luôn vào kho chính. Phần cũ khi đó chỉ có một bản, nên không gỡ bản sao ấy được. Thiết kế: [docs/muc-luc.md](docs/muc-luc.md).
+- **Đổi kho chính mà không chép kho cũ.** Kho mới chỉ nhận danh sách ngày của từng cuộc, nơi cũ thành bản sao. File nào kho chính không có thì đọc từ đó; ghi thì luôn vào kho chính. Chữ của tin cũ được gói theo tháng ở kho chính để vẫn tìm được. Phần cũ khi đó chỉ có một bản, nên không gỡ bản sao ấy được. Thiết kế: [docs/muc-luc.md](docs/muc-luc.md).
 - Chi tiết: [docs/ma-hoa.md, mục 8](docs/ma-hoa.md#8-kho-chính-và-bản-sao).
 
 ## 6. Cấu trúc thư mục

@@ -28,7 +28,7 @@ Bản sao phải nằm ở chỗ khác kho chính: extension không cho đặt t
 
 Vì vậy, muốn bỏ hẳn một tin thì phải bỏ ở cả hai nơi. Chỉ sửa file ở kho chính thì lần chép sau tin đó được bù lại.
 
-Vài chỗ hai bên khác nhau: nhật ký (`_logs`) và file chỉ chỗ phần cũ (`_index`) không được chép; giữa hai lần chép thì bản sao có thể chậm tới một ngày; bản sao mã hoá thì giống ở nội dung khi mở ra; và file bạn sửa tay thành sai định dạng thì để yên cả hai bên.
+Vài chỗ hai bên khác nhau: nhật ký (`_logs`) và mục lục của phần cũ (`_index`) không được chép; giữa hai lần chép thì bản sao có thể chậm tới một ngày; bản sao mã hoá thì giống ở nội dung khi mở ra; và file bạn sửa tay thành sai định dạng thì để yên cả hai bên.
 
 Gặp trường hợp cuối thì xem lại kho chính trước: có thể ổ đĩa chưa cắm, hoặc đang trỏ nhầm thư mục. Nếu bạn chủ ý xoá bớt thì bấm **Vẫn chép tiếp**.
 
@@ -55,7 +55,7 @@ Khi để phần cũ ở lại:
 - **Đừng xoá thư mục đó trên Drive.** Phần cũ chỉ có một bản ở đấy, giống như trước khi đổi.
 - Không gỡ hay thay được bản sao này. Muốn dùng nơi khác thì bấm **Dùng làm kho chính** trước, rồi thêm bản sao mới.
 - Tin tới muộn cho một ngày cũ thì extension đọc ngày đó về, gộp rồi ghi vào máy. Mất mạng thì để lại cho lượt sau, không ghi bản thiếu.
-- Máy chưa từng mở Thư viện thì lần mở đầu phải đọc các ngày cũ từ Drive nên lâu.
+- Tìm được cả trong tin cũ, kể cả lúc mất mạng: chữ của tin cũ được gói theo tháng và cất ở kho chính, ngay sau khi đổi. Máy chưa từng mở Thư viện thì phải đọc chữ đó từ Drive một lần ở nền; trong lúc đợi, Thư viện ghi rõ đang tìm được từ ngày nào.
 - **Xuất bản thường** từ kho mã hoá vẫn ra đủ cả phần cũ.
 - Trên máy khác, chọn thẳng Google Drive làm nơi lưu cũng được. Còn nếu chọn thư mục này thì phải thêm Drive làm bản sao mới xem được tin cũ; khung Bản sao có nhắc.
 - Đang có bản sao rồi, hoặc vừa bật mã hoá cho nơi mới, thì không có cách này.
