@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Bytes, DayFile } from "../../src/core/types.ts";
-import { accountsOf, move } from "../../src/engine/move.ts";
+import { accountsOf } from "../../src/engine/move.ts";
+import { mirror } from "../../src/engine/mirror.ts";
 import { openArchive, search, type Cache, type Saved } from "../../src/library/library.ts";
 import { parseQuery } from "../../src/library/query.ts";
 import { KEY_FILE, lockCode, type KeyFile } from "../../src/seal/key.ts";
@@ -163,11 +164,11 @@ describe("Cả hệ thống chạy trên kho mã hoá", () => {
   });
 
   it("chuyển kho: thường sang mã hoá, mã hoá sang khoá khác, rồi ra lại thường, không sai một byte", async () => {
-    const plain = new Raw(), w = world(); await w.run("today", {}, { store: plain }); plain.set("_logs/1.jsonl", "log"); plain.set("999/media/videos/v.mp4", new Uint8Array(200_000).fill(3));
+    const plain = new Raw(), w = world(); await w.run("today", {}, { store: plain }); plain.set("999/media/videos/v.mp4", new Uint8Array(200_000).fill(3));
     const second = new Raw(), out = new Raw(), steps: [ListedStore, ListedStore, Raw][] = [[plain, s, raw], [s, new SealedStore(second, other, otherFile), second], [new SealedStore(second, other, otherFile), out, out]];
     for (const [from, to, disk] of steps) {
       const rows = new Map<string, Row>(), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => void rows.set(p, { ...r }), putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, { ...r }); }, clear: async () => rows.clear() };
-      const go = (signal = new AbortController().signal) => move({ from, to, ledger, log: () => {}, signal, onProgress: () => {} });
+      const go = (signal = new AbortController().signal) => mirror({ from, to, ledger, log: () => {}, signal, onProgress: () => {} });
       const stop = new AbortController(); let n = 0; disk.before = (what) => { if (what === "write" && ++n === 4) stop.abort(); };
       expect((await go(stop.signal)).outcome).toBe("stopped"); disk.before = () => {};
       expect(await go()).toMatchObject({ outcome: "done", failed: [] });
@@ -186,7 +187,7 @@ describe("Cả hệ thống chạy trên kho mã hoá", () => {
     const tight = await lockCode(OTHER, "sông núi biển trời", 63, LIGHT), steps: [ListedStore, ListedStore, Raw][] = [[plain, s, raw], [s, new SealedStore(second, other, tight), second], [new SealedStore(second, other, tight), out, out]];
     for (const [from, to, disk] of steps) {
       const rows = new Map<string, Row>(), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => void rows.set(p, { ...r }), putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, { ...r }); }, clear: async () => rows.clear() };
-      const go = () => move({ from, to, ledger, log: () => {}, signal: new AbortController().signal, onProgress: () => {} });
+      const go = () => mirror({ from, to, ledger, log: () => {}, signal: new AbortController().signal, onProgress: () => {} });
       expect(await go()).toMatchObject({ outcome: "done", failed: [], totalFiles: 5 });
       disk.writes = []; expect(await go()).toMatchObject({ outcome: "done", failed: [] }); expect(disk.writes).toEqual([]);
     }

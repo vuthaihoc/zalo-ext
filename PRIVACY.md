@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.18.0.
+Cập nhật: 24/12/2026. Áp dụng từ bản 0.21.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -32,7 +32,7 @@ Tin bị thu hồi sau khi đã sao lưu thì bản đã lưu vẫn còn, có đ
 
 ## Dữ liệu được lưu ở đâu
 
-**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Nếu bạn thêm **bản sao thứ hai** thì extension chép cùng dữ liệu đó, trừ nhật ký, sang một nơi nữa cũng do bạn chọn. Khi đổi nơi lưu mà để phần cũ ở lại, nơi mới có thêm một file ghi tên và địa chỉ nơi cũ, không có khoá hay mật khẩu, và chữ của tin cũ để tìm được; phần còn lại được đọc từ nơi cũ khi cần. Ở nơi lưu có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
+**1. Nơi lưu do bạn chọn**: một thư mục trên máy, Google Drive của bạn, hoặc kho S3 của bạn. Nếu bạn thêm **bản sao thứ hai** thì extension chép cùng dữ liệu đó, trừ nhật ký, sang một nơi nữa cũng do bạn chọn. Bạn nối được nhiều nơi; extension chỉ ghi vào những nơi còn lại khi bạn bấm chép sang đó. Khi đổi nơi lưu mà để phần cũ ở lại, nơi mới có thêm một file ghi tên và địa chỉ nơi cũ, không có khoá hay mật khẩu, và chữ của tin cũ để tìm được; phần còn lại được đọc từ nơi cũ khi cần. Ở nơi lưu có toàn bộ bản sao lưu, báo cáo từng lượt chạy (có tên cuộc trò chuyện), và nhật ký để tìm lỗi. Nhật ký chỉ ghi mã cuộc trò chuyện, mã tin, số lượng, thời gian và lỗi, không ghi nội dung tin hay tên người; bạn tắt được trong Cài đặt.
 
 Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên cuộc trò chuyện và đoạn chat liên quan, để tìm lại dễ hơn. Ai nhận được file ảnh đó cũng đọc được các thông tin này. Bạn tắt được trong mục **Thông tin trong ảnh**.
 
@@ -41,10 +41,10 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - cài đặt, danh sách cuộc trò chuyện và kết quả lượt chạy gần nhất;
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
-- khoá S3, nếu bạn dùng S3;
-- danh sách file đã chép sang bản sao thứ hai, nếu bạn dùng; tên file có thể có tên người và tên cuộc trò chuyện;
+- địa chỉ của những nơi lưu bạn đã nối, và khoá S3 nếu bạn dùng S3, cho tới khi bạn bấm **Gỡ kết nối**;
+- danh sách file đã chép giữa các nơi lưu, nếu bạn dùng bản sao thứ hai hoặc chép từ nơi này sang nơi kia; tên file có thể có tên người và tên cuộc trò chuyện;
 - khoá mã hoá và mã khôi phục, nếu bạn bật mã hoá cho nơi lưu;
-- địa chỉ email Google đang dùng, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
+- địa chỉ email Google của những nơi đã nối, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
 
 Extension **không mã hoá thêm** những dữ liệu trong trình duyệt này, kể cả mục lục của Thư viện và khoá. Ai dùng được máy hoặc hồ sơ Chrome của bạn thì đọc được.
 
@@ -80,6 +80,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 - **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
 - **Tắt theo dõi** bằng công tắc ở đầu Thư viện.
 - **Xoá mục lục** trong mục **Dung lượng**.
+- **Gỡ kết nối** trong mục **Nơi lưu** để extension quên địa chỉ, khoá S3 hoặc đăng nhập Google của nơi đó. File đã lưu ở đó vẫn còn. Khoá mã hoá vẫn được giữ trên máy này, vì có thể đó là chỗ duy nhất còn khoá.
 - **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3 và đăng nhập Google.
 - **Ngừng cho dùng Google Drive** ở trang [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google. Các file đã lưu trên Drive vẫn còn.
 - **Bản sao lưu** là file của bạn. Extension không tự xoá chúng, kể cả khi bị gỡ. Nó chỉ xoá khi bạn bấm và xác nhận **Dọn máy**: ảnh, video, tin thoại và tệp cũ trong thư mục trên máy, sau khi so khớp với bản sao thứ hai. Nó không bao giờ xoá gì trên Google Drive hay S3. Muốn xoá thì bạn xoá trực tiếp ở thư mục, Google Drive hoặc kho S3. Nếu bạn bật mã hoá, gỡ extension cũng xoá khoá trên máy này, nên hãy giữ mật khẩu hoặc mã khôi phục trước khi gỡ.
@@ -100,7 +101,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.18.0.
+Last updated: 24 December 2026. Applies from version 0.21.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -130,7 +131,7 @@ If a message is recalled after it was backed up, the saved copy stays and is mar
 
 ## Where data is stored
 
-**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. If you add a **second copy**, the extension copies the same data, except the log, to one more place that you also choose. If you change the storage location and leave the older part where it is, the new location also gets a file with the name and address of the old one, without any key or password, and the text of older messages so they can be searched; everything else is read from the old location when needed. The storage location holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
+**1. The place you choose**: a folder on your computer, your own Google Drive, or your own S3 storage. If you add a **second copy**, the extension copies the same data, except the log, to one more place that you also choose. You can connect several places; the extension writes to the others only when you tell it to copy there. If you change the storage location and leave the older part where it is, the new location also gets a file with the name and address of the old one, without any key or password, and the text of older messages so they can be searched; everything else is read from the old location when needed. The storage location holds the whole backup, a report of each run (which includes conversation names), and a troubleshooting log. The log holds only conversation IDs, message IDs, counts, times and errors, not message content or people's names. You can turn it off in Settings.
 
 By default, photos are tagged with the sender, time, conversation name and related chat text, so they are easier to find later. Anyone who receives such a photo file can read those details. You can turn this off under **Thông tin trong ảnh** (Photo details).
 
@@ -139,10 +140,10 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - settings, the conversation list and the result of the latest run;
 - the Library index, which includes message text;
 - messages and photos held temporarily while your chosen place cannot be written to;
-- your S3 keys, if you use S3;
-- a list of the files already copied to the second copy, if you use one; file names can include names of people and conversations;
+- the addresses of the places you connected, and your S3 keys if you use S3, until you click **Gỡ kết nối** (Remove connection);
+- a list of the files already copied between your storage places, if you use a second copy or copy from one place to another; file names can include names of people and conversations;
 - the encryption key and recovery code, if you turn on encryption for a storage location;
-- the email address of the Google account in use, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
+- the email address of the Google account for each connected place, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
 The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index and the key. Anyone who can use your computer or your Chrome profile can read it.
 
@@ -178,6 +179,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 - **Switch off** single conversations or content types under **Chọn nhóm**.
 - **Turn off tracking** with the switch at the top of the Library.
 - **Delete the index** under **Dung lượng** (Storage).
+- **Remove a connection** under **Nơi lưu** (Storage places) to make the extension forget that place's address, S3 keys or Google sign-in. Files saved there stay. The encryption key is kept on this computer, because it may be the only copy left.
 - **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys and Google sign-in details.
 - **Stop Google Drive access** on the [third-party connections](https://myaccount.google.com/connections) page of your Google Account. Files already saved on Drive stay there.
 - **Backups** are your files. The extension does not delete them on its own, even when it is uninstalled. It deletes only when you choose and confirm **Dọn máy** (Clean up this computer): old photos, videos, voice messages and files in the folder on your computer, after checking them against the second copy. It never deletes anything on Google Drive or S3. To delete backups, do it yourself in the folder, Google Drive or S3 storage. If you turned on encryption, uninstalling also removes the key from this computer, so keep your password or recovery code before you uninstall.

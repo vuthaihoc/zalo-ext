@@ -1,7 +1,7 @@
 /**
  * Chép phần mới của kho chính sang bản sao. Không xoá gì ở cả hai nơi, dừng hay hỏng lúc nào cũng chạy tiếp được.
  * Chép xong thì file nào kho chính có, bản sao cũng có và giống hệt; bản sao chỉ có thể nhiều hơn. Nên khi một file ở kho chính thiếu thứ bản sao còn giữ thì bù vào kho chính trước, xem mend.ts.
- * Khác với chuyển kho (move.ts): chạy đi chạy lại mãi, giữ sổ lâu dài, và không bao giờ để một kho chính vừa mất tin làm bản sao mất theo.
+ * Chạy đi chạy lại mãi, giữ sổ lâu dài, và không bao giờ để một kho chính vừa mất tin làm bản sao mất theo. Mọi việc chép khác giữa hai nơi cũng dùng nó, xem shift.ts.
  * Mỗi ngày chỉ xem những gì vừa đổi ở kho chính (near.ts) và tin vào sổ. Mỗi tuần xem lại toàn bộ hai nơi một lần, lúc đó mới biết bản sao có bị mất gì không (lost.ts).
  */
 import { AppError, messageOf } from "../core/errors.ts";
@@ -40,7 +40,7 @@ export interface MirrorReport extends MoveProgress {
 }
 /** Số đo của lần trước, để lượt chỉ xem phần vừa đổi cộng thêm vào */
 export interface Near { /** Mọi thứ đổi trước lúc này đã sang bản sao rồi */ since: number; last: Pick<MirrorReport, "totalFiles" | "totalBytes" | "held" | "lost"> }
-export interface MirrorDeps extends Omit<MoveDeps, "skip" | "whole"> { /** Chỉ xem phần vừa đổi. Thấy có gì lạ thì vẫn tự chuyển sang xem toàn bộ */ near?: Near; /** Người dùng đã biết bản sao mất những file này, thôi nhắc */ forget?: true; /** Người dùng đã biết kho chính thiếu nhiều file mà vẫn muốn chép */ force?: true; /** Chọn file để mở thử */ random?: () => number; /** Cách ghi vào kho chính. Không có thì chỉ đọc kho chính, bản gộp chỉ nằm ở bản sao */ back?: Back }
+export interface MirrorDeps extends MoveDeps { /** Chỉ xem phần vừa đổi. Thấy có gì lạ thì vẫn tự chuyển sang xem toàn bộ */ near?: Near; /** Người dùng đã biết bản sao mất những file này, thôi nhắc */ forget?: true; /** Người dùng đã biết kho chính thiếu nhiều file mà vẫn muốn chép */ force?: true; /** Chọn file để mở thử */ random?: () => number; /** Cách ghi vào kho chính. Không có thì chỉ đọc kho chính, bản gộp chỉ nằm ở bản sao */ back?: Back }
 
 /** Kho chính còn đang được ghi thì không đợi cho khớp hẳn: phần vừa đổi để lượt sau */
 const ROUNDS = 3;
@@ -201,14 +201,16 @@ export async function mirror(given: MirrorDeps): Promise<MirrorReport> {
 }
 
 /**
- * Vừa chuyển kho xong và nơi cũ ở lại làm bản sao. Sổ chuyển kho đã biết file nào ở hai bên giống nhau, nên khỏi đọc lại cả kho cũ để so.
- * main: kho chính mới. moved: sổ chuyển kho.
+ * Lập sẵn sổ chép cho một cặp nơi vừa thành kho chính và bản sao, khi đã biết file nào ở hai bên giống hệt nhau. Không có thì lượt chép đầu phải đọc cả hai kho để so.
+ * alike: file này của kho chính có đúng như vậy ở bản sao không.
  */
-export async function inherit(main: ListedStore, moved: Map<string, Row>, ledger: Ledger) {
+export async function inherit(main: ListedStore, alike: (f: FileEntry) => boolean, ledger: Ledger) {
   const from = fullNames(main), files = [...(await inventory(from, await accountsOf(from))).values()];
   await ledger.clear();
-  await lanes(50, files, async (f) => { const r = moved.get(f.path); if (r?.ok && r.size === f.size) await ledger.put(f.path, { mark: f.mark, size: f.size, ok: true }); });
+  await ledger.putAll(files.filter(alike).map((f): [string, Row] => [f.path, { mark: f.mark, size: f.size, ok: true }]));
 }
+/** Theo sổ thì hai bên giống hệt nhau ở file này */
+export const twin = (r: Row | undefined, size: number) => !!r?.ok && !r.far && r.there === undefined && r.size === size;
 
 /** Những file này đang có ở bản sao không, chỉ hỏi đúng chúng */
 async function thereNow(to: ListedStore, paths: string[]) {

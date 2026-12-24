@@ -4,13 +4,13 @@
  */
 import { addCoverage } from "../core/day.ts";
 import { byTime, messageKey } from "../core/merge.ts";
-import type { ConversationInfo, DayFile, Media, Message } from "../core/types.ts";
+import type { Avatars, ConversationInfo, DayFile, Media, Message, Stickers } from "../core/types.ts";
 import { statsOf, type ConversationIndex } from "./archive.ts";
 
-const DAY = /^\d+\/conversations\/[^/]+\/\d{4}\/[^/]+\.json$/, INFO = /^\d+\/conversations\/[^/]+\/info\.json$/, INDEX = /^\d+\/conversations\.json$/;
+const DAY = /^\d+\/conversations\/[^/]+\/\d{4}\/[^/]+\.json$/, INFO = /^\d+\/conversations\/[^/]+\/info\.json$/, INDEX = /^\d+\/conversations\.json$/, FACES = /^\d+\/avatars\.json$/, STICKERS = /^\d+\/stickers\.json$/;
 export const isDay = (path: string) => DAY.test(path);
-/** File mà mất bớt là mất tin: tin trong ngày, danh sách ngày, danh sách cuộc trò chuyện */
-export const canUnite = (path: string) => DAY.test(path) || INFO.test(path) || INDEX.test(path);
+/** File mà mất bớt là mất tin hoặc mất hình: tin trong ngày, danh sách ngày, danh sách cuộc trò chuyện, ảnh đại diện, nhãn dán */
+export const canUnite = (path: string) => DAY.test(path) || INFO.test(path) || INDEX.test(path) || FACES.test(path) || STICKERS.test(path);
 
 const saved = (l: Media[] | undefined) => l?.filter((x) => x.status === "saved").length ?? 0;
 /** Cùng một tin ở hai nơi. Trả lại đúng m khi kho chính không thiếu gì. */
@@ -52,10 +52,23 @@ function uniteIndex(main: ConversationIndex, copy: ConversationIndex): Conversat
   return { ...main, conversations: [...main.conversations, ...only].sort((a, b) => (b.newest?.time ?? "").localeCompare(a.newest?.time ?? "") || a.dir.localeCompare(b.dir)) };
 }
 
+/** Mỗi mã một mục: thêm những mục kho chính không có, và những mục mà chỉ bản sao có hình */
+function uniteMap<T extends { path?: string }>(main: Record<string, T> = {}, copy: Record<string, T> = {}) {
+  const only = Object.entries(copy).filter(([k, x]) => !main[k] || (!main[k].path && x.path));
+  return only.length ? { ...main, ...Object.fromEntries(only) } : null;
+}
+function uniteFaces(main: Avatars, copy: Avatars): Avatars | null {
+  const people = uniteMap(main.people, copy.people), groups = uniteMap(main.groups, copy.groups);
+  return people || groups ? { ...main, ...(people && { people }), ...(groups && { groups }) } : null;
+}
+function uniteStickers(main: Stickers, copy: Stickers): Stickers | null { const stickers = uniteMap(main.stickers, copy.stickers); return stickers && { ...main, stickers }; }
+
 /** null: bản sao không có gì hơn, cứ chép bản của kho chính. Ném lỗi khi một trong hai không đọc ra được. */
 export function unite(path: string, main: unknown, copy: unknown): unknown {
   if (DAY.test(path)) return uniteDay(main as DayFile, copy as DayFile);
   if (INFO.test(path)) return uniteInfo(main as ConversationInfo, copy as ConversationInfo);
   if (INDEX.test(path)) return uniteIndex(main as ConversationIndex, copy as ConversationIndex);
+  if (FACES.test(path)) return uniteFaces(main as Avatars, copy as Avatars);
+  if (STICKERS.test(path)) return uniteStickers(main as Stickers, copy as Stickers);
   return null;
 }

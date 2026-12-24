@@ -7,7 +7,7 @@ import { AppError, type ErrorCode } from "../core/errors.ts";
 import type { Bytes, ConversationInfo } from "../core/types.ts";
 import { sentOn } from "../core/usage.ts";
 import { fullNames } from "../engine/full-names.ts";
-import { exists, readJson, StoreError, type FileEntry, type ListedStore, type Store } from "./store.ts";
+import { exists, readJson, StoreError, writeJson, type FileEntry, type ListedStore, type Store } from "./store.ts";
 
 export const AWAY = "_index/noi-luu.json";
 export interface Away {
@@ -36,10 +36,28 @@ export interface Cleaned {
   at: string;
   /** Tổng cộng đã dọn */
   accounts: Record<string, { files: number; bytes: number }>;
+  /** Đã chép về đủ, không còn phải đọc nhờ nơi khác */
+  back?: true;
 }
 /** Mọi thứ kho chính không giữ mà nằm ở bản sao. where: nơi đó, null khi kho chính có đủ */
 export interface Beyond { away: Away | null; cleaned: Cleaned | null; where: Away["where"] | null }
-export const loadBeyond = async (main: Store): Promise<Beyond> => { const [away, cleaned] = await Promise.all([loadAway(main), readJson<Cleaned>(main, CLEANED)]); return { away, cleaned, where: away?.where ?? cleaned?.where ?? null }; };
+export async function loadBeyond(main: Store): Promise<Beyond> {
+  const [away, was] = await Promise.all([loadAway(main), readJson<Cleaned>(main, CLEANED)]), cleaned = was && !was.back ? was : null;
+  return { away, cleaned, where: away?.where ?? cleaned?.where ?? null };
+}
+/** Kho này vừa nhận đủ mọi thứ từ những nơi có mã trong had. Phần cũ nằm ở một trong số đó thì từ nay kho tự có đủ. Trả về true khi vừa đổi */
+export async function fulfil(store: Store, had: string[]): Promise<boolean> {
+  const { away, cleaned } = await loadBeyond(store), note = "Phần cũ đã được chép về đủ, kho này không còn phải đọc nhờ nơi khác.", [a, c] = [away, cleaned].map((x) => !!x && had.includes(x.where.id));
+  if (a) await writeJson(store, AWAY, { ...away!, ready: false, note } satisfies Away);
+  if (c) await writeJson(store, CLEANED, { ...cleaned!, back: true, note } satisfies Cleaned);
+  return !!a || !!c;
+}
+/** Vẫn là phần cũ đó nhưng nay nằm ở nơi khác, hoặc nơi đó đã đổi địa chỉ */
+export async function pointTo(store: Store, where: Away["where"]) {
+  const { away, cleaned } = await loadBeyond(store);
+  if (away) await writeJson(store, AWAY, { ...away, where } satisfies Away);
+  if (cleaned) await writeJson(store, CLEANED, { ...cleaned, where } satisfies Cleaned);
+}
 
 /** Bản sao đang nối với kho chính */
 export interface Copy { id: string; label: string; open(): ListedStore }

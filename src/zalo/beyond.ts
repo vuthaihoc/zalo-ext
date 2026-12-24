@@ -212,7 +212,7 @@ export function beyond(ask: Ask) {
   };
   const changed = (c: Record<string, chrome.storage.StorageChange>) => {
     if (c.settings || c.placeName || c.agreed) void read();
-    if (c.lastRun || c.placeName) asked = ""; // kho vừa có thêm tin, hoặc là kho khác
+    if (c.lastRun || c.placeName || c.placeAt) asked = ""; // kho vừa có thêm tin, hoặc là kho khác
   };
 
   // Nạp thêm lần nữa vào cùng một trang thì chỉ giữ bản mới nhất. Bản cũ có thể thuộc về extension trước khi tải lại nên chỉ gọi nhau được qua trang.

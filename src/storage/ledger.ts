@@ -1,4 +1,4 @@
-/** Sổ chép kho: file nào đã sang nơi mới, để dừng giữa chừng rồi chạy tiếp mà không chép lại từ đầu. Nằm trong IndexedDB. Chuyển kho và bản sao mỗi bên một sổ. */
+/** Sổ chép kho: file nào đã sang nơi mới, để dừng giữa chừng rồi chạy tiếp mà không chép lại từ đầu. Nằm trong IndexedDB, mỗi cặp nơi một sổ, xem bookOf. */
 export interface Row {
   /** Dấu và cỡ của file gốc lúc chép; khác đi nghĩa là file gốc vừa đổi */
   mark: string; size: number;
@@ -19,7 +19,7 @@ const open = (name: string) => new Promise<IDBDatabase>((ok, no) => {
   r.onerror = () => no(r.error);
 });
 
-export function openLedger(name: "kho-chat-move" | "kho-chat-copy" = "kho-chat-move"): Ledger {
+export function openLedger(name: string): Ledger {
   let db: Promise<IDBDatabase> | undefined;
   const tx = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => () => T) => {
     const d = await (db ??= open(name));

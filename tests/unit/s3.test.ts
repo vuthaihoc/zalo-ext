@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { move } from "../../src/engine/move.ts";
+import { mirror } from "../../src/engine/mirror.ts";
 import type { Row } from "../../src/storage/ledger.ts";
 import { cleanConfig, S3Store, type S3Config } from "../../src/storage/s3.ts";
 import { sha256, sign } from "../../src/storage/sigv4.ts";
@@ -58,12 +58,12 @@ describe.runIf(url)("Với máy chủ S3 thật", () => {
     const ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => { rows.set(p, r); }, putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, r); }, clear: async () => rows.clear() };
     const name = "999/conversations/g_1__nhom/ảnh (1) & 'b'+c%20=~<x>.json", files: [string, string | Uint8Array<ArrayBuffer>][] = [["999/backup.json", "{}"], [name, "hai"], ["999/media/v.mp4", big], ["_logs/1.jsonl", "log"], ["rieng/x.txt", "không chép"], ...Array.from({ length: 1005 }, (_, i): [string, string] => [`999/conversations/g_1__nhom/2026/${i}.json`, `ngày ${i}`])];
     for (let i = 0; i < files.length; i += 100) await Promise.all(files.slice(i, i + 100).map(([p, d]) => a.write(p, d)));
-    const go = (signal: AbortSignal, onProgress: (p: { files: number }) => void = () => {}) => move({ from: a, to: b, ledger, log: () => {}, signal, onProgress });
+    const go = (signal: AbortSignal, onProgress: (p: { files: number }) => void = () => {}) => mirror({ from: a, to: b, ledger, log: () => {}, signal, onProgress });
     const stop = new AbortController();
     expect((await go(stop.signal, (p) => { if (p.files > 300) stop.abort(); })).outcome).toBe("stopped");
     const done = [...rows.values()].filter((r) => r.ok).length; expect(done).toBeGreaterThan(299); expect(done).toBeLessThan(1000);
     const r = await go(new AbortController().signal);
-    expect(r).toMatchObject({ outcome: "done", failed: [], files: files.length - 1, totalFiles: files.length - 1 });
+    expect(r).toMatchObject({ outcome: "done", failed: [], files: files.length - 2, totalFiles: files.length - 2 });
     expect(await text(await b.read(name))).toBe("hai"); expect(await b.read("rieng/x.txt")).toBeNull(); expect((await b.read("999/media/v.mp4"))!.size).toBe(big.length);
     expect((await b.files("999")).map((f) => [f.path, f.size]).sort()).toEqual((await a.files("999")).map((f) => [f.path, f.size]).sort());
   }, 60_000);

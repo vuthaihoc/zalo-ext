@@ -4,15 +4,18 @@ Bật mã hoá thì tin nhắn, ảnh, tệp và cả tên file được mã ho�
 
 Đổi lại, bạn chỉ xem được bản backup bằng ZaloKeep Pro (hoặc công cụ `rclone`), không mở trực tiếp trên điện thoại hay trên trang web của Drive.
 
-Bật hay tắt riêng cho kho chính và [bản sao](ban-sao.md). Hiện dùng được với Google Drive và S3. Với thư mục trên máy, hãy bật mã hoá ổ đĩa của hệ điều hành (BitLocker, FileVault).
+Bật hay tắt riêng cho từng nơi lưu, kể cả [bản sao](ban-sao.md). Hiện dùng được với Google Drive và S3. Với thư mục trên máy, hãy bật mã hoá ổ đĩa của hệ điều hành (BitLocker, FileVault).
 
 ## Bật
 
-1. Mở **Cài đặt → Nơi lưu**, bấm **Đổi nơi lưu** hoặc **Thêm bản sao**, chọn Google Drive hoặc Kho S3, điền như thường và tích **Mã hoá trước khi gửi đi**.
+1. Mở **Cài đặt → Nơi lưu**, bấm **Nối thêm nơi lưu**, chọn Google Drive hoặc Kho S3, điền như thường và tích **Mã hoá trước khi gửi đi**.
 2. Đặt mật khẩu, ít nhất 12 ký tự, hoặc bấm **Tạo giúp tôi**.
 3. Cất **mã khôi phục**: chép vào trình quản lý mật khẩu, tải file `.txt`, hoặc in ra giấy. Gõ lại 4 ký tự cuối để xác nhận.
+4. Ở thẻ của nơi vừa nối, bấm **Đặt làm bản sao** hoặc **Đặt làm kho chính**. Nơi đầu tiên bạn nối thì tự thành kho chính.
 
-Từ đó extension tự chạy, không hỏi mật khẩu nữa. Kho chính và bản sao dùng chung được một mật khẩu và một mã khôi phục.
+Từ đó extension tự chạy, không hỏi mật khẩu nữa. Nhiều nơi dùng chung được một mật khẩu và một mã khôi phục.
+
+Nơi đang để thường thì không bật mã hoá tại chỗ được: nối thêm một nơi có mã hoá rồi đặt vai trò cho nó.
 
 > **Mất máy mà không còn mật khẩu lẫn mã khôi phục thì bản mã hoá coi như mất.** Không ai mở giúp được, kể cả tác giả ZaloKeep Pro. Gỡ extension cũng làm mất khoá trên máy này, nên hãy kiểm tra là bạn còn giữ mật khẩu hoặc mã trước khi gỡ.
 
@@ -26,7 +29,7 @@ Mã khôi phục không đổi, nên lộ mã thì đổi mật khẩu không gi
 
 ## Chỗ đó đang có bản backup thường
 
-Bản mã hoá nằm riêng trong thư mục con `ma-hoa`. Extension hỏi có chép bản đang có sang không, chép xong và kiểm tra đủ file rồi mới chuyển.
+Bản mã hoá nằm riêng trong thư mục con `ma-hoa`, và là một nơi riêng trong danh sách. Bấm **Đặt làm kho chính** ở đó: extension chép hết bản đang có sang, kiểm tra đủ file rồi mới đổi. Hai bản nằm lồng vào nhau nên không làm bản sao cho nhau được.
 
 **Bản thường ở chỗ cũ vẫn còn**, và ai vào được kho vẫn đọc được nó. Extension không tự xoá bản này, nên bạn cần tự xoá: các thư mục tên toàn số và thư mục `_logs`. Mục Nơi lưu nhắc tới khi không còn thấy bản đó nữa.
 
@@ -36,11 +39,11 @@ Bản mã hoá nằm riêng trong thư mục con `ma-hoa`. Extension hỏi có c
 
 ## Mở trên máy khác
 
-Cài extension, chọn đúng nơi lưu như máy cũ, bấm kiểm tra. Extension tự nhận ra bản mã hoá và hỏi mật khẩu hoặc mã khôi phục, chỉ một lần.
+Cài extension, nối đúng nơi lưu như máy cũ. Extension tự nhận ra bản mã hoá và hỏi mật khẩu hoặc mã khôi phục, chỉ một lần.
 
 ## Lấy bản thường ra
 
-Khi kho chính được mã hoá, vào **Nơi lưu**, bấm **Xuất bản thường** rồi chọn một thư mục trống. Extension chép cả kho ra đó ở dạng thường, còn nơi lưu vẫn như cũ.
+Vào **Nơi lưu**, nối một thư mục trên máy, rồi bấm **Chép sang…** ở nơi có mã hoá và chọn thư mục đó. Extension chép cả kho ra đấy ở dạng thường, còn các vai trò vẫn như cũ. Ai mở được thư mục đó thì đọc được tin nhắn.
 
 ## Mở khi không có extension
 
@@ -56,7 +59,7 @@ rclone copy zalo: ./ZaloKeep
 
 - Gõ sai mã thì `rclone` không báo lỗi mà chỉ thấy kho trống.
 - Chỉ nên đọc bằng `rclone`. File do `rclone` ghi vào thì extension không nhận.
-- Tệp có tên rất dài được lưu bằng tên rút ngắn. **Xuất bản thường** trả lại tên đầy đủ, còn `rclone` thì không.
+- Tệp có tên rất dài được lưu bằng tên rút ngắn. **Chép sang…** trả lại tên đầy đủ, còn `rclone` thì không.
 
 ## Mã hoá không che được gì
 

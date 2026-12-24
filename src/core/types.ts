@@ -131,6 +131,8 @@ export interface ConversationInfo {
   totals: { messages: number; images: number; files: number; days: number };
   /** Đã ghi mọi lượt thích tới lúc này (ms, theo giờ của Zalo) */
   reactedAt?: number;
+  /** Mọi tin ở đây đã được dồn sang thư mục này của cùng cuộc trò chuyện, xem engine/join.ts */
+  joined?: string;
 }
 
 /** Ảnh đại diện đã lưu. path: file ảnh trong kho. src: đường dẫn ở máy chủ Zalo, để biết khi nào đổi ảnh. tried: ngày thử tải ảnh ở src mà không được */

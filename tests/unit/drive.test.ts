@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { move } from "../../src/engine/move.ts";
+import { mirror } from "../../src/engine/mirror.ts";
 import { checkDrive, cleanPath, DriveStore, newKnown } from "../../src/storage/drive.ts";
 import { cleanClient, LostLogin, renew, signIn, type Login } from "../../src/storage/google.ts";
 import type { Row } from "../../src/storage/ledger.ts";
@@ -187,12 +187,12 @@ describe("Kho Google Drive", () => {
 
   it("chép kho sang một thư mục Drive khác: đủ file", async () => {
     const rows = new Map<string, Row>(), s = open();
-    const files = { "999/backup.json": "{}", "999/conversations/g_1__a/2026/2026-12-22.json": "[1]", "999/media/images/a.jpg": "ảnh", "_logs/1.jsonl": "log" };
+    const files = { "999/backup.json": "{}", "999/conversations/g_1__a/2026/2026-12-22.json": "[1]", "999/media/images/a.jpg": "ảnh" };
     const from = open(newKnown());
     g.put("goc2", { name: "Moi", mimeType: "application/vnd.google-apps.folder" });
     for (const [p, d] of Object.entries(files)) await from.write(p, d);
     const to = new DriveStore("goc2", token(), undefined, wait), ledger = { all: async () => new Map(rows), put: async (p: string, r: Row) => { rows.set(p, r); }, putAll: async (l: Iterable<[string, Row]>) => { for (const [p, r] of l) rows.set(p, r); }, clear: async () => rows.clear() };
-    expect(await move({ from: s, to, ledger, log: () => {}, signal: new AbortController().signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [], files: 4 });
+    expect(await mirror({ from: s, to, ledger, log: () => {}, signal: new AbortController().signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [], files: 3 });
     for (const [p, d] of Object.entries(files)) expect(g.text(`Moi/${p}`)).toBe(d);
   });
 

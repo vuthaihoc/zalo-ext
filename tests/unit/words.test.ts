@@ -34,7 +34,7 @@ beforeEach(async () => {
   w.convs = [w.group("1", ts(LAST, "12:00")), w.group("2", ts(LAST, "12:00"))]; w.store = old as never;
   w.local = { g1: DAYS.flatMap((d, i) => [say(10 + i, ts(d)), photo(20 + i, ts(d, "11:00"))]), g2: [say(30, ts(DAYS[1]!)), say(31, ts(LAST))] };
   for (const d of DAYS) { w.now = ts(d, "12:30"); for (const c of w.convs) c.last = null; await w.run("today", {}); }
-  expect(await leave({ from: old, to: main, where: WHERE, ledger: new Book(), log, signal: quiet, onProgress: () => {}, now: () => ts(LAST, "13:00") })).toMatchObject({ outcome: "done" });
+  expect(await leave({ from: old, to: main, where: WHERE, log, signal: quiet, onProgress: () => {}, now: () => ts(LAST, "13:00") })).toMatchObject({ outcome: "done" });
   old.reads = []; old.writes = []; main.writes = []; logs = [];
 });
 

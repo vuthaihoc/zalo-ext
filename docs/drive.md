@@ -1,6 +1,6 @@
 # Lưu backup lên Google Drive
 
-Mở **Cài đặt → Nơi lưu → Google Drive**, rồi chọn một trong hai cách đăng nhập:
+Mở **Cài đặt → Nơi lưu**, chọn **Google Drive** (đã có nơi khác thì bấm **Nối thêm nơi lưu** trước), rồi chọn một trong hai cách đăng nhập:
 
 | | Tài khoản Google trong Chrome | Client ID của riêng bạn |
 |---|---|---|
@@ -83,4 +83,4 @@ Mỗi máy có thể có mã extension khác nhau. Khi đó thêm địa chỉ c
 
 ## Ngừng dùng
 
-Đổi sang nơi lưu khác trong extension. Muốn thu quyền hẳn, vào [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google rồi xoá ứng dụng. Các file trên Drive vẫn còn.
+Đặt nơi khác làm kho chính, rồi bấm **Gỡ kết nối** ở thẻ Google Drive. Muốn thu quyền hẳn, vào [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google rồi xoá ứng dụng. Các file trên Drive vẫn còn.

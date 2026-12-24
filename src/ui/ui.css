@@ -276,3 +276,4 @@ h2.warn, .s3 .warn, .daily .warn { color: var(--warn); }
 .sealing { list-style: none; margin: 0; padding: 0; } .sealing li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .sealing li:first-child { border-top: 0; padding-top: 0; } .sealing button { flex: none; }
 /* In mã khôi phục: chỉ in đúng mã, không in cả trang */
 @media print { body:has(.code) * { visibility: hidden; } body:has(.code) :is(.code, .code *) { visibility: visible; color: #000; } .code { position: fixed; inset: 24px 24px auto; background: none; } }
+.links { gap: 4px 16px; } .links button.link { background: none; }

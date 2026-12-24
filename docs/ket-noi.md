@@ -1,10 +1,10 @@
 # Nơi lưu theo kết nối
 
-> **Đề xuất, chưa làm.** Thay cho màn hình Nơi lưu hiện nay (0.20.0).
+> **Bước 1 và 2 ở [mục 8](#8-thứ-tự-làm) đã có từ 0.21.0.** Hướng dẫn cho người dùng ở [ban-sao.md](ban-sao.md). Đã bấm thử trong Chrome trên Linux với kho S3 giả và dữ liệu bịa, chưa thử với Google Drive thật và S3 thật.
 
-## 1. Đang vướng ở đâu
+## 1. Trước đó vướng ở đâu
 
-Màn hình hiện nay bắt chọn **vai trò trước** (kho chính hay bản sao), rồi mới điền kết nối. Vì vậy cùng một việc có nhiều đường đi, và vài đường bị cụt:
+Màn hình của 0.20.0 bắt chọn **vai trò trước** (kho chính hay bản sao), rồi mới điền kết nối. Vì vậy cùng một việc có nhiều đường đi, và vài đường bị cụt:
 
 - Muốn dùng bản sao làm kho chính thì không chọn được ở **Đổi nơi lưu**, phải tìm nút khác trong khung Bản sao. Đổi xong thì kho chính cũ bị quên luôn, muốn dùng lại phải điền từ đầu.
 - Nơi mới đã có backup của cùng tài khoản thì chỉ được dùng luôn bản ở đó, không gộp được, dù phần chép bản sao đã biết gộp.
@@ -13,7 +13,7 @@ Màn hình hiện nay bắt chọn **vai trò trước** (kho chính hay bản s
 
 ## 2. Ba việc tách rời
 
-1. **Nối.** Thêm một nơi vào danh sách. Chỉ thử kết nối và xem ở đó có gì, chưa lưu gì vào đấy.
+1. **Nối.** Thêm một nơi vào danh sách. Chỉ thử kết nối và xem ở đó có gì, chưa lưu gì vào đấy. Nơi đầu tiên thì tự thành kho chính, vì lúc đó không có gì để chọn.
 2. **Chọn vai trò.** Mỗi nơi đã nối có nút **Đặt làm kho chính** và **Đặt làm bản sao**.
 3. **Chép.** Chép một lần từ nơi này sang nơi kia, không đổi vai trò nào.
 
@@ -31,7 +31,8 @@ Mỗi nơi hiện một dòng trạng thái và nút hợp với trạng thái �
 | Chrome cần cho phép lại (thư mục, S3) | **Cho phép lại** |
 | Google cần đăng nhập lại | **Đăng nhập lại** |
 | Không vào được: mất mạng, sai khoá, chưa cắm ổ | **Thử lại**, **Sửa kết nối** |
-| Đã mã hoá, máy này chưa có khoá | **Nhập mật khẩu** |
+
+Nơi đã mã hoá mà máy này chưa có khoá thì hỏi mật khẩu ngay lúc nối, nên trong danh sách không có nơi nào thiếu khoá.
 
 **Ở đó có gì:** còn trống; có backup của tài khoản Zalo này; hoặc chỉ có backup của tài khoản khác. Trường hợp cuối thì dùng như nơi còn trống, vì mỗi tài khoản nằm một thư mục riêng.
 
@@ -46,7 +47,12 @@ Mỗi nơi hiện một dòng trạng thái và nút hợp với trạng thái �
 | Có backup của tài khoản này | **Gộp** kho chính cũ vào đó, rồi mới đổi |
 | Còn trống | Hỏi tin cũ: **để nguyên ở nơi cũ**, hay **chép hết sang** rồi mới đổi |
 
-Kho chính cũ thành bản sao nếu chưa có bản sao nào. Đã có rồi thì nó ở lại danh sách, không còn vai trò.
+Kho chính cũ thành bản sao nếu chưa có bản sao nào. Đã có rồi thì nó ở lại danh sách, không còn vai trò. Hai trường hợp nữa nó cũng chỉ ở lại danh sách:
+
+- Nó để thường trên mạng mà nơi mới có mã hoá: giữ làm bản sao thì vẫn còn một bản ai cũng đọc được.
+- Nó chỉ giữ phần mới: bản sao phải có đủ như kho chính, nên muốn vậy thì phải chép hết phần cũ về đó đã.
+
+Hai bản backup lập riêng thì cùng một nhóm có thể nằm ở hai thư mục khác tên, vì nhóm đổi tên ở giữa. Gộp xong thì dồn về một thư mục; thư mục kia không bị xoá, chỉ được ghi là đã dồn đi đâu.
 
 **Đặt làm bản sao**
 
@@ -67,7 +73,7 @@ Nút **Chép sang…** ở mỗi nơi dùng được, chọn nơi nhận rồi c
 - Dừng được, lần sau chép tiếp. Chép xong thì đối chiếu lại.
 - Chép từ nơi có mã hoá sang nơi để thường thì hỏi lại một câu, vì bản mới ai cũng đọc được.
 
-Một nút này thay cho **Xuất bản thường**, và làm được hai việc hiện chưa có: chép từ bản sao về kho chính để khôi phục, và lấy lại những ảnh đã dọn khỏi máy.
+Một nút này thay cho **Xuất bản thường**, và làm được hai việc trước đó chưa có: chép từ bản sao về kho chính để khôi phục, và lấy lại những ảnh đã dọn khỏi máy.
 
 Trong lúc chép vào kho chính thì backup tự động đợi.
 
@@ -78,14 +84,17 @@ Trong lúc chép vào kho chính thì backup tự động đợi.
 
 ## 7. Phần mã
 
-- Danh sách kết nối và vai trò nằm trong IndexedDB, cùng chỗ với `kind`, `root`, `s3`, `drive`, `copy` hiện nay. Hiện mỗi loại chỉ nhớ được một địa chỉ, nên phải đổi cách cất. Lần đầu mở bản mới thì tự chuyển sang, người dùng không phải nối lại.
+- **Danh sách và vai trò** (`src/storage/place.ts`) nằm trong IndexedDB, một bản ghi duy nhất, nên đổi vai trò là một lần ghi. Lần đầu mở bản mới thì cài đặt cũ tự chuyển sang, người dùng không phải nối lại và sổ chép cũ dùng tiếp được.
 - Địa chỉ, khoá và email vẫn không vào `chrome.storage` hay nhật ký.
 - Mở màn hình thì chỉ hỏi quyền và liệt kê thư mục gốc của từng nơi, không đếm cả kho.
-- Chép và gộp dùng lại `src/engine/mirror.ts`. Sổ chép hiện chỉ cho một cặp nơi lưu, phải tách theo từng cặp.
-- `src/engine/move.ts` và phần hỏi chuyển kho trong `src/ui/Move.tsx` được thay dần.
+- **Chọn vai trò thì phải làm gì** do `src/app/roles.ts` xem xét. Nó chỉ đọc, không đổi gì.
+- **Làm việc đó** là `src/engine/shift.ts`: chép xong và đủ hết thì mới đổi vai trò. Việc đang dở được nhớ lại, dừng hay tắt máy thì vai trò vẫn như cũ và làm tiếp được.
+- Chép và gộp đều dùng `src/engine/mirror.ts`. Mỗi cặp nơi lưu có một sổ chép riêng. Dồn thư mục trùng ở `src/engine/join.ts`.
+- Màn hình: `src/ui/PlaceSection.tsx`, `src/ui/ConnCard.tsx`, `src/ui/PlaceForms.tsx`.
+- Test: `tests/unit/shift.test.ts`, `tests/unit/sealed-place.test.ts`, `tests/unit/move.test.ts`.
 
 ## 8. Thứ tự làm
 
-1. Danh sách kết nối, trạng thái, hai nút vai trò, tự chuyển cài đặt cũ.
-2. Chép giữa hai nơi bất kỳ, lấy lại ảnh đã dọn, bỏ **Xuất bản thường** riêng.
+1. Danh sách kết nối, trạng thái, hai nút vai trò, tự chuyển cài đặt cũ. **Đã có, 0.21.0.**
+2. Chép giữa hai nơi bất kỳ, lấy lại ảnh đã dọn, bỏ **Xuất bản thường** riêng. **Đã có, 0.21.0.**
 3. Nhiều bản sao cùng lúc: để sau, khi thấy cần.

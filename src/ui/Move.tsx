@@ -1,142 +1,64 @@
-import { useState } from "react";
+/** Việc giữa các nơi lưu: đang làm tới đâu, và lần gần nhất ra sao. */
 import { send, type Job, type MoveState } from "../app/messages.ts";
-import { accountsOf } from "../engine/move.ts";
-import { openLedger } from "../storage/ledger.ts";
-import { loadBeyond } from "../storage/reach.ts";
-import { loadCopy, loadNext, loadSpot, placeOf, saveNext, sameSpot, tooClose, type Next, type Spot } from "../storage/place.ts";
-import { messageOf } from "../core/errors.ts";
-import { number } from "./hooks.ts";
+import { savePlan, type Around } from "../storage/place.ts";
+import { number, useStored } from "./hooks.ts";
+import { begin, reach } from "./roles.ts";
+import { useTask } from "./Seal.tsx";
 
 export const size = (n: number) => (n < 1000 * 1048576 ? `${number(Math.ceil(n / 1048576))} MB` : `${(n / 1024 ** 3).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} GB`);
 
-/** Đang chép tới đâu. Hiện ở mục Nơi lưu và mục Backup. */
+/** Hiện ở mục Nơi lưu và mục Backup */
 export function Moving({ job }: { job: Job }) {
-  const p = job.move;
+  const move = useStored<MoveState>("local", "move"), p = job.move, chats = job.stage === "leave", changing = !!move && move.do !== "send";
   return (
     <section className="running" aria-busy="true">
-      <h2>{job.stopping ? "Đang dừng…" : !p?.totalFiles ? "Đang xem hai nơi lưu…" : p.checking ? "Đang kiểm tra lại…" : job.leave ? "Đang ghi lại nơi cũ có những gì" : job.keep ? "Đang xuất bản thường" : "Đang chép sang nơi lưu mới"}</h2>
-      <progress {...(job.leave ? { max: p?.totalFiles || 1, value: p?.totalFiles ? p.files : undefined } : { max: p?.totalBytes || 1, value: p?.totalBytes ? p.bytes : undefined })} aria-label="Tiến độ chép" />
-      <p className="hint">{!p?.totalFiles ? "\u00a0" : job.leave ? `${number(p.files)}/${number(p.totalFiles)} cuộc trò chuyện` : `${number(p.files)}/${number(p.totalFiles)} file, ${size(p.bytes)}/${size(p.totalBytes)}`}</p>
+      <h2>{job.stopping ? "Đang dừng…" : !p?.totalFiles ? "Đang xem các nơi lưu…" : p.checking ? "Đang kiểm tra lại…" : chats ? "Đang ghi lại nơi cũ có những gì" : job.stage === "sync" ? "Đang chép nốt phần mới sang bản sao" : `Đang chép sang ${move?.to ?? "nơi khác"}`}</h2>
+      <progress {...(chats ? { max: p?.totalFiles || 1, value: p?.totalFiles ? p.files : undefined } : { max: p?.totalBytes || 1, value: p?.totalBytes ? p.bytes : undefined })} aria-label="Tiến độ chép" />
+      <p className="hint">{!p?.totalFiles ? "\u00a0" : chats ? `${number(p.files)}/${number(p.totalFiles)} cuộc trò chuyện` : `${number(p.files)}/${number(p.totalFiles)} file, ${size(p.bytes)}/${size(p.totalBytes)}`}</p>
       <button disabled={job.stopping} onClick={() => void send({ to: "bg", type: "stop" })}>Dừng</button>
-      <p className="hint">Giữ trang này mở cho tới khi xong. Trong lúc chép, backup tự động tạm đợi. Dừng rồi thì lần sau chép tiếp từ chỗ dở.</p>
+      <p className="hint">{changing && "Chép đủ rồi mới đổi vai trò. "}Giữ trang này mở cho tới khi xong. Trong lúc chép, backup tự động tạm đợi. Dừng rồi thì lần sau làm tiếp từ chỗ dở.</p>
     </section>
   );
 }
 
-/** Đổi từ nơi đang dùng sang nơi vừa chọn */
-export interface Change {
-  now: Spot; next: Next;
-  /** Nơi cũ có gì để chép không */
-  any: boolean;
-  /** Nơi mới đã có backup của cùng tài khoản, mà không phải do lần chép dở của ta */
-  clash: boolean;
-  /** Nơi cũ ở lại làm bản sao được không */
-  stay: boolean;
-  /** Nơi cũ chỉ giữ phần mới, còn phần cũ nằm ở bản sao: phải chép cả file chỉ chỗ sang */
-  thin: boolean;
-  /** Không xem được một trong hai nơi */
-  problem?: string;
-}
-export async function survey(now: Spot, next: Next): Promise<Change> {
-  // Vừa bật mã hoá thì không giữ bản thường làm bản sao, vì như vậy vẫn còn nguyên một bản đọc được
-  const stay = !(await loadCopy()) && !(next.seal && !now.seal) && !(await tooClose(next, now)), change: Change = { now, next, any: true, clash: false, stay, thin: false };
-  try {
-    if ((await loadBeyond(placeOf(now).open())).where) Object.assign(change, { thin: true, stay: false });
-    const here = await accountsOf(placeOf(now).open()), there = await accountsOf(placeOf(next).open()), before = await loadNext();
-    const ours = !!before && (await sameSpot(before, next)) && (await openLedger().all()).size > 0;
-    return { ...change, any: here.length > 0, clash: !ours && there.some((a) => here.includes(a)) };
-  } catch (e) { return { ...change, problem: messageOf(e) }; }
-}
-
-/** Bắt đầu chép, hoặc chép tiếp. Phải gọi ngay trong cú bấm vì có thể phải xin quyền. keep: chỉ chép ra, không chuyển. Trả về lý do nếu chưa chạy được. */
-export async function copy(now: Spot, next: Next, keep?: true): Promise<Change | string | null> {
-  for (const p of [placeOf(now), placeOf(next)]) if ((await p.allowed()) !== "granted" && (await p.allow().catch(() => "denied")) !== "granted") return `Chưa dùng được ${p.label}. ${p.need} Bấm lại để thử lần nữa.`;
-  const c = await survey(now, next), before = await loadNext();
-  if (c.problem) return c.problem;
-  if (c.clash) return c;
-  if (!before || !(await sameSpot(before, next))) await openLedger().clear();
-  await saveNext(next);
-  await send({ to: "bg", type: "move", keep });
-  return null;
-}
-
-/** Đổi nơi lưu thì hỏi làm gì với tin cũ: để nguyên ở nơi cũ, chép hết sang, hay thôi không dùng nữa. */
-export function AskMove({ change, busy, set, adopt }: { change: Change; busy: boolean; set: (c: Change | null) => void; adopt: (s: Next) => void }) {
-  const { now, clash, stay, thin } = change, from = placeOf(now).label, to = placeOf(change.next).label, far = now.kind !== "local";
-  const [said, say] = useState(""), [way, setWay] = useState<"leave" | "all" | "none">(stay && far ? "leave" : "all"), [keepOld, setKeepOld] = useState(far), apart = stay && !clash && way === "leave";
-  const next: Next = { ...change.next, ...(stay && (apart || keepOld) && { stay: true }), ...(apart && { leave: true }) };
-  const go = async () => {
-    say("");
-    const r = await copy(now, next).catch(messageOf);
-    if (typeof r === "string") say(r); else set(r);
-  };
-  const choice = (value: typeof way, title: string, about: string) => <label className="check"><input type="radio" name="old" checked={way === value} onChange={() => setWay(value)} /><span>{title}<small>{about}</small></span></label>;
+const GOOD: Record<MoveState["do"], (m: MoveState) => string> = {
+  send: (m) => `Đã chép xong sang ${m.to}`, main: (m) => `Kho chính giờ là ${m.to}`, swap: (m) => `Kho chính giờ là ${m.to}`, copy: (m) => `Bản sao giờ là ${m.to}`,
+};
+/** Kết quả lần gần nhất: đã xong, hoặc còn dở để làm tiếp */
+export function MoveResult({ move, homes, busy }: { move: MoveState; homes: Around; busy: boolean }) {
+  const { from, to, report: r, leave, open } = move, { plan } = homes, task = useTask(), close = () => void task.run(async () => { await savePlan(null); await chrome.storage.local.remove("move"); });
+  if (r && (r.changed || !plan)) {
+    const counted = r.totalFiles > 0 && !leave && `Đã chép và kiểm tra đủ ${number(r.files)} file, ${size(r.bytes)}. `;
+    return (
+      <section className="daily" role="status">
+        <h2 className="good">{GOOD[move.do](move)}</h2>
+        {leave ? <><p>Tin mới từ giờ lưu ở đây. Tin cũ của {number(r.totalFiles)} cuộc trò chuyện vẫn nằm ở {r.second}, mở Thư viện vẫn xem được khi vào được nơi đó.</p><p className="warn">Tin cũ chỉ có ở {r.second}, nên đừng xoá nơi đó.</p></>
+          : move.do === "send" ? <p>{counted}{from} vẫn còn nguyên.{open && " Bản vừa chép không mã hoá, ai mở được nơi đó thì đọc được."}</p>
+          : move.do === "copy" ? <p>{counted}{from} vẫn còn nguyên và ở lại danh sách, nhưng không tự nhận tin mới nữa.</p>
+          : <p>{counted}{r.second === from ? `${from} giờ là bản sao, mỗi ngày tự nhận phần mới.` : `${from} vẫn còn nguyên và ở lại danh sách, nhưng không tự nhận tin mới nữa.${r.second ? ` Bản sao vẫn là ${r.second}.` : ""}`}</p>}
+        {r.whole && <p>Phần cũ đã về đủ, không còn phải lấy từ nơi khác.</p>}
+        {r.failed.length > 0 && <Failed list={r.failed} />}
+        <div className="row"><button disabled={task.busy} onClick={close}>Đã hiểu</button></div>
+      </section>
+    );
+  }
+  if (!plan) return null;
+  const go = (anyway?: true) => void task.run(async () => { const of = (id: string) => homes.list.find((c) => c.id === id) ?? null; await reach([of(plan.to), "from" in plan ? of(plan.from) : null, ...(plan.do === "send" ? [] : [homes.main, homes.copy])]); await begin(plan, anyway); });
+  const partial = r?.outcome === "done", short = partial ? r.failed.length + r.left : 0;
   return (
     <section className="daily">
-      <h2>Chuyển sang {to}?</h2>
-      {clash ? <p>Ở đó đã có bản backup của chính tài khoản Zalo này. Chép vào sẽ ghi đè lên nhau, nên chỉ có thể dùng luôn bản ở đó. Những tin chỉ có ở {from} vẫn nằm lại đó.</p> : (
-        <>
-          <p>Từ giờ tin mới lưu vào {to}. Còn tin cũ đang ở {from} thì sao?</p>
-          <div className="kinds" role="radiogroup" aria-label="Làm gì với tin cũ">
-            {stay && choice("leave", "Để nguyên ở đó, không chép", `Đổi được ngay. Thư viện vẫn xem được tin cũ, lấy từ ${from}${far ? " nên cần có mạng" : ""}. Riêng tin mới thì mỗi ngày được chép thêm sang đó, nên có hai bản.`)}
-            {choice("all", `Chép hết sang ${to}`, `Tin cũ và tin mới nằm chung một chỗ. Nhiều ảnh, video thì chép lâu và tốn chỗ. ${next.seal && !now.seal ? "Bản chép sang được mã hoá. " : ""}Bản cũ vẫn giữ nguyên.${thin ? " Phần chỉ có ở bản sao thì vẫn nằm ở đó như hiện nay." : ""}`)}
-            {!thin && choice("none", "Không dùng tin cũ nữa", `Bắt đầu lại từ đầu, Thư viện sẽ không thấy tin cũ. Những gì đang ở ${from} không bị xoá.`)}
-          </div>
-          {apart && <p className="warn">Tin cũ chỉ có ở {from}, nên đừng xoá nơi đó.</p>}
-          {stay && way === "all" && <label className="check"><input type="checkbox" checked={keepOld} onChange={(e) => setKeepOld(e.target.checked)} /><span>Giữ {from} làm bản sao<small>Mỗi ngày tin mới cũng được chép sang đó. Những gì đang có ở đó được dùng tiếp, không phải chép lên lại.</small></span></label>}
-        </>
-      )}
-      {now.seal && !next.seal && <p className="warn">Bản ở {to} sẽ không được mã hoá: ai mở được nơi đó thì đọc được tin nhắn.</p>}
-      {(said || change.problem) && <p className="bad" role="alert">{said || change.problem}</p>}
-      {busy && !clash && <p className="hint">Đang có một lượt backup chạy. Đợi xong rồi chuyển.</p>}
+      <h2>{partial ? `Còn ${number(short)} file chưa chép được` : move.do === "send" ? `Đang chép dở sang ${to}` : move.do === "copy" ? `Đang thay dở bản sao bằng ${to}` : `Đang đổi dở kho chính sang ${to}`}</h2>
+      <p>{!!r?.totalFiles && (r.stage === "leave" ? `Đã xem ${number(r.files)}/${number(r.totalFiles)} cuộc trò chuyện. ` : `Đã có đủ ${number(r.files)}/${number(r.totalFiles)} file. `)}{move.do !== "send" && "Các vai trò vẫn như cũ."}</p>
+      {!task.said && r?.error && <p className="bad" role="alert">{r.error.message}</p>}
+      {task.said}
+      {partial && r.failed.length > 0 && <Failed list={r.failed} />}
       <div className="row">
-        {clash ? <button className="main" onClick={() => adopt(next)}>Dùng luôn bản ở đó</button>
-          : <button className="main" disabled={busy} onClick={() => (way === "none" ? adopt(change.next) : void go())}>{way === "all" ? "Chép rồi chuyển" : "Chuyển"}</button>}
-        <button onClick={() => set(null)}>Huỷ</button>
+        <button className="main" disabled={busy || task.busy} onClick={() => go()}>{partial || r?.error ? "Thử lại" : "Làm tiếp"}</button>
+        {partial && move.do !== "send" && <button disabled={busy || task.busy} onClick={() => go(true)}>Vẫn đổi, bỏ qua các file này</button>}
+        <button disabled={task.busy} onClick={close}>Thôi</button>
       </div>
+      <p className="hint">Thôi thì phần đã chép vẫn nằm ở {to}. Lần sau chọn lại thì làm tiếp từ chỗ dở.</p>
     </section>
   );
 }
-
-/** Kết quả lần chuyển gần nhất: đã xong, hoặc còn dở để chép tiếp. */
-export function MoveResult({ move, busy, close, adopt }: { move: MoveState; busy: boolean; close: () => void; adopt: (s: Next) => void }) {
-  const [said, say] = useState("");
-  const r = move.report;
-  if (move.keep && r?.outcome === "done" && !r.failed.length) return (
-    <section className="daily" role="status">
-      <h2 className="good">Đã xuất xong ra {move.to}</h2>
-      <p>Đã chép và kiểm tra đủ {number(r.totalFiles)} file, {size(r.totalBytes)}. Bản này không mã hoá, ai mở được thư mục thì đọc được. ZaloKeep Pro vẫn lưu vào {move.from}.</p>
-      <div className="row"><button onClick={close}>Đã hiểu</button></div>
-    </section>
-  );
-  if (r?.outcome === "done" && !r.failed.length) return (
-    <section className="daily" role="status">
-      <h2 className="good">Đã chuyển sang {move.to}</h2>
-      {move.leave ? <><p>Tin mới từ giờ lưu ở đây. Tin cũ của {number(r.totalFiles)} cuộc trò chuyện vẫn nằm ở {move.from}, mở Thư viện vẫn xem được khi vào được nơi đó.</p><p className="warn">Tin cũ chỉ có ở đó, nên đừng xoá nơi đó.</p></>
-      : <p>Đã chép và kiểm tra đủ {number(r.totalFiles)} file, {size(r.totalBytes)}. {move.stay ? `Bản ở ${move.from} giờ là bản sao, mỗi ngày tự nhận phần mới. Đừng xoá nó.` : `Bản cũ ở ${move.from} vẫn còn nguyên; khi thấy mọi thứ ổn, bạn có thể tự xoá.`}</p>}
-      <div className="row"><button onClick={close}>Đã hiểu</button></div>
-    </section>
-  );
-  const go = async () => {
-    say("");
-    const [now, next] = [await loadSpot(), await loadNext()];
-    if (!now || !next) return close();
-    const c = await copy(now, next, move.keep).catch(messageOf);
-    if (c) say(typeof c === "string" ? c : "Nơi mới đã có bản backup khác của cùng tài khoản, nên không chép tiếp được.");
-  };
-  const partial = r?.outcome === "done";
-  return (
-    <section className="daily">
-      <h2>{partial ? `Còn ${number(r.failed.length)} file chưa chép được` : `Đang ${move.keep ? "xuất dở ra" : "chuyển dở sang"} ${move.to}`}</h2>
-      <p>{r?.totalFiles ? move.leave ? `Đã xem ${number(r.files)}/${number(r.totalFiles)} cuộc trò chuyện. ` : `Đã chép ${number(r.files)}/${number(r.totalFiles)} file. ` : ""}ZaloKeep Pro vẫn đang lưu vào {move.from}.</p>
-      {(said || r?.error) && <p className="bad" role="alert">{said || r!.error!.message}</p>}
-      {partial && <details><summary>Xem các file này</summary><ul>{r.failed.map((f) => <li key={f.path}>{f.path.split("/").slice(-1)[0]}<small>{f.reason}</small></li>)}</ul></details>}
-      <div className="row">
-        <button className="main" disabled={busy} onClick={() => void go()}>{partial ? "Thử lại" : move.leave ? "Làm tiếp" : "Chép tiếp"}</button>
-        {partial && !move.keep && <button onClick={() => void loadNext().then((s) => s && adopt(s))}>Vẫn chuyển, bỏ qua các file này</button>}
-        <button onClick={close}>{move.keep ? "Thôi, không xuất nữa" : "Thôi, vẫn dùng nơi cũ"}</button>
-      </div>
-      <p className="hint">Nếu thôi, phần đã chép vẫn nằm ở {move.to}. Chọn lại nơi đó thì {move.leave ? "làm" : "chép"} tiếp từ chỗ dở.</p>
-    </section>
-  );
-}
+const Failed = ({ list }: { list: { path: string; reason: string }[] }) => <details><summary>{number(list.length)} file không chép được</summary><ul>{list.map((f) => <li key={f.path}>{f.path.split("/").at(-1)}<small>{f.reason}</small></li>)}</ul></details>;

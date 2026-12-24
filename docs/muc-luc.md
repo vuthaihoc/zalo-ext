@@ -29,7 +29,7 @@ Cần xem đồ cũ thì extension đọc thẳng từ bản sao, đúng file đ
 
 | Kho chính mới có gì | Số ngày phải lấy lại từ Zalo | Số ảnh cũ tải lại |
 |---|---|---|
-| Trống hẳn (chọn **Không dùng tin cũ nữa**) | cả 20 | cả 20 |
+| Trống hẳn | cả 20 | cả 20 |
 | Có phần khung | 2 ngày gần nhất | 2 |
 | Có phần khung, và backup được hỏi bản sao khi thiếu một ngày | 0 | 0 |
 
@@ -100,9 +100,9 @@ Hôm đổi kho là ca hay gặp nhất: tin buổi sáng ở nơi cũ, tin bu�
 **Phần cũ chỉ còn một bản, ở Drive.** Bản sao lúc này không còn là bản dự phòng cho phần cũ. Trước khi đổi cũng chỉ có một bản, nên không kém đi, nhưng phải nói rõ và phòng:
 
 - Khung Bản sao ghi: "Tin cũ tới ngày 24/12/2026 chỉ có ở đây, kho chính không giữ".
-- Không gỡ hay thay được bản sao đó. Muốn đổi thì dùng nó làm kho chính trước, rồi thêm bản sao mới. Riêng khi chính kho đó chuyển chỗ hoặc đổi địa chỉ thì nối lại được: extension xem mã của kho và vài ngày cũ nhất để chắc là đúng nó.
+- Không gỡ được bản sao đó. Muốn thay thì extension chép phần cũ sang nơi mới trước (từ 0.21.0). Riêng khi chính kho đó chuyển chỗ hoặc đổi địa chỉ thì nối lại được: extension xem mã của kho và vài ngày cũ nhất để chắc là đúng nó.
 - **Phát hiện mất** (đã có, 0.20.0). Mỗi tuần xem lại toàn bộ bản sao, so với sổ chép và với `info.json`, rồi mở thử một ngày cũ; thiếu thì báo ngay. Google xoá hẳn file trong thùng rác [sau 30 ngày](https://support.google.com/drive/answer/2375102), nên báo sớm thì còn lấy lại được.
-- Muốn phần cũ có hai bản thì thêm một nơi thứ ba. Việc đó để sau.
+- Muốn phần cũ có hai bản thì nối thêm một nơi rồi bấm **Chép sang…** (từ 0.21.0). Nơi đó không tự nhận phần mới; nhiều bản sao cùng lúc thì để sau.
 
 ## 6. Chạy lâu dài
 

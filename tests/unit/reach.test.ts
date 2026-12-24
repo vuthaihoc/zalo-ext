@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ConversationInfo, DayFile } from "../../src/core/types.ts";
 import { holdsOld, leave, type LeaveDeps } from "../../src/engine/leave.ts";
 import { mirror } from "../../src/engine/mirror.ts";
-import { move } from "../../src/engine/move.ts";
 import { countIn, dayState, openArchive, search, type Saved } from "../../src/library/library.ts";
 import { parseQuery } from "../../src/library/query.ts";
 import { keysOf } from "../../src/seal/rclone.ts";
@@ -19,7 +18,7 @@ const [D1, D2, D3, NEXT] = ["2026-12-01", "2026-12-21", "2026-12-22", "2026-12-2
 let w: World, old: Disk, main: Disk, ledger: Book, logs: string[], online: boolean, clock: number;
 const log = (e: string, d?: unknown) => void logs.push(JSON.stringify([e, d])), signal = new AbortController().signal;
 const reach = (id = WHERE.id) => new Reach(main, { id, label: WHERE.label, open: () => old }, () => clock);
-const go = (over: Partial<LeaveDeps> = {}) => leave({ from: old, to: main, where: WHERE, ledger, log, signal, onProgress: () => {}, now: () => ts(D3, "13:00"), ...over });
+const go = (over: Partial<LeaveDeps> = {}) => leave({ from: old, to: main, where: WHERE, log, signal, onProgress: () => {}, now: () => ts(D3, "13:00"), ...over });
 const backup = (over = {}) => { w.store = reach() as never; return w.run("today", {}, over); };
 const read = <T>(s: Disk, p: string) => JSON.parse(s.get(p)!) as T, ids = (s: Disk, d: string) => read<DayFile>(s, dayOf(d)).messages.map((m) => m.cliMsgId).join();
 const copyOver = () => mirror({ from: main, to: old, ledger: new Book(), log, signal, onProgress: () => {}, back: { store: main, alone: (fn) => fn() } });
@@ -59,12 +58,8 @@ describe("Đổi kho chính, để phần cũ ở lại", () => {
 
   it("đang làm dở mà đổi ý chép hết sang thì vẫn chép được", async () => {
     main.before = (p) => { if (p === INFO) throw new StoreError("full", "Ổ đĩa đã đầy."); }; await go(); main.before = () => {};
-    expect(await move({ from: old, to: main, ledger, log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] });
+    expect(await mirror({ from: old, to: main, ledger, log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] });
     for (const [p, text] of Object.entries(old.dump())) expect(main.get(p), p).toBe(text); expect(await loadAway(main)).toBeNull();
-  });
-
-  it("nơi mới đã có bản backup của tài khoản này thì dừng, không đè", async () => {
-    main.set("999/backup.json", "{}"); expect(await go()).toMatchObject({ outcome: "failed", error: { code: "conflict" } }); expect(main.writes).toEqual([]);
   });
 
   it("một file ở nơi cũ bị hỏng thì không chặn được việc đổi kho", async () => {
@@ -161,24 +156,18 @@ describe("Phần cũ chỉ có một bản", () => {
     const other = new Disk(old.dump()); other.set("999/backup.json", JSON.stringify({ ...read<object>(old, "999/backup.json"), createdAt: "2020-01-01" })); expect(await holdsOld(main, other, { away: await away(), cleaned: null })).toBe(false);
   });
 
-  it("kho chính lại đổi chỗ, chép hết sang: mang theo cả file chỉ chỗ phần cũ", async () => {
-    w.now = ts(NEXT, "12:00"); w.local.g1!.push(say(5, ts(NEXT))); await backup(); const third = new Disk();
-    expect(await move({ from: main, to: third, ledger: new Book(), log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] }); expect(third.get(AWAY)).toBe(main.get(AWAY));
-    expect(await new Reach(third, { ...WHERE, open: () => old }).read(dayOf(D1))).not.toBeNull();
-  });
-
   it("xuất bản thường: ra đủ cả phần cũ, mỗi file một lần, và không còn trỏ đi đâu", async () => {
     w.now = ts(NEXT, "12:00"); w.local.g1!.push(photo(5, ts(NEXT))); await backup(); const out = new Disk();
-    expect(await move({ from: reach(), to: out, ledger: new Book(), log, signal, onProgress: () => {}, whole: true })).toMatchObject({ outcome: "done", failed: [] });
+    expect(await mirror({ from: reach(), to: out, ledger: new Book(), log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] });
     expect([D1, D2, D3, NEXT].map((d) => ids(out, d))).toEqual(["1,2", "3", "4", "5"]); expect(out.get(AWAY)).toBeUndefined(); expect([...out.all_.keys()].filter((p) => p.includes("/media/images/")).length).toBe(3); expect(new Set(out.writes).size).toBe(out.writes.length);
   });
 
   it("cả hai nơi đều mã hoá: đọc được đồ cũ, xuất ra đủ và đúng cả những tên quá dài", async () => {
     const keys = await keysOf(CODE), file = await lockCode(CODE, "mật khẩu bịa để thử", 63, LIGHT), raw = [new Disk(), new Disk()], seal = (d: Disk) => new SealedStore(d, keys, file), long = `999/media/files/${"Thông báo lịch học ".repeat(8)}__7.docx`;
     const f = read<DayFile>(old, dayOf(D1)); f.messages[0]!.media = [{ kind: "file", status: "saved", path: long.slice(4) }]; old.set(dayOf(D1), JSON.stringify(f)); old.set(long, "tệp dài tên");
-    for (const [p, text] of Object.entries(old.dump())) await seal(raw[0]!).write(p, text as string); expect(await leave({ from: seal(raw[0]!), to: seal(raw[1]!), where: WHERE, ledger: new Book(), log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done" });
+    for (const [p, text] of Object.entries(old.dump())) await seal(raw[0]!).write(p, text as string); expect(await leave({ from: seal(raw[0]!), to: seal(raw[1]!), where: WHERE, log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done" });
     const both = () => new Reach(seal(raw[1]!), { ...WHERE, open: () => seal(raw[0]!) }); expect(await (await both().read(long))!.text()).toBe("tệp dài tên"); expect([...raw[1]!.all_.keys()].some((p) => p.includes("noi-luu") || p.includes("nhom"))).toBe(false);
-    const out = new Disk(); expect(await move({ from: both(), to: out, ledger: new Book(), log, signal, onProgress: () => {}, whole: true })).toMatchObject({ outcome: "done", failed: [] }); expect(out.dump()).toEqual(old.dump());
+    const out = new Disk(); expect(await mirror({ from: both(), to: out, ledger: new Book(), log, signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] }); expect(out.dump()).toEqual(old.dump());
   });
 
   it("bản sao không bao giờ nhận file chỉ chỗ, kể cả khi chép đi chép lại", async () => { await copyOver(); await copyOver(); expect([...old.all_.keys()].filter((p) => p.startsWith("_"))).toEqual([]); });

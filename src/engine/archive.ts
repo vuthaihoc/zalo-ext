@@ -14,8 +14,21 @@ export interface ArchiveInfo { schema: "khochat/archive@1"; accountId: string; t
 interface IndexEntry extends Pick<ConversationInfo, "id" | "type" | "name" | "dir" | "newest" | "coverage" | "totals"> {}
 export interface ConversationIndex { schema: "khochat/conversations@1"; updatedAt: string; conversations: IndexEntry[] }
 
-/** Thư mục đã có, theo mã, vì tên cuộc trò chuyện có thể đã đổi. */
-export const conversationDirs = async (store: Store, root: string) => new Map((await store.list(`${root}conversations`)).map((d) => [d.split("__")[0]!, d]));
+/** Mọi thư mục của mỗi cuộc, theo mã, vì tên cuộc trò chuyện có thể đã đổi. Thường chỉ có một, xem engine/join.ts */
+export async function allDirs(store: Store, root: string) {
+  const out = new Map<string, string[]>();
+  for (const d of await store.list(`${root}conversations`)) { const key = d.split("__")[0]!; out.set(key, [...(out.get(key) ?? []), d]); }
+  return out;
+}
+/** Trong các thư mục của một cuộc, thư mục nào đang dùng: chưa bị dồn đi chỗ khác, và có nhiều tin nhất */
+export async function bestDir(store: Store, root: string, dirs: string[]) {
+  if (dirs.length < 2) return dirs[0]!;
+  const seen = await Promise.all(dirs.map(async (dir) => ({ dir, info: await readJson<ConversationInfo>(store, `${root}conversations/${dir}/info.json`).catch(() => null) })));
+  const rank = (i: ConversationInfo | null) => (!i ? -2 : i.joined ? -1 : i.totals?.messages ?? 0);
+  return seen.reduce((a, b) => (rank(b.info) > rank(a.info) ? b : a)).dir;
+}
+/** Thư mục đang dùng của từng cuộc */
+export const conversationDirs = async (store: Store, root: string) => new Map(await Promise.all([...(await allDirs(store, root))].map(async ([key, dirs]): Promise<[string, string]> => [key, await bestDir(store, root, dirs)])));
 
 export function statsOf(messages: Message[]): DayFile["stats"] {
   const count = (test: (m: Media) => boolean) => messages.reduce((n, m) => n + (m.media?.filter(test).length ?? 0), 0);

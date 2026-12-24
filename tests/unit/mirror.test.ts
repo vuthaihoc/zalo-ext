@@ -1,7 +1,6 @@
 /** Bản sao: chép phần mới của kho chính, và không bao giờ mất tin vì một trong hai nơi có chuyện */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { inherit, mirror, type MirrorDeps } from "../../src/engine/mirror.ts";
-import { move } from "../../src/engine/move.ts";
+import { inherit, mirror, twin, type MirrorDeps } from "../../src/engine/mirror.ts";
 import { newSeal, type Seal } from "../../src/seal/key.ts";
 import { keysFrom } from "../../src/seal/rclone.ts";
 import { SealedStore } from "../../src/storage/sealed.ts";
@@ -158,8 +157,8 @@ describe("Kho chính có chuyện thì bản sao vẫn nguyên", () => {
 describe("Đổi kho chính, nơi cũ ở lại làm bản sao", () => {
   const changed = async (next: Disk) => {
     const moved = new Book();
-    expect(await move({ from: main, to: next, ledger: moved, log: () => {}, signal: stop.signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] });
-    copy = main; main = next; await inherit(main, await moved.all(), ledger);
+    expect(await mirror({ from: main, to: next, ledger: moved, log: () => {}, signal: stop.signal, onProgress: () => {} })).toMatchObject({ outcome: "done", failed: [] });
+    const rows = await moved.all(); copy = main; main = next; await inherit(main, (f) => twin(rows.get(f.path), f.size), ledger);
     copy.writes = []; copy.reads = [];
   };
   it("không chép lại và không đọc lại những gì nơi cũ đang có; sau đó chỉ gửi phần mới", async () => {

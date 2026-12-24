@@ -8,21 +8,21 @@ import { clean, signMain, type CleanReport } from "../engine/clean.ts";
 import { flush } from "../engine/flush.ts";
 import { createLog } from "../engine/log.ts";
 import { fetchMedia } from "../engine/fetch.ts";
-import { leave } from "../engine/leave.ts";
-import { inherit, mirror, type MirrorReport } from "../engine/mirror.ts";
-import { move, type MoveProgress, type MoveReport } from "../engine/move.ts";
+import { mirror, type MirrorReport } from "../engine/mirror.ts";
+import type { MoveProgress } from "../engine/move.ts";
+import { shift, type Nook, type ShiftReport } from "../engine/shift.ts";
 import type { Mark, Progress, Settings, Tired, ZaloSource } from "../engine/types.ts";
 import { openCache } from "../library/cache.ts";
 import { gather, type GatherReport } from "../library/gather.ts";
 import { openArchive, type Saved } from "../library/library.ts";
 import { Outbox } from "../storage/outbox.ts";
-import { openLedger } from "../storage/ledger.ts";
-import { dropNext, loadCopy, loadNext, loadPair, loadPlace, loadSpot, placeOf, savePair, tooClose, useSpot, type Place } from "../storage/place.ts";
+import { assign, bookOf, loadHomes, loadPlace, placeOf, savePlan, type Conn, type Place } from "../storage/place.ts";
 import { removeMedia } from "../storage/remove.ts";
 import type { Store } from "../storage/store.ts";
 import type { Command, Commands, Reply, Target } from "../zalo/protocol.ts";
 import type { BatchResult } from "./live.ts";
-import { send, VERSION, type Connected, type Copying, type Job, type LastRun, type LiveReply, type ToBackground, type ToOffscreen, type ToPages, type Wording } from "./messages.ts";
+import { mayStay } from "./roles.ts";
+import { send, VERSION, type Connected, type Copying, type Job, type LastRun, type LiveReply, type ToOffscreen, type ToPages, type Wording } from "./messages.ts";
 
 async function call<C extends Command>(target: Target, cmd: C, args: Commands[C]["args"]): Promise<Commands[C]["value"]> {
   // Service worker bị tắt giữa chừng thì không có câu trả lời; mọi lệnh đều chỉ đọc nên cứ hỏi lại
@@ -38,7 +38,7 @@ async function call<C extends Command>(target: Target, cmd: C, args: Commands[C]
 const UNREACHABLE = new Set<ErrorCode>(["permission", "missing", "network", "key"]);
 
 let current: { job: Job; abort: AbortController } | null = null;
-/** Đã nhận một lượt backup hoặc chuyển kho, tính cả lúc còn đang đợi gói live dừng lại */
+/** Đã nhận một lượt backup hoặc một việc giữa các nơi lưu, tính cả lúc còn đang đợi gói live dừng lại */
 let taken = false;
 /** Gói live đang ghi. Lượt nào cũng được ưu tiên hơn nó: dừng lại, phần dở để sau */
 let live: { abort: AbortController; done: Promise<unknown> } | null = null;
@@ -163,53 +163,44 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
   for (let i = 0; i < 3; i++) if (await send({ to: "bg", type: "finished", run: result, held: bytes ? { bytes } : null }).then(() => true, () => false)) break;
 }
 
-/** Chép kho sang nơi mới, đủ hết thì chuyển hẳn sang đó. */
-async function runMove({ keep, log: logged, version }: Extract<ToOffscreen, { type: "move" }>) {
-  const abort = new AbortController(), job: Job = { kind: "move", startedAt: Date.now(), progress: null, keep };
+/** Chép giữa các nơi lưu, hoặc đổi vai trò, xem engine/shift.ts */
+async function runMove({ anyway, log: logged, version }: Extract<ToOffscreen, { type: "move" }>) {
+  const abort = new AbortController(), job: Job = { kind: "move", startedAt: Date.now(), progress: null }, { signal } = abort;
   current = { job, abort };
-  let timer: ReturnType<typeof setTimeout> | undefined, report: MoveReport, place: Extract<ToBackground, { type: "moved" }>["place"], logger: ReturnType<typeof createLog> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined, report: ShiftReport, logger: ReturnType<typeof createLog> | undefined;
   try {
-    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở ZaloKeep Pro rồi chép tiếp.");
-    const old = await loadPlace(), next = await loadNext(), ledger = openLedger();
-    if (!old || !next) throw new AppError("no-folder", "Chưa chọn nơi lưu mới.");
-    const target = placeOf(next);
-    for (const p of [old, target]) if ((await p.allowed()) !== "granted") throw new AppError("permission", p.need);
-    const path = `_logs/${fileStamp(job.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-move.jsonl`;
-    if (logged) logger = createLog(old.open(), path, Date.now);
-    const log = logger?.log ?? (() => {});
-    const left = !keep && next.leave;
-    if (left) job.leave = true;
-    log("start", { kind: "move", keep, leave: left, version, from: old.kind, to: target.kind, sealed: [old.sealed, target.sealed] });
-    const onProgress = (p: MoveProgress) => { job.move = p; timer ??= setTimeout(() => { timer = undefined; void send({ to: "bg", type: "progress", job }).catch(() => {}); }, 250); }, { signal } = abort;
-    if (left) {
-      const now = await loadSpot();
-      if (!now || (await loadCopy()) || (await tooClose(next, now))) throw new AppError("other", "Nơi cũ không làm bản sao được, nên không để phần cũ ở lại đó được. Hãy chọn chép hết sang.");
-      report = await leave({ from: old.open(signal), to: target.open(signal), where: { id: old.id, label: old.label }, ledger, log, signal, onProgress });
-    } else report = await move({ from: keep ? old.whole(signal) : old.open(signal), to: target.open(signal), ledger, log, signal, skip: path, whole: keep, onProgress });
-    if (report.outcome === "done" && !report.failed.length) {
-      await (keep ? dropNext() : useSpot(next));
-      const second = !keep && next.stay ? await loadCopy() : null;
-      // Hỏng ở đây cũng không sao: lượt chép đầu tiên tự so lại hai bên
-      if (second) await inherit(target.open(), await ledger.all(), openLedger("kho-chat-copy")).then(() => savePair(pairOf(target, placeOf(second)))).catch((e: unknown) => log("inherit-error", { error: messageOf(e) }));
-      await ledger.clear();
-      if (!keep) place = { name: target.path, always: target.kind === "local" ? null : true };
-    }
+    if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions, bấm nút tải lại ở ZaloKeep Pro rồi làm tiếp.");
+    const { list, main, copy, plan } = await loadHomes(), of = (id: string) => list.find((c) => c.id === id) ?? null, to = plan && of(plan.to), from = plan && "from" in plan ? of(plan.from) : null;
+    if (!plan || !to || ("from" in plan && !from)) throw new AppError("no-folder", "Nơi lưu vừa đổi. Hãy chọn lại.");
+    const nook = (c: Conn | null): Nook | null => { const p = c && placeOf(c.spot); return p && { id: c.id, place: p.id, label: p.label, open: (s) => p.open(s) }; };
+    for (const c of new Set([to, from, ...(plan.do === "send" ? [] : [main, copy])])) if (c && (await placeOf(c.spot).allowed()) !== "granted") throw new AppError("permission", `${placeOf(c.spot).label}: ${placeOf(c.spot).need}`);
+    if (logged && main && (await placeOf(main.spot).allowed()) === "granted") logger = createLog(placeOf(main.spot).open(), `_logs/${fileStamp(job.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-move.jsonl`, Date.now);
+    const log = logger?.log ?? (() => {}), kind = (c: Conn | null) => c && [c.spot.kind, !!c.spot.seal];
+    log("start", { kind: "move", do: plan.do, old: "old" in plan ? plan.old : undefined, anyway, version, main: kind(main), copy: kind(copy), from: kind(from), to: kind(to) });
+    report = await shift({
+      plan, main: nook(main), copy: nook(copy), to: nook(to)!, ...(from && { from: nook(from)! }), stay: !!main && (await mayStay(main, to)), anyway, log, signal,
+      // Hai thư mục khác nhau vẫn có thể trùng tên, nên bỏ qua chính nơi đang chép ra
+      find: (place) => nook(list.find((c) => c.id !== (from ?? main)?.id && placeOf(c.spot).id === place) ?? null),
+      book: async (a, b) => (await bookOf(of(a.id)!, of(b.id)!)).ledger, assign,
+      onProgress: (stage, p) => { job.stage = stage; job.move = p; timer ??= setTimeout(() => { timer = undefined; void send({ to: "bg", type: "progress", job }).catch(() => {}); }, 250); },
+    });
+    if (report.outcome === "done" && !report.failed.length && !report.left) await savePlan(null); // còn lại thì để đó, bấm làm tiếp được
   } catch (e) {
-    report = { outcome: "failed", files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, ...job.move, failed: [], error: { code: e instanceof AppError ? e.code : "other", message: messageOf(e) } };
+    report = { outcome: "failed", files: 0, totalFiles: 0, bytes: 0, totalBytes: 0, left: 0, ...job.move, failed: [], error: { code: e instanceof AppError ? e.code : "other", message: messageOf(e) } };
   }
-  logger?.log("end", { outcome: report.outcome, switched: !!place, files: report.files, totalFiles: report.totalFiles, bytes: report.bytes, failed: report.failed.length });
+  logger?.log("end", { outcome: report.outcome, changed: report.changed, stage: report.stage, files: report.files, totalFiles: report.totalFiles, bytes: report.bytes, failed: report.failed.length, left: report.left });
   await logger?.close();
   clearTimeout(timer);
   timer = 0 as never;
   free();
   // Danh sách file hỏng chỉ để xem, không cần gửi hết
-  const m = { to: "bg", type: "moved", report: { ...report, failed: report.failed.slice(0, 200) }, place } as const;
+  const m = { to: "bg", type: "moved", report: { ...report, failed: report.failed.slice(0, 200) } } as const;
   for (let i = 0; i < 3; i++) if (await send(m).then(() => true, () => false)) break;
 }
 
 // ---- Bản sao ----
 
-/** Lượt chép sang bản sao. Chạy song song với backup và Live mode, chỉ lúc ghi vào kho chính mới phải thay phiên nhau, xem alone; chuyển kho thì phải dừng nó trước */
+/** Lượt chép sang bản sao. Chạy song song với backup và Live mode, chỉ lúc ghi vào kho chính mới phải thay phiên nhau, xem alone; việc giữa các nơi lưu thì phải dừng nó trước */
 interface Mirroring { state: Copying; abort: AbortController; done: Promise<void>; /** Dừng để đổi nơi lưu, không phải một lần chép hỏng */ halted?: true }
 let copying: Mirroring | null = null;
 
@@ -223,8 +214,6 @@ async function alone<T>(fn: () => Promise<T>): Promise<T | null> {
   try { return await p; } finally { mending = null; }
 }
 
-const pairOf = (main: Place, copy: Place) => `${main.id} ${copy.id}`;
-
 async function runCopy({ force, forget, clean: before, near, log: logged, version }: Extract<ToOffscreen, { type: "copy" }>, state: Copying, signal: AbortSignal): Promise<{ report: MirrorReport; cleaned?: CleanReport }> {
   let timer: ReturnType<typeof setTimeout> | undefined, logger: ReturnType<typeof createLog> | undefined, report: MirrorReport, cleaned: CleanReport | undefined;
   const not = (error: CleanReport["error"], outcome: CleanReport["outcome"] = "failed"): CleanReport => ({ outcome, before: before!, files: 0, bytes: 0, kept: 0, ...(error && { error }) });
@@ -232,16 +221,14 @@ async function runCopy({ force, forget, clean: before, near, log: logged, versio
   const failed = (code: ErrorCode, message: string, side?: "main" | "copy"): MirrorReport => ({ ...none, outcome: "failed", error: { code, message, ...(side && { side }) } });
   try {
     if (version !== VERSION) throw new AppError("other", "Extension vừa có bản mới. Hãy mở chrome://extensions và bấm nút tải lại ở ZaloKeep Pro.");
-    const main = await loadPlace(), spot = await loadCopy(), home = await loadSpot();
-    if (!main || !spot) throw new AppError("no-folder", "Chưa chọn nơi giữ bản sao.");
-    const to = placeOf(spot), closed = async (p: Place, side: "main" | "copy") => ((await p.allowed()) === "granted" ? null : failed("permission", p.need, side)), shut = (await closed(main, "main")) ?? (await closed(to, "copy"));
+    const now = await loadHomes(), home = now.main?.spot;
+    if (!now.main || !now.copy) throw new AppError("no-folder", "Chưa chọn nơi giữ bản sao.");
+    const main = placeOf(now.main.spot), to = placeOf(now.copy.spot), closed = async (p: Place, side: "main" | "copy") => ((await p.allowed()) === "granted" ? null : failed("permission", p.need, side)), shut = (await closed(main, "main")) ?? (await closed(to, "copy"));
     if (shut) return { report: shut, ...(before && { cleaned: not(shut.error) }) };
-    // Sổ của cặp nơi lưu khác thì bỏ; lượt này tự so hai bên rồi ghi lại từ đầu
-    const ledger = openLedger("kho-chat-copy"), pair = pairOf(main, to);
-    const fresh = (await loadPair()) !== pair;
-    if (fresh) { near = undefined; await ledger.clear(); }
+    // Sổ còn trống thì lượt này tự so hai bên rồi ghi lại từ đầu
+    const { ledger, fresh } = await bookOf(now.main, now.copy);
+    if (fresh) near = undefined;
     if (home?.kind === "local") await signMain(main.open(), fresh).catch(() => {}); // chỉ cần khi dọn máy
-    if (fresh) await savePair(pair);
     if (logged) logger = createLog(main.open(), `_logs/${fileStamp(state.startedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}-copy.jsonl`, Date.now);
     const log = logger?.log ?? (() => {});
     log("start", { kind: "copy", force, forget, clean: before, near: !!near, version, from: main.kind, to: to.kind, sealed: [main.sealed, to.sealed] });
@@ -285,7 +272,7 @@ async function haltCopy() {
 
 // ---- Chữ của tin cũ, để tìm ----
 
-/** Lập gói chữ của phần cũ, xem library/gather.ts. Chỉ ghi vào _index nên chạy song song được với mọi việc khác, trừ chuyển kho */
+/** Lập gói chữ của phần cũ, xem library/gather.ts. Chỉ ghi vào _index nên chạy song song được với mọi việc khác, trừ việc chép giữa các nơi lưu */
 interface Gathering { state: Wording; abort: AbortController; done: Promise<void>; halted?: true }
 let gathering: Gathering | null = null;
 async function runWords({ check, log: logged, version }: Extract<ToOffscreen, { type: "words" }>, state: Wording, signal: AbortSignal): Promise<GatherReport> {

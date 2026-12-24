@@ -14,7 +14,7 @@ Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc g�
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
-- Lưu vào thư mục trên máy, Google Drive, hoặc S3 và các kho tương thích (R2, MinIO…). Đổi nơi lưu thì chép được bản đang có sang.
+- Lưu vào thư mục trên máy, Google Drive, hoặc S3 và các kho tương thích (R2, MinIO…). Nối được nhiều nơi, chọn nơi nào là kho chính, nơi nào là bản sao, và chép từ nơi này sang nơi kia.
 - **Bản sao thứ hai**: mỗi ngày tự chép phần mới sang một nơi nữa, bật mã hoá riêng được. Kho chính lỡ mất tin thì bản sao không mất theo.
 - **Lượt thích**: lưu ai đã thả biểu tượng gì, kể cả lượt thích tới sau cho tin cũ.
 - **Ảnh đại diện** của người và nhóm, để Thư viện nhìn như trong Zalo mà không cần mở Zalo.
@@ -110,19 +110,22 @@ Extension nhờ chính Zalo tải tin cũ, với nhịp gần như người cu�
 
 Bấm nút bánh răng ở bảng bên cạnh, hoặc bấm chuột phải vào icon rồi chọn **Tùy chọn**. Cột bên trái có đủ các mục Backup, Chọn nhóm, Thư viện như bảng bên cạnh, và từng nhóm cài đặt. Menu chuột phải đó cũng cho biết phiên bản đang chạy.
 
-## Đổi nơi lưu
+## Nơi lưu
 
-Vào **Cài đặt → Nơi lưu** rồi chọn nơi mới, là thư mục khác, Google Drive hoặc S3. Extension hỏi làm gì với bản backup đang có:
+**Cài đặt → Nơi lưu** có danh sách những nơi bạn đã nối: thư mục, Google Drive, S3. Nối, chọn vai trò và chép là ba việc riêng:
 
-- **Để nguyên ở đó, không chép:** đổi được ngay. Tin mới lưu ở nơi mới, nơi cũ thành bản sao, xem tin cũ thì đọc từ đó. Tin cũ vẫn chỉ có một bản nên đừng xoá nơi cũ. Xem [docs/ban-sao.md](docs/ban-sao.md#đổi-kho-chính-mà-vẫn-dùng-tiếp-nơi-cũ).
-- **Chép hết sang nơi mới:** chép hết, đối chiếu đủ file và đúng dung lượng, rồi mới dùng nơi mới. Trước đó backup vẫn thuộc về nơi cũ. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Chép tiếp**, không phải chép lại từ đầu.
-- **Không dùng tin cũ nữa:** từ giờ lưu vào nơi mới, không còn thấy tin cũ trong extension.
+1. **Nối thêm nơi lưu.** Chỉ thử kết nối và xem ở đó có gì, chưa lưu gì vào đấy. Nơi đầu tiên bạn nối tự thành kho chính.
+2. **Đặt làm kho chính** hoặc **Đặt làm bản sao.** Backup ghi vào kho chính, Thư viện đọc từ kho chính. Bản sao mỗi ngày tự nhận phần mới; thứ gì đã sang đó thì ở lại, kể cả khi kho chính bị mất. Mỗi vai một nơi.
+3. **Chép sang…** Chép một lần từ nơi này sang nơi kia, không đổi vai trò nào. Dùng để khôi phục kho chính từ bản sao, lấy lại ảnh đã dọn khỏi máy, hoặc lấy bản không mã hoá ra.
 
-Đổi nơi lưu không xoá gì ở bản cũ; nếu đã chép hết và thấy nơi mới ổn, bạn tự xoá. Nếu nơi mới đã có backup của cùng tài khoản thì không chép được, vì hai bản sẽ ghi đè lên nhau; chỉ có thể dùng luôn bản ở đó.
+Đổi kho chính thì extension hỏi làm gì với tin cũ:
 
-## Bản sao thứ hai
+- **Để nguyên ở đó, không chép:** đổi được ngay. Tin mới lưu ở nơi mới, xem tin cũ thì đọc từ nơi cũ. Tin cũ vẫn chỉ có một bản nên đừng xoá nơi cũ.
+- **Chép hết sang đây:** chép đủ, đối chiếu xong rồi mới đổi. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Làm tiếp**, không phải chép lại từ đầu.
 
-Trong **Cài đặt → Nơi lưu**, bấm **Thêm bản sao** để mỗi ngày extension chép phần mới sang một nơi nữa. Thứ gì đã sang đó thì ở lại, kể cả khi kho chính bị mất. Bản sao tự nhiên mất file thì extension báo. Cách dùng và khôi phục: [docs/ban-sao.md](docs/ban-sao.md).
+Nơi mới đã có backup của cùng tài khoản thì hai bên được gộp lại, trùng ngày thì gộp tin. Không việc nào ở mục này xoá dữ liệu ở đâu. **Gỡ kết nối** cũng chỉ quên địa chỉ trên máy này.
+
+Hướng dẫn đủ: [docs/ban-sao.md](docs/ban-sao.md).
 
 ## Dung lượng
 

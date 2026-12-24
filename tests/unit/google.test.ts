@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerToken, chromeToken, hasChromeLogin, LostLogin, quietToken } from "../../src/storage/google.ts";
+import type { Next } from "../../src/storage/place.ts";
 import { fakeDb } from "./fake-db.ts";
 import { FakeDrive } from "./fake-drive.ts";
 
@@ -9,7 +10,7 @@ let g: FakeDrive, kv: Map<string, unknown>, windows: string[];
 /** Chrome giả: đang đăng nhập hay chưa, và những gì đã được gọi */
 let me: { on: boolean; error?: string; asked: boolean[]; removed: string[]; token: string; said: unknown[] };
 
-const place = async () => { vi.resetModules(); return import("../../src/storage/place.ts"); };
+const place = async () => { vi.resetModules(); const p = await import("../../src/storage/place.ts"); return { ...p, use: async (spot: Next) => p.assign({ main: (await p.connect(spot)).id }) }; };
 
 beforeEach(() => {
   g = new FakeDrive(); kv = new Map(); windows = [];
@@ -83,9 +84,9 @@ describe("Đăng nhập bằng tài khoản Google của Chrome", () => {
     const p = await place(), { config, found } = await p.connectDrive({ by: "chrome" }, "Backup/Zalo");
     expect(config).toMatchObject({ clientId: "chrome", email: "thu@example.com", path: "Backup/Zalo" }); expect(found).toEqual({ accounts: 0, lock: null, strange: [], sub: false });
     expect(g.get("Backup/Zalo")!.id).toBe(config.rootId);
-    await p.useSpot({ kind: "drive", config });
-    expect(JSON.stringify([...kv])).not.toContain("c1");
-    expect(await p.loadDrive()).toMatchObject({ clientSecret: "", refreshToken: "" });
+    await p.use({ kind: "drive", config });
+    expect(JSON.stringify([...kv])).not.toContain('"c1"');
+    expect(await p.loadDrive(config)).toMatchObject({ clientSecret: "", refreshToken: "" }); expect(await p.loadDrive()).toBeNull();
     const now = (await p.loadPlace())!;
     expect(await now.allowed()).toBe("granted");
     g.live.delete("c1");
@@ -95,7 +96,7 @@ describe("Đăng nhập bằng tài khoản Google của Chrome", () => {
 
   it("mất đăng nhập thì báo; Chrome đăng nhập lại rồi thì tự nhận ra, không bắt bấm", async () => {
     const p = await place(), { config } = await p.connectDrive({ by: "chrome" }, "");
-    await p.useSpot({ kind: "drive", config });
+    await p.use({ kind: "drive", config });
     g.live.clear(); me.on = false;
     const now = (await p.loadPlace())!;
     await expect(now.open().list("")).rejects.toMatchObject({ code: "key" });
@@ -121,16 +122,17 @@ describe("Đăng nhập bằng tài khoản Google của Chrome", () => {
 describe("Client ID của riêng người dùng", () => {
   it("có refresh token thì nối luôn, không mở cửa sổ nào; mở lại mẫu vẫn thấy đủ", async () => {
     const p = await place(), { config } = await p.connectDrive({ ...own, refreshToken: " r1\n" }, "");
-    await p.useSpot({ kind: "drive", config });
+    await p.use({ kind: "drive", config });
     expect(windows).toEqual([]); expect(me.asked).toEqual([]);
     expect(config).toMatchObject({ clientId: own.clientId, email: "thu@example.com", path: "ZaloKeep" });
-    expect(await p.loadDrive()).toMatchObject({ clientSecret: "bi-mat", refreshToken: "r1" });
+    expect(await p.loadDrive(config)).toMatchObject({ clientSecret: "bi-mat", refreshToken: "r1" });
+    expect(await p.loadDrive()).toMatchObject({ clientSecret: "bi-mat", refreshToken: "" }); // nối thêm nơi khác thì khỏi chép lại Client ID
     await (await p.loadPlace())!.open().write("a.md", "1"); expect(g.text("ZaloKeep/a.md")).toBe("1");
   });
 
   it("không có refresh token thì mở cửa sổ đăng nhập như cũ, và không khoe token ra mẫu", async () => {
     const p = await place(), { config } = await p.connectDrive(own, "");
-    await p.useSpot({ kind: "drive", config });
+    await p.use({ kind: "drive", config });
     expect(windows).toHaveLength(1);
     expect(await p.loadDrive()).toMatchObject({ clientSecret: "bi-mat", refreshToken: "" });
   });
@@ -148,12 +150,12 @@ describe("Client ID của riêng người dùng", () => {
 
   it("refresh token đã dán bị thu quyền: báo phải dán lại, không tự mở cửa sổ", async () => {
     const p = await place(), { config } = await p.connectDrive({ ...own, refreshToken: "r1" }, "");
-    await p.useSpot({ kind: "drive", config });
+    await p.use({ kind: "drive", config });
     g.refresh.clear(); g.live.clear();
     const now = (await p.loadPlace())!;
     await expect(now.open().list("")).rejects.toMatchObject({ code: "key" });
     expect(await now.allowed()).toBe("prompt"); expect(await now.allow()).toBe("denied");
-    await expect(p.signInAgain(config)).rejects.toThrow("dán refresh token mới");
+    await expect(p.signInAgain(config)).rejects.toThrow("Sửa kết nối");
     expect(windows).toEqual([]);
     g.refresh.add("r2");
     await p.connectDrive({ ...own, refreshToken: "r2" }, "");

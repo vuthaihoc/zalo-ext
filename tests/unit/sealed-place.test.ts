@@ -6,6 +6,7 @@ import type { KeyFile, Seal } from "../../src/seal/key.ts";
 import { KEY_FILE, lockCode, newSeal, unlockCode } from "../../src/seal/key.ts";
 import { keysFrom, keysOf } from "../../src/seal/rclone.ts";
 import { DriveStore, newKnown } from "../../src/storage/drive.ts";
+import type { Next } from "../../src/storage/place.ts";
 import { plainPaths, SealedStore } from "../../src/storage/sealed.ts";
 import { fakeDb } from "./fake-db.ts";
 import { FakeDrive } from "./fake-drive.ts";
@@ -25,7 +26,8 @@ async function machine(kv = new Map<string, unknown>()) {
     vi.stubGlobal("chrome", { identity: { getAuthToken: async () => ({ token: "c1" }), removeCachedAuthToken: async () => {}, getProfileUserInfo: async () => ({ email: "thu@example.com" }) }, runtime: { id: "abcdef", getManifest: () => ({ oauth2: { client_id: "x" } }) }, storage: { local: { set: async (x: unknown) => void said.push(x) } } });
   };
   world(); vi.resetModules();
-  return { kv, on: world, ...(await import("../../src/storage/place.ts")) };
+  const p = await import("../../src/storage/place.ts"), role = (kind: "main" | "copy") => async (spot: Next) => { const c = await p.connect(spot); await p.assign({ [kind]: c.id }); return c; };
+  return { kv, on: world, ...p, use: role("main"), second: role("copy") };
 }
 const connect = async (m: Awaited<ReturnType<typeof machine>>, path: string, on: boolean) => { const { config, found } = await m.connectDrive({ by: "chrome" }, path, on); return { spot: { kind: "drive" as const, config }, found }; };
 const names = () => [...g.items.values()].map((f) => f.name);
@@ -36,7 +38,7 @@ describe("Bật mã hoá cho một nơi lưu", () => {
     const m = await machine(), { spot, found } = await connect(m, "ZaloKeep", true);
     expect(found).toEqual({ accounts: 0, lock: null, strange: [], sub: false }); expect(spot.config.path).toBe("ZaloKeep"); expect(await m.keyFor(found)).toBeNull();
     const ready = await m.sealSpot(spot, seal); expect(ready.accounts).toBe(0);
-    await m.useSpot(ready.spot);
+    await m.use(ready.spot);
     const place = (await m.loadPlace())!;
     expect(place).toMatchObject({ sealed: true, id: `drive:${spot.config.rootId}#${seal.file.id}` });
     await place.open().write("999/conversations/g_1__nhom/info.json", '{"name":"Nhóm"}');
@@ -51,23 +53,23 @@ describe("Bật mã hoá cho một nơi lưu", () => {
 
   it("chỗ đang có bản thường: bản mã hoá nằm trong thư mục con, kể cả khi thư mục đã bị kéo đi; nhắc bản cũ tới khi quay về", async () => {
     const m = await machine(), plain = await connect(m, "ZaloKeep", false);
-    await m.useSpot(plain.spot); await (await m.loadPlace())!.open().write("999/backup.json", "{}");
+    await m.use(plain.spot); await (await m.loadPlace())!.open().write("999/backup.json", "{}");
     g.put("rieng", { name: "Riêng", mimeType: FOLDER }); g.put(plain.spot.config.rootId, { parents: ["rieng"] });
     const { spot, found } = await connect(m, "ZaloKeep", true);
     expect(spot.config.path).toBe("ZaloKeep/ma-hoa"); expect(found.accounts).toBe(0); expect(g.get("Riêng/ZaloKeep/ma-hoa")!.id).toBe(spot.config.rootId);
-    await m.useSpot((await m.sealSpot(spot, seal)).spot);
+    await m.use((await m.sealSpot(spot, seal)).spot);
     expect(await m.loadOld()).toEqual(plain.spot);
     expect((await m.loadPlace())!.sealed).toBe(true);
     // Lần sau điền chỗ cũ, có tích hay không, đều biết còn bản thường ở đó
     expect((await connect(m, "ZaloKeep", false)).found).toMatchObject({ accounts: 1, sub: true });
-    await m.useSpot(plain.spot);
+    await m.use(plain.spot);
     expect(await m.loadOld()).toBeNull(); expect(await m.loadSpot()).toEqual(plain.spot); expect((await m.loadPlace())!.sealed).toBe(false);
     expect((await m.loadKept()).map((k) => k.code)).toEqual([CODE]); // vẫn giữ khoá, vì bản mã hoá còn đó
   });
 });
 
 describe("Mở kho mã hoá có sẵn", () => {
-  const filled = async () => { const m = await machine(), { spot } = await connect(m, "ZaloKeep", true), r = await m.sealSpot(spot, seal); await m.useSpot(r.spot); await (await m.loadPlace())!.open().write("999/backup.json", '{"a":1}'); return m; };
+  const filled = async () => { const m = await machine(), { spot } = await connect(m, "ZaloKeep", true), r = await m.sealSpot(spot, seal); await m.use(r.spot); await (await m.loadPlace())!.open().write("999/backup.json", '{"a":1}'); return m; };
 
   it("máy khác: không tích ô mã hoá vẫn nhận ra, mở bằng mật khẩu hay mã khôi phục, lần sau không hỏi", async () => {
     await filled();
@@ -76,7 +78,7 @@ describe("Mở kho mã hoá có sẵn", () => {
     await expect(unlockCode(found.lock!, "sai mật khẩu rồi nhé")).rejects.toMatchObject({ code: "key" });
     for (const typed of [PASSWORD, "k7mf-2q9x-t4wb-8n3h-rc6v-j5yp-dg3j"]) {
       const { code, keys } = await unlockCode(found.lock!, typed), r = await b.sealSpot(spot, { code, raw: keys.raw, file: found.lock! });
-      expect(r.accounts).toBe(1); await b.useSpot(r.spot);
+      expect(r.accounts).toBe(1); await b.use(r.spot);
     }
     expect(await (await (await b.loadPlace())!.open().read("999/backup.json"))!.text()).toBe('{"a":1}');
     const again = await machine(b.kv);
@@ -85,7 +87,7 @@ describe("Mở kho mã hoá có sẵn", () => {
 
   it("bản thường đã xoá, chỉ còn thư mục con: máy khác điền chỗ cũ vẫn tìm ra", async () => {
     const a = await machine(), plain = await connect(a, "ZaloKeep", false);
-    await a.useSpot(plain.spot); await (await a.loadPlace())!.open().write("999/backup.json", "{}");
+    await a.use(plain.spot); await (await a.loadPlace())!.open().write("999/backup.json", "{}");
     const { spot } = await connect(a, "ZaloKeep", true); await a.sealSpot(spot, seal);
     g.put(g.get("ZaloKeep/999")!.id, { trashed: true });
     const b = await connect(await machine(), "ZaloKeep", false);
@@ -105,7 +107,7 @@ describe("Mở kho mã hoá có sẵn", () => {
 
   it("đổi mật khẩu: chỉ file khoá đổi, mật khẩu cũ hết tác dụng, mã khôi phục vẫn dùng được, máy kia tự biết", async () => {
     const m = await filled(), b = await machine(), there = await connect(b, "ZaloKeep", false);
-    await b.useSpot((await b.sealSpot(there.spot, { ...seal, file: there.found.lock! })).spot);
+    await b.use((await b.sealSpot(there.spot, { ...seal, file: there.found.lock! })).spot);
     const before = new Map([...g.items].map(([id, f]) => [id, f.data]));
     m.on(); await m.changePassword("bốn mùa hoa nở quanh năm", seal.file.id);
     expect([...g.items].filter(([id, f]) => f.data !== before.get(id)).map(([, f]) => f.name)).toEqual([KEY_FILE]);
@@ -129,9 +131,9 @@ describe("Kho chính và bản sao", () => {
   /** Kho chính để thường ở Chinh, bản sao mã hoá ở Sao */
   const pair = async (sealMain = false) => {
     const m = await machine(), a = await connect(m, "Chinh", sealMain), main = sealMain ? (await m.sealSpot(a.spot, seal)).spot : a.spot;
-    await m.useSpot(main);
+    await m.use(main);
     const copy = (await m.sealSpot((await connect(m, "Sao", true)).spot, seal)).spot;
-    await m.useCopy(copy);
+    await m.second(copy);
     return { m, main, copy };
   };
 
@@ -140,36 +142,51 @@ describe("Kho chính và bản sao", () => {
     expect(await m.loadSpot()).toEqual(main); expect((await m.loadPlace())!.sealed).toBe(false);
     expect(await m.loadCopy()).toEqual(copy); expect(m.placeOf(copy)).toMatchObject({ sealed: true, account: "thu@example.com" });
     expect(JSON.stringify(said)).not.toMatch(new RegExp(`${CODE}|thu@example.com|${g.get("Sao")!.id}`));
-    expect(await m.tooClose(main, copy)).toBe(false); expect(await m.tooClose(copy, { ...copy, seal: undefined })).toBe(true);
-    await m.dropCopy(); expect(await m.loadCopy()).toBeNull(); expect(await m.loadSpot()).toEqual(main); expect((await m.loadKept()).map((k) => k.code)).toEqual([CODE]);
+    expect(await m.tooClose({ spot: main }, { spot: copy })).toBe(false); expect(await m.tooClose({ spot: copy }, { spot: { ...copy, seal: undefined } })).toBe(true);
+    await m.assign({ copy: null }); expect(await m.loadCopy()).toBeNull(); expect(await m.loadSpot()).toEqual(main); expect((await m.loadKept()).map((k) => k.code)).toEqual([CODE]);
   });
 
   it("chỗ bản sao đang có bản thường: bản mã hoá vào thư mục con, và nhắc xoá bản thường đó", async () => {
     const m = await machine(), old = await connect(m, "Sao", false);
     await m.placeOf(old.spot).open().write("999/backup.json", "{}");
-    await m.useSpot((await connect(m, "Chinh", false)).spot);
+    await m.use((await connect(m, "Chinh", false)).spot);
     const got = await m.connectDrive({ by: "chrome" }, "Sao", true);
     expect(got.config.path).toBe("Sao/ma-hoa"); expect(got.above).toEqual(old.spot.config);
-    await m.useCopy((await m.sealSpot({ kind: "drive", config: got.config, above: { kind: "drive", config: got.above! } }, seal)).spot);
+    await m.second((await m.sealSpot({ kind: "drive", config: got.config, above: { kind: "drive", config: got.above! } }, seal)).spot);
     expect(await m.loadCopy()).not.toHaveProperty("above");
+    // Bản mã hoá nằm ngay trong thư mục của bản thường, nên hai bản đó không làm bản sao cho nhau
+    const { copy } = await m.loadHomes(); expect(copy!.above).toEqual(old.spot); expect(await m.tooClose(copy!, { spot: old.spot })).toBe(true);
     expect(await m.loadOld()).toEqual(old.spot);
     expect((await m.connectDrive({ by: "chrome" }, "Khac", true)).above).toBeUndefined();
   });
 
-  it("dùng bản sao làm kho chính thì nó thôi là bản sao; đổi một trong hai nơi thì bỏ sổ chép cũ", async () => {
-    const { m, main, copy } = await pair();
-    await m.savePair("cặp cũ"); await m.useSpot(main); await m.useCopy(copy); expect(await m.loadPair()).toBe("cặp cũ");
-    await m.useCopy((await connect(m, "Sao khác", false)).spot); expect(await m.loadPair()).toBeUndefined();
-    await m.useCopy(copy); await m.savePair("cặp cũ"); await m.useSpot(copy);
-    expect(await m.loadCopy()).toBeNull(); expect(await m.loadPair()).toBeUndefined(); expect(await m.loadSpot()).toEqual(copy);
+  it("đổi vai trò: nơi cũ ở lại danh sách, một nơi không giữ hai vai", async () => {
+    const { m, main, copy } = await pair(), ids = async () => { const h = await m.loadHomes(); return { list: h.list.map((c) => c.spot), main: h.main?.spot, copy: h.copy?.spot ?? null }; };
+    const third = (await connect(m, "Khac", false)).spot, c = await m.connect(third);
+    expect(await ids()).toEqual({ list: [main, copy, third], main, copy });
+    await m.assign({ copy: c.id }); expect(await ids()).toEqual({ list: [main, third, copy], main, copy: third });
+    await m.assign({ main: c.id }); expect(await ids()).toEqual({ list: [third, main, copy], main: third, copy: null });
+    expect((await m.connect(third)).id).toBe(c.id); expect((await ids()).list.length).toBe(3); // nối lại đúng chỗ đó thì không thêm
   });
 
-  it("đổi kho chính mà giữ nơi cũ làm bản sao: một lần là xong; đang có bản sao khác thì không thay", async () => {
-    const m = await machine(), old = (await connect(m, "Chinh", false)).spot, next = (await connect(m, "Moi", false)).spot;
-    await m.useSpot(old); await m.saveNext({ ...next, stay: true }); await m.useSpot((await m.loadNext())!);
-    expect(await m.loadSpot()).toEqual(next); expect(await m.loadCopy()).toEqual(old); expect(await m.loadNext()).toBeNull();
-    await m.useSpot({ ...(await connect(m, "Khac", false)).spot, stay: true }); expect(await m.loadCopy()).toEqual(old);
-    await m.dropCopy(); await m.useSpot({ ...next, stay: undefined }); expect(await m.loadCopy()).toBeNull();
+  it("sổ chép theo từng cặp; một nơi trỏ sang kho khác thì sổ cũ hết dùng được", async () => {
+    const { m, main } = await pair(), h = await m.loadHomes(), first = await m.bookOf(h.main!, h.copy!); expect(first.fresh).toBe(true);
+    expect((await m.bookOf(h.main!, h.copy!)).fresh).toBe(false); expect((await m.bookOf(h.copy!, h.main!)).fresh).toBe(true); expect((await m.bookOf(h.main!, h.copy!)).fresh).toBe(false);
+    expect((await m.bookOf(h.main!, { ...h.copy!, spot: main })).fresh).toBe(true);
+  });
+
+  it("gỡ một nơi: quên địa chỉ, đăng nhập và sổ chép; khoá mã hoá vẫn giữ, dữ liệu còn nguyên", async () => {
+    const { m, main } = await pair(), h = await m.loadHomes(), names = [...g.items.keys()]; await m.bookOf(h.main!, h.copy!); await m.savePlan({ do: "send", from: h.main!.id, to: h.copy!.id });
+    await m.forget(h.copy!.id);
+    expect(await m.loadHomes()).toMatchObject({ list: [{ spot: main }], copy: null, plan: null }); expect((await m.loadKept()).map((k) => k.code)).toEqual([CODE]); expect([...g.items.keys()]).toEqual(names);
+    expect((await m.bookOf(h.main!, h.copy!)).fresh).toBe(true); expect([...m.kv.keys()].some((k) => k.startsWith("google:"))).toBe(true); // kho chính vẫn dùng tài khoản đó
+    await m.forget(h.main!.id); expect([...m.kv.keys()].some((k) => k.startsWith("google:"))).toBe(false);
+  });
+
+  it("việc đang làm dở được nhớ; đổi vai trò xong thì quên trong cùng một lần ghi", async () => {
+    const { m } = await pair(), h = await m.loadHomes(), plan = { do: "swap" as const, to: h.copy!.id };
+    await m.savePlan(plan); expect((await m.loadHomes()).plan).toEqual(plan); await m.assign({ main: h.copy!.id, copy: h.main!.id });
+    expect(await m.loadHomes()).toMatchObject({ plan: null, main: { id: h.copy!.id }, copy: { id: h.main!.id } });
   });
 
   it("kho chính ở Google Drive mất tin: bù lại được, hai bên giống hệt", async () => {
@@ -196,7 +213,7 @@ describe("Kho chính và bản sao", () => {
 
   it("máy khác đổi mật khẩu của bản sao: chỉ file khoá của bản sao được nhớ lại", async () => {
     const { m, copy } = await pair(true), b = await machine(), there = await connect(b, "Sao", false);
-    await b.useSpot((await b.sealSpot(there.spot, { ...seal, file: there.found.lock! })).spot); await b.changePassword("bốn mùa hoa nở quanh năm", seal.file.id);
+    await b.use((await b.sealSpot(there.spot, { ...seal, file: there.found.lock! })).spot); await b.changePassword("bốn mùa hoa nở quanh năm", seal.file.id);
     m.on(); await m.placeOf((await m.loadCopy())!).open().list("");
     await vi.waitFor(async () => expect((await m.loadCopy())!.seal!.file).not.toEqual(copy.seal!.file));
     expect((await m.loadSpot())!.seal!.file).toEqual(seal.file);
@@ -261,5 +278,27 @@ describe("Kho Drive mã hoá vẫn giữ các cách phòng của kho thường",
     const s = await open(), at = `999/conversations/g_1__nhom/2026/${day}.json`;
     expect(JSON.parse(await (await s.read(at))!.text()).messages).toHaveLength(2);
     const mark = async () => (await (await open()).files("999")).find((f) => f.path === at)!.mark, was = await mark(); await w.run("today", {}, { store: await open(), closing: await open() }); expect(await mark()).toBe(was);
+  });
+});
+
+describe("Từ bản 0.20 trở về trước", () => {
+  const s3 = { endpoint: "https://s3.example.com", region: "", bucket: "b", prefix: "zalo/", accessKeyId: "k", secretAccessKey: "bi-mat-s3" }, folder = (name: string, n = name) => ({ name, n, isSameEntry: async (o: { n: string }) => o.n === n, resolve: async () => null }) as unknown as FileSystemDirectoryHandle;
+
+  it("kho chính, bản sao và những nơi từng dùng đều thành kết nối; người dùng không phải nối lại, sổ chép vẫn dùng tiếp", async () => {
+    const root = folder("ZaloKeep"), config = { clientId: "chrome", email: "thu@example.com", rootId: "goc", path: "ZaloKeep" }, copy = { kind: "s3", config: s3, seal };
+    const m = await machine(new Map<string, unknown>([["kind", "drive"], ["root", root], ["drive", config], ["copy", copy], ["copyOf", `drive:goc s3:https://s3.example.com/b/zalo#${seal.file.id}`], ["google:chrome:thu@example.com", {}]]));
+    const h = await m.loadHomes();
+    expect(h.main!.spot).toEqual({ kind: "drive", config }); expect(h.copy!.spot).toEqual(copy); expect(h.list.map((c) => c.spot.kind)).toEqual(["drive", "s3", "local"]); expect(h.plan).toBeNull();
+    const book = await m.bookOf(h.main!, h.copy!); expect(book.fresh).toBe(false); expect(m.kv.get("homes")).toMatchObject({ books: { [`${h.main!.id}>${h.copy!.id}`]: { db: "kho-chat-copy" } } });
+    expect([...m.kv.keys()].sort()).toEqual(["google:chrome:thu@example.com", "homes"]); // khoá S3 không còn nằm ở chỗ cũ
+    expect((await m.loadHomes()).list.map((c) => c.id)).toEqual(h.list.map((c) => c.id));
+    await m.forget(h.copy!.id); expect(JSON.stringify([...m.kv])).not.toContain("bi-mat-s3");
+  });
+
+  it("chỉ có một thư mục, hay chưa chọn gì; đang chuyển dở thì nơi mới đã nối sẵn", async () => {
+    const a = await machine(new Map<string, unknown>([["root", folder("A")]])), one = await a.loadHomes(); expect(one).toMatchObject({ list: [{ spot: { kind: "local" } }], copy: null }); expect(one.main).toBe(one.list[0]);
+    expect(await (await machine()).loadHomes()).toEqual({ list: [], main: null, copy: null, plan: null });
+    const b = await machine(new Map<string, unknown>([["kind", "local"], ["root", folder("A")], ["next", { kind: "local", folder: folder("A", "o-khac"), stay: true }]])), h = await b.loadHomes();
+    expect(h.list.length).toBe(2); expect(h.main!.spot).not.toEqual(h.list[1]!.spot); expect((await b.bookOf(h.main!, h.list[1]!)).fresh).toBe(false);
   });
 });

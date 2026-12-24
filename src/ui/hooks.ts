@@ -3,7 +3,7 @@ import { openPlace } from "../app/go.ts";
 import { send, type Copying, type Job, type Rules, type ToPages, type Wording } from "../app/messages.ts";
 import { changeRules, type Overrides, type Rule } from "../core/rules.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
-import { loadCopy, loadPlace, loadSpot, type Main, type Spot } from "../storage/place.ts";
+import { loadHomes, loadPlace, type Around, type Main } from "../storage/place.ts";
 
 /** Giá trị trong chrome.storage, tự cập nhật khi nơi khác ghi. undefined khi chưa đọc xong. */
 export function useStored<T>(area: "local" | "session", key: string): T | null | undefined {
@@ -57,17 +57,17 @@ export function useHome(): [Home | null | undefined, () => Promise<void>] {
   return [home, load];
 }
 
-/** Kho chính và bản sao, kèm cách kết nối. Nằm trong IndexedDB nên phải nghe chrome.storage để biết lúc nào đổi. */
-export function useSpots(): [{ main: Spot | null; copy: Spot | null } | undefined, () => Promise<void>] {
-  const [spots, set] = useState<{ main: Spot | null; copy: Spot | null }>();
-  const load = useCallback(async () => { set({ main: await loadSpot(), copy: await loadCopy() }); }, []);
+/** Những nơi đã nối và vai trò của chúng. Nằm trong IndexedDB nên phải nghe chrome.storage để biết lúc nào đổi. */
+export function useHomes(): [Around | undefined, () => Promise<void>] {
+  const [homes, set] = useState<Around>();
+  const load = useCallback(async () => { set(await loadHomes()); }, []);
   useEffect(() => {
     void load();
-    const hear = (c: Record<string, unknown>) => { if (["placeName", "folderAlways", "copy", "move"].some((k) => k in c)) void load(); };
+    const hear = (c: Record<string, unknown>) => { if (["placeName", "placeAt", "folderAlways", "copy", "move"].some((k) => k in c)) void load(); };
     chrome.storage.local.onChanged.addListener(hear);
     return () => chrome.storage.local.onChanged.removeListener(hear);
   }, [load]);
-  return [spots, load];
+  return [homes, load];
 }
 
 /** Xin quyền ghi nếu cần rồi bắt đầu backup. Phải gọi ngay trong lúc bấm; ở side panel Chrome thường cấp luôn mà không hỏi. */

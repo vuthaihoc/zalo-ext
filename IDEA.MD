@@ -332,15 +332,16 @@ Policy tối thiểu:
 
 ---
 
-### 5.4 Chuyển sang nơi lưu khác
+### 5.4 Nối nhiều nơi, chép giữa các nơi
 
-Chọn nơi mới khi đang có backup thì extension hỏi: **Để nguyên ở đó, không chép** (xem 5.5), **Chép hết sang**, hay **Không dùng tin cũ nữa**. Phần dưới nói về cách chép hết.
+Từ 0.21.0. Nối, chọn vai trò và chép là ba việc riêng. Mỗi lúc có một kho chính, nhiều nhất một bản sao, những nơi khác chỉ nằm trong danh sách. Thiết kế: [docs/ket-noi.md](docs/ket-noi.md).
 
-- **Chỉ chuyển khi đã đủ.** Chép xong thì đọc lại danh sách file ở cả hai nơi; mọi file phải có mặt và đúng dung lượng mới đổi nơi lưu. Còn file hỏng thì liệt kê ra, người dùng chọn thử lại hay vẫn chuyển.
-- **Không xoá gì** ở cả hai nơi. Bản cũ do người dùng tự xoá.
-- **Dừng lúc nào cũng được.** Một cuốn sổ trong IndexedDB ghi file nào đã sang, nên tắt máy giữa chừng vẫn chép tiếp được. File ở nơi cũ vừa thay đổi thì chép lại.
-- **Không ghi đè file của người khác.** Nơi mới có file không do lượt chép này tạo ra thì dừng. Nơi mới đã có backup của cùng tài khoản thì không chép, chỉ cho dùng luôn bản ở đó, vì hai bản có thể chứa những tin khác nhau.
-- Chỉ mang theo thư mục tài khoản, `_logs/` và `_index/`. Thứ khác người dùng để cùng chỗ thì không đụng tới.
+- **Đổi kho chính** thì hỏi tin cũ: **Để nguyên ở đó, không chép** (xem 5.5) hay **Chép hết sang đây**.
+- **Chỉ đổi khi đã đủ.** Chép xong thì đọc lại danh sách file ở cả hai nơi, mọi file phải có mặt mới đổi vai trò. Còn file hỏng thì liệt kê ra, người dùng chọn thử lại hay vẫn đổi.
+- **Không xoá gì** ở nơi nào. Gỡ kết nối chỉ quên địa chỉ trên máy này.
+- **Dừng lúc nào cũng được.** Mỗi cặp nơi lưu có một cuốn sổ trong IndexedDB ghi file nào đã sang, nên tắt máy giữa chừng vẫn chép tiếp được.
+- **Nơi nhận đã có backup thì gộp.** File nào nơi nhận giữ nhiều tin hơn thì tin đó ở lại.
+- Chỉ mang theo thư mục tài khoản. `_logs/`, `_index/` và thứ khác người dùng để cùng chỗ thì không đụng tới.
 - Trong lúc chép, backup tự động đợi. Với thư mục trên máy, phải giữ trang Cài đặt mở, trừ khi đã cho phép "mỗi lần truy cập".
 
 ### 5.5 Kho chính và bản sao
@@ -349,7 +350,7 @@ Có từ 0.18.0. Backup và Thư viện chỉ dùng kho chính; mỗi ngày mộ
 
 - **Kho chính có gì thì bản sao có hết và giống hệt**, trừ nhật ký. Bản sao chỉ có thể nhiều hơn: thứ gì đã sang đó thì ở lại.
 - **File có ở cả hai mà kho chính thiếu tin thì được bù lại.** File kho chính không có thì không tự chép về. Kho chính mất nhiều file cùng lúc thì dừng để hỏi.
-- **Đổi kho chính mà không chép kho cũ.** Kho mới chỉ nhận danh sách ngày của từng cuộc, nơi cũ thành bản sao. File nào kho chính không có thì đọc từ đó; ghi thì luôn vào kho chính. Chữ của tin cũ được gói theo tháng ở kho chính để vẫn tìm được. Phần cũ khi đó chỉ có một bản, nên không gỡ bản sao ấy được. Thiết kế: [docs/muc-luc.md](docs/muc-luc.md).
+- **Đổi kho chính mà không chép kho cũ.** Kho mới chỉ nhận danh sách ngày của từng cuộc, nơi cũ thành bản sao. File nào kho chính không có thì đọc từ đó; ghi thì luôn vào kho chính. Chữ của tin cũ được gói theo tháng ở kho chính để vẫn tìm được. Phần cũ khi đó chỉ có một bản, nên không gỡ bản sao ấy được; thay thì phải chép phần đó sang nơi mới trước. Thiết kế: [docs/muc-luc.md](docs/muc-luc.md).
 - **Mỗi ngày chỉ xem phần vừa đổi** (0.20.0), lần theo giờ ghi trong `info.json`; mỗi tuần xem lại toàn bộ một lần. Lượt đó cũng thấy bản sao có bị mất gì: kho chính còn thì chép lại, không còn thì báo.
 - **Dọn máy** (0.20.0). Chỉ chạy khi người dùng bấm và xác nhận. Chỉ xoá ảnh, video, tin thoại, tệp trong thư mục trên máy, sau khi so từng file với bản sao. `_index/da-don.json` ghi đã dọn tới ngày nào và chúng nằm ở đâu, để Thư viện đọc từ đó.
 - Chi tiết: [docs/ma-hoa.md, mục 8](docs/ma-hoa.md#8-kho-chính-và-bản-sao).

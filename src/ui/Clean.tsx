@@ -7,17 +7,17 @@ import { olderThan } from "../core/usage.ts";
 import { placeOf } from "../storage/place.ts";
 import type { SavedUsed } from "../storage/place.ts";
 import { vn } from "./beyond.ts";
-import { number, useCopying, useSpots, useStored } from "./hooks.ts";
+import { number, useCopying, useHomes, useStored } from "./hooks.ts";
 import { sizeOf } from "./library/parts.tsx";
 import { useTask } from "./Seal.tsx";
 
 const KEEP = [3, 6, 12, 24] as const, NAMES: Record<number, string> = { 3: "3 tháng", 6: "6 tháng", 12: "1 năm", 24: "2 năm" };
 
 export function Clean({ used, today }: { used: SavedUsed; today: string }) {
-  const [spots] = useSpots(), state = useStored<CopyState>("local", "copy"), last = useStored<CleanedState>("local", "cleaned"), job = useStored<Job>("session", "job"), copying = useCopying(), task = useTask();
+  const [homes] = useHomes(), state = useStored<CopyState>("local", "copy"), last = useStored<CleanedState>("local", "cleaned"), job = useStored<Job>("session", "job"), copying = useCopying(), task = useTask();
   const [keep, setKeep] = useState<number>(12), [sure, setSure] = useState(false);
-  if (!spots || state === undefined || last === undefined || job === undefined || copying === undefined || spots.main?.kind !== "local" || !used.months) return null;
-  const { main, copy } = spots, before = monthsAgo(today, keep), heavy = olderThan(used.months, before.slice(0, 7)), all = olderThan(used.months, monthsAgo(today, KEEP[0]).slice(0, 7));
+  if (!homes || state === undefined || last === undefined || job === undefined || copying === undefined || homes.main?.spot.kind !== "local" || !used.months) return null;
+  const main = homes.main.spot, copy = homes.copy?.spot, before = monthsAgo(today, keep), heavy = olderThan(used.months, before.slice(0, 7)), all = olderThan(used.months, monthsAgo(today, KEEP[0]).slice(0, 7));
   // Kho còn mới thì chưa có gì để dọn, khỏi hiện cho rối
   if (!all.files && !last && !copying?.cleaning) return null;
   const to = copy && placeOf(copy);
@@ -41,7 +41,7 @@ export function Clean({ used, today }: { used: SavedUsed; today: string }) {
         <>
           {last && <Result last={last} />}
           {!to ? (
-            <><p>Có bản sao rồi thì ảnh, video và tệp cũ không cần nằm trên máy nữa: dọn đi cho nhẹ, lúc xem thì lấy từ bản sao.</p><div className="row"><button onClick={() => void openPlace()}>Thêm bản sao</button></div></>
+            <><p>Có bản sao rồi thì ảnh, video và tệp cũ không cần nằm trên máy nữa: dọn đi cho nhẹ, lúc xem thì lấy từ bản sao.</p><div className="row"><button onClick={() => void openPlace()}>Mở Nơi lưu</button></div></>
           ) : !state?.done ? <p>Đợi bản sao chép xong lần đầu thì dọn được.</p>
           : !all.files ? null : (
             <>

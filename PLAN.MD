@@ -229,7 +229,8 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Tìm trong tin cũ không cần đọc lại cả kho (0.19.0): gói chữ theo tháng ở `_index/`, lập ở nền. `src/library/pack.ts`, `src/library/gather.ts`. Đo với 10 năm dữ liệu bịa: mở trên máy mới 4,4 giây. Chưa thử với Google Drive thật.
 - [x] Chạy lâu dài (0.20.0). Chép bản sao mỗi ngày chỉ xem phần vừa đổi, mỗi tuần xem toàn bộ (`src/engine/near.ts`). Phát hiện bản sao bị mất (`src/engine/lost.ts`). Thư viện mở theo năm (`src/library/years.ts`). Nút Dọn máy (`src/engine/clean.ts`, `src/storage/remove.ts`, `src/ui/Clean.tsx`). Số đo ở [docs/muc-luc.md](docs/muc-luc.md). Đã bấm thử trên Chrome với kho S3 giả; **chưa thử** với Google Drive thật, S3 thật, và chưa dọn trên thư mục thật.
 - [ ] Lấy ngược ảnh đã dọn về máy.
-- [ ] Quản lý nơi lưu theo kết nối: nối trước, chọn kho chính hay bản sao sau, chép giữa hai nơi bất kỳ. Đề xuất ở [docs/ket-noi.md](docs/ket-noi.md), chờ chốt.
+- [x] Quản lý nơi lưu theo kết nối (0.21.0): nối trước, chọn kho chính hay bản sao sau, chép giữa hai nơi bất kỳ, gộp khi nơi mới đã có backup. `src/storage/place.ts`, `src/app/roles.ts`, `src/engine/shift.ts`, `src/engine/join.ts`, `src/ui/ConnCard.tsx`. Cài đặt của bản cũ tự chuyển sang. Thiết kế ở [docs/ket-noi.md](docs/ket-noi.md). Chưa thử với Google Drive thật và S3 thật.
+- [ ] Nhiều bản sao cùng lúc: để sau, khi thấy cần.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
 

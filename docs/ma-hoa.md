@@ -1,6 +1,6 @@
 # Mã hoá nơi lưu: thiết kế
 
-> Bản thiết kế ngày 24/12/2026. Giai đoạn A và B đã có mã và test: bật được cho S3 và Google Drive. Hướng dẫn cho người dùng ở [dung-ma-hoa.md](dung-ma-hoa.md). Phần còn lại xem [mục 14](#14-các-giai-đoạn-và-test). Mọi mã, tên và khoá trong tài liệu là ví dụ bịa.
+> Bản thiết kế ngày 24/12/2026. Giai đoạn A và B đã có mã và test: bật được cho S3 và Google Drive. Hướng dẫn cho người dùng ở [dung-ma-hoa.md](dung-ma-hoa.md). Phần còn lại xem [mục 14](#14-các-giai-đoạn-và-test). Màn hình ở mục 12 là của 0.17.0 đến 0.20.0; từ 0.21.0 thì theo [ket-noi.md](ket-noi.md). Mọi mã, tên và khoá trong tài liệu là ví dụ bịa.
 
 ## 1. Tóm tắt
 
@@ -264,7 +264,7 @@ Base64 dài hơn tên gốc khoảng một phần ba, và làm tròn lên bội 
 
 - `maxName` là 175 cho mọi kho. Chỉ những tệp có tên gốc rất dài mới chạm tới. Trong kho đang dùng thử, tên dài nhất là 144 byte.
 - Thư mục trên máy ở **Windows** dùng 63: đường dẫn dài nhất còn 199 ký tự (file ngày) và 176 (ảnh), chừa khoảng 50 cho thư mục gốc, đã tính cả đuôi file tạm `.crswap` của Chrome. Con số này ghi trong file khoá để máy nào cũng rút giống nhau.
-- File bị rút ngắn mà lấy ra bằng `rclone` thì mang tên ngắn, nên link trong Markdown của riêng file đó bị gãy. Nút **Xuất bản thường** của extension tra tên đầy đủ trong file ngày rồi đặt lại đúng.
+- File bị rút ngắn mà lấy ra bằng `rclone` thì mang tên ngắn, nên link trong Markdown của riêng file đó bị gãy. Nút **Chép sang…** của extension tra tên đầy đủ trong file ngày rồi đặt lại đúng.
 
 **Vì sao base64 chứ không phải base32 mặc định của rclone:** base32 chỉ cho tên gốc tới 143 byte. [Tài liệu rclone](https://rclone.org/crypt/#file-name-encryption-modes) khuyên base64 cho nơi phân biệt chữ hoa thường, nêu đích danh Google Drive; S3 cũng phân biệt. Ổ đĩa Windows và macOS không phân biệt, nhưng khả năng hai tên chỉ khác nhau chữ hoa thường là không đáng kể. Cryptomator cũng dùng base64 trên mọi hệ điều hành.
 
