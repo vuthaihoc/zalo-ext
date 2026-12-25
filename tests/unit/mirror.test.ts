@@ -112,6 +112,11 @@ describe("Kho chính có chuyện thì bản sao vẫn nguyên", () => {
     expect(await run()).toMatchObject({ outcome: "done", failed: [], held: 2 });
     expect(dirs(copy.get(INDEX))).toBe("g_1__nhom,g_3__ba"); expect(keys(copy.get(INFO))).toBe("2026-12-22,2026-12-23");
   });
+  it("ngày được gộp mà bản .md ở hai bên cũng khác: mỗi file chỉ ghi một lần, không đụng nhau", async () => {
+    const md = DAY.replace(/json$/, "md"), full = (...n: string[]) => JSON.stringify({ conversation: { id: "1", type: "group", name: "Nhóm A" }, updatedAt: "2026-12-22T20:00:00+07:00", date: "2026-12-22", participants: {}, messages: n.map((id) => ({ id, ts: Number(id), time: "2026-12-22T10:00:00+07:00", from: "7", type: "text", text: `tin ${id}` })) });
+    main.set(DAY, full("1", "2")); main.set(md, "tin 1 tin 2"); copy = new Disk({ ...MAIN, [DAY]: full("1", "9"), [md]: "tin 1 tin 9" });
+    expect(await run()).toMatchObject({ outcome: "done", failed: [] }); expect(ids(copy.get(DAY))).toBe("1,2,9"); expect(copy.get(md)).toContain("tin 9"); expect(copy.writes.filter((p) => p === md)).toHaveLength(1);
+  });
   it("bản đọc được của ngày cũng đủ tin như bản gộp", async () => {
     const MD = DAY.replace(/json$/, "md"), full = (...n: string[]) => JSON.stringify({ conversation: { id: "1", type: "group", name: "Nhóm A" }, updatedAt: "2026-12-22T20:00:00+07:00", date: "2026-12-22", participants: {}, messages: n.map((id) => ({ id, ts: Number(id), time: "2026-12-22T10:00:00+07:00", from: "7", type: "text", text: `tin ${id}` })) });
     main.set(DAY, full("1", "2")); main.set(MD, "tin 1 tin 2"); await run();

@@ -81,7 +81,7 @@ Vì sao làm như vậy và những bước sau: [muc-luc.md](muc-luc.md).
 
 ## Dọn máy cho nhẹ
 
-Dùng khi kho chính là thư mục trên máy và bản sao đã chép xong. Vào **Dung lượng → Dọn máy**, chọn giữ lại 3 tháng, 6 tháng, 1 năm hay 2 năm gần nhất, xem trước số file và dung lượng, rồi bấm **Xoá khỏi máy**.
+Dùng khi kho chính là thư mục trên máy và bản sao đã chép xong. Vào **Nơi lưu**, bấm **Dọn máy…** ở thẻ Kho chính (hoặc vào thẳng **Dung lượng → Dọn máy**), chọn giữ lại 3 tháng, 6 tháng, 1 năm hay 2 năm gần nhất, xem trước số file và dung lượng, rồi bấm **Xoá khỏi máy**. Trên máy chưa có gì cũ hơn 3 tháng thì phần này ghi là chưa có gì để dọn.
 
 - **Chỉ xoá ảnh, video, tin thoại và tệp** cũ hơn mốc đã chọn, và chỉ ở thư mục trên máy. Tin nhắn, ảnh đại diện, nhãn dán vẫn ở lại. Bản sao không bị đụng tới.
 - **So trước khi xoá.** Extension chép và xem lại toàn bộ hai nơi trước, rồi so từng file với bản sao. File nào không giống hệt thì để lại, và lần sau chép lại. Bản sao có bật mã hoá, hoặc file trên 32 MB ở S3, thì phải tải về mới so được, nên lâu và có thể tốn phí tải.

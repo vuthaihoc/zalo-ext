@@ -143,18 +143,20 @@ export async function mirror(given: MirrorDeps): Promise<MirrorReport> {
       for (const x of owe) tried.add(x.path);
       const fixed = owe.length ? await mend({ back: d.back!, copy: d.to, has: (p) => !!mine(p), log: d.log, signal: d.signal }, owe) : null;
       report.mended += fixed?.days ?? 0;
+      // Bản .md của một ngày được gộp có thể tới từ hai phía: theo file ngày, và do chính nó cũng khác. Xếp hai lần là hai lượt ghi đụng nhau
+      const queued = new Set(todo), queue = (f: FileEntry) => { if (!queued.has(f)) { queued.add(f); todo.push(f); } };
       for (const [i, { f, there }] of ask.entries()) {
         const v = verdicts[i]!, full = typeof v === "object" && v.full;
         // Kho chính vừa được bù: vòng sau chép nguyên file mới sang
         if (fixed?.done.has(f.path) || fixed?.done.has(f.path.replace(/md$/, "json"))) continue;
         if (v === "same" || full) await put(f.path, { mark: f.mark, size: f.size, ok: true, ...((full || there.size !== f.size) && { there: there.size }) });
         if (v === "same" || v === "hold" || full) continue;
-        todo.push(f);
+        queue(f);
         if (v === "copy") continue;
         made.set(f.path, new Blob([`${JSON.stringify(v.json, null, 2)}\n`]));
         // Bản đọc được của ngày đó cũng phải đủ tin như bản gộp
         const md = isDay(f.path) && mine(f.path.replace(/json$/, "md"));
-        if (md) try { made.set(md.path, new Blob([toMarkdown(v.json as DayFile)])); if (!todo.includes(md)) todo.push(md); } catch { /* thiếu trường thì để bản của kho chính */ }
+        if (md) try { made.set(md.path, new Blob([toMarkdown(v.json as DayFile)])); queue(md); } catch { /* thiếu trường thì để bản của kho chính */ }
       }
       const holds = verdicts.filter((v) => v === "hold").length, more = (paths: Iterable<string>) => [...paths].filter((p) => made.has(p) || rows.get(p)?.there).length;
       if (some) report.held = Math.max(0, near!.last.held + holds + more(first.keys()) - [...first.values()].filter((r) => r?.there).length);

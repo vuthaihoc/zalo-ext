@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.22.1:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.22.1. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.22.2:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.22.2. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -414,5 +414,5 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
-4. Đưa 0.22.1 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
+4. Đưa 0.22.2 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
 5. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.

@@ -211,7 +211,7 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 - Nhớ lần đếm trước để hiện ngay, và tự đếm lại khi đã có lượt backup mới hơn.
 - **Theo nơi lưu** (0.22.0), khi đã nối từ hai nơi: kho chính tự đếm; bản sao cộng từ sổ chép, không hỏi mạng; nơi khác bấm mới đếm rồi nhớ lại.
 - **Chỗ trống của Google Drive** (0.22.0): hỏi `about.storageQuota` của [Drive API](https://developers.google.com/workspace/drive/api/reference/rest/v3/about), dùng được với quyền `drive.file`. Còn dưới 1 GB thì cảnh báo ngay tại đó. S3 không có cách hỏi chung, còn thư mục trên máy thì Chrome không cho biết.
-- **Dọn máy** (0.20.0): kho chính trên máy và đã có bản sao thì bỏ được ảnh, video, tệp cũ khỏi máy. Xem 5.5.
+- **Dọn máy** (0.20.0): kho chính trên máy và đã có bản sao thì bỏ được ảnh, video, tệp cũ khỏi máy. Xem 5.5. Từ 0.22.2 thẻ Kho chính có nút mở thẳng phần này và nút **Backup hôm nay**; phần này luôn hiện, chưa có gì để dọn thì nói rõ, vì ẩn đi thì không ai biết là có nó.
 
 ### 4.6d Live mode
 

@@ -1,5 +1,6 @@
 /** Mục Nơi lưu: những nơi đã nối, mỗi nơi một thẻ. Nối, chọn vai trò và chép là ba việc riêng. Không việc nào xoá dữ liệu ở đâu. */
 import { useEffect, useState } from "react";
+import { openPage } from "../app/go.ts";
 import { send, type Held, type LastRun, type MoveState } from "../app/messages.ts";
 import { assign, connect, placeOf, type Conn, type Next } from "../storage/place.ts";
 import { loadBeyond, type Beyond } from "../storage/reach.ts";
@@ -65,6 +66,8 @@ export function PlaceSection() {
       {c.id === main?.id && home && (
         <>
           <p className="hint">{savedAt > 0 && `Lưu lần cuối ${when(savedAt)}. `}{home.place.sealed ? "Chỉ xem được bằng ZaloKeep Pro." : "Mở được ảnh và tin nhắn bằng phần mềm khác."} Mỗi tài khoản Zalo có một thư mục con riêng.</p>
+          {job ? <p className="hint" role="status">Đang backup. <button className="link" onClick={() => void openPage("backup")}>Xem</button></p>
+            : last?.outcome === "failed" && <p className="warn">Lượt backup gần nhất chưa xong. <button className="link" onClick={() => void openPage("backup")}>Xem vì sao</button></p>}
           {home.place.kind === "local" && <FolderAccess home={home} held={!!held} setNote={setNote} reload={reload} />}
         </>
       )}

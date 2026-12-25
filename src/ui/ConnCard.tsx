@@ -64,6 +64,7 @@ export function ConnCard({ conn, homes, beyond, busy, form, edit, setNote, child
   const toSend = () => run(async () => { const to = await sendTo(homes, conn); if (!to.length) throw new Error("Chưa có nơi nào chép sang được. Hãy nối thêm một nơi ở cuối trang."); setOpen({ do: "send", to }); });
   const toDrop = () => run(async () => { const why = await mustKeep(await loadHomes(), conn); if (why) throw new Error(why); setOpen({ do: "drop" }); });
   const goCopy = (o: { force?: true; forget?: true } = {}) => run(async () => { await reach([homes.main, conn]); await send({ to: "bg", type: "copy", ...o }); });
+  const backup = () => run(async () => { await reach([conn]); await send({ to: "bg", type: "start", kind: "today" }); });
   const signIn = () => run(async () => {
     if (spot.kind === "drive") await signInAgain(spot.config); else await reach([conn]);
     if (role === "main" && held) { setNote({ text: "Vào lại được rồi. Đang ghi phần giữ tạm vào đây." }); void send({ to: "bg", type: "start", kind: "today" }).catch(() => {}); }
@@ -73,6 +74,8 @@ export function ConnCard({ conn, homes, beyond, busy, form, edit, setNote, child
   const only = !!beyond?.where && role !== "main" && beyond.where.id === place.id, ok = access.at === "ok";
   const buttons = (
     <>
+      {role === "main" && <button disabled={off} onClick={backup}>Backup hôm nay</button>}
+      {role === "main" && spot.kind === "local" && <button title="Bỏ khỏi máy ảnh, video và tệp cũ mà bản sao đã giữ" onClick={() => { location.hash = "usage/clean"; }}>Dọn máy…</button>}
       {role === null && <button className={homes.copy || !ok || access.near ? "" : "main"} disabled={off || !ok || access.near} onClick={toCopy}>Đặt làm bản sao</button>}
       {role !== "main" && <button disabled={off || !ok} onClick={toMain}>Đặt làm kho chính</button>}
       {homes.list.length > 1 && <button disabled={off || !ok} onClick={toSend}>Chép sang…</button>}
