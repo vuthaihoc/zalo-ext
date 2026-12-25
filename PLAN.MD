@@ -232,7 +232,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Quản lý nơi lưu theo kết nối (0.21.0): nối trước, chọn kho chính hay bản sao sau, chép giữa hai nơi bất kỳ, gộp khi nơi mới đã có backup. `src/storage/place.ts`, `src/app/roles.ts`, `src/engine/shift.ts`, `src/engine/join.ts`, `src/ui/ConnCard.tsx`. Cài đặt của bản cũ tự chuyển sang. Thiết kế ở [docs/ket-noi.md](docs/ket-noi.md). Chưa thử với Google Drive thật và S3 thật.
 - [x] Chuỗi xác thực cho S3 và Google Drive; icon có dấu xanh khi vừa backup xong rồi đếm ngược tới lượt sau (0.23.0).
 - [x] Tới lượt tự động mà Zalo đang đóng thì báo chưa backup được, mở Zalo là chạy bù (0.23.1).
-- [x] Lượt tự động chạy Zalo Web ẩn trong trang ngầm khi Zalo đang đóng, nhường ngay khi người dùng mở Zalo (0.24.0). **Chờ thử với tài khoản thật.**
+- [x] Lượt tự động chạy Zalo Web ẩn trong trang ngầm khi Zalo đang đóng, nhường ngay khi người dùng mở Zalo (0.24.0). Đã chạy được với tài khoản thật trên Linux.
 - [ ] Nhiều bản sao cùng lúc: để sau, khi thấy cần.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
@@ -417,6 +417,6 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
-4. Thử Zalo ẩn với tài khoản thật: đóng Zalo, đợi một lượt tự động, rồi mở Zalo giữa một lượt khác.
+4. Mở Zalo giữa một lượt đang chạy ẩn, với tài khoản thật: Zalo phải dùng được ngay và lượt vẫn chạy xong.
 5. Đưa 0.24.0 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
 6. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.
