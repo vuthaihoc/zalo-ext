@@ -10,7 +10,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.22.3):**
+**Đang có (0.23.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -98,6 +98,8 @@ Bật ở mục **Backup**, rồi chọn mỗi ngày vào một giờ, hoặc l�
 
 Icon trên thanh công cụ có **chấm đỏ** nghĩa là tự động backup chưa chạy được, hoặc lượt gần nhất bị lỗi. Mở mục **Backup** sẽ thấy còn thiếu việc gì, cách làm và nút để làm luôn. Đủ hết thì hiện tick xanh "Tự động backup đã sẵn sàng". Không cần tự động backup thì bấm **Tôi không cần tự động backup**, chấm đỏ sẽ tắt.
 
+Mọi thứ ổn thì icon có **dấu xanh** trong 5 phút sau khi backup xong, rồi **đếm ngược** tới lượt tự động kế tiếp: `2h` là khoảng 2 giờ, `20p` là 20 phút. Dấu `…` là đang chạy, dấu `!` là lượt vừa rồi có lỗi.
+
 Lưu vào thư mục trên máy thì cần chọn **Cho phép mỗi lần truy cập** khi Chrome hỏi. Nếu lúc chạy chưa ghi được, tin và ảnh được giữ tạm trong extension và ghi bù sau.
 
 ## Backup tất cả
@@ -122,6 +124,8 @@ Bấm nút bánh răng ở bảng bên cạnh, hoặc bấm chuột phải vào 
 
 - **Để nguyên ở đó, không chép:** đổi được ngay. Tin mới lưu ở nơi mới, xem tin cũ thì đọc từ nơi cũ. Tin cũ vẫn chỉ có một bản nên đừng xoá nơi cũ.
 - **Chép hết sang đây:** chép đủ, đối chiếu xong rồi mới đổi. Giữ trang Cài đặt mở cho tới khi xong. Bấm Dừng, mất mạng hay tắt máy thì lần sau bấm **Làm tiếp**, không phải chép lại từ đầu.
+
+**Dùng cùng một kho ở máy khác:** ở thẻ S3 hoặc Google Drive, bấm **Chép chuỗi xác thực**. Sang máy kia bấm **Nối thêm nơi lưu**, chọn **Từ chuỗi xác thực** rồi dán vào: mẫu được điền sẵn, sửa thư mục nếu cần rồi nối. Với S3, và Google Drive dùng Client ID riêng, chuỗi có cả khoá, nên đừng gửi cho người khác. Mật khẩu mã hoá không nằm trong chuỗi.
 
 Nơi mới đã có backup của cùng tài khoản thì hai bên được gộp lại, trùng ngày thì gộp tin. Không việc nào ở mục này xoá dữ liệu ở đâu. **Gỡ kết nối** cũng chỉ quên địa chỉ trên máy này.
 

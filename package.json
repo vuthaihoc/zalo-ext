@@ -1,6 +1,6 @@
 {
   "name": "zalokeep-pro",
-  "version": "0.22.3",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "description": "Tiện ích Chrome sao lưu trò chuyện Zalo Web vào thư mục trên máy",

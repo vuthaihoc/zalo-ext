@@ -16,6 +16,8 @@ Dù chọn cách nào:
 - Tạo xong, bạn kéo thư mục đi chỗ khác hay đổi tên đều được. Đừng đổi tên hay chuyển những thứ **bên trong** nó.
 - Đang có bản backup ở nơi khác thì extension hỏi có chép sang không. Chép một bản lớn có thể mất vài giờ, vì Google giới hạn số file ghi mỗi giây. Dừng giữa chừng rồi chạy tiếp được.
 
+Nối cùng thư mục đó ở máy khác: bấm **Chép chuỗi xác thực** ở thẻ Google Drive, sang máy kia chọn **Từ chuỗi xác thực** rồi dán vào. Dùng tài khoản trong Chrome thì chuỗi chỉ có tên thư mục và email, bạn vẫn đăng nhập như thường. Dùng Client ID riêng thì chuỗi có cả Client secret và quyền đăng nhập, đừng gửi cho người khác.
+
 ## Cách 1: Tài khoản Google trong Chrome
 
 Bấm **Đăng nhập Google và dùng Drive**, chọn tài khoản rồi đồng ý. Chrome giữ quyền này, extension không cất gì.

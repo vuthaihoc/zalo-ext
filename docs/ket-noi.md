@@ -1,6 +1,6 @@
 # Nơi lưu theo kết nối
 
-> **Bước 1 và 2 ở [mục 8](#8-thứ-tự-làm) đã có từ 0.21.0.** Hướng dẫn cho người dùng ở [ban-sao.md](ban-sao.md). Đã bấm thử trong Chrome trên Linux với kho S3 giả và dữ liệu bịa, chưa thử với Google Drive thật và S3 thật.
+> **Bước 1 và 2 ở [mục 9](#9-thứ-tự-làm) đã có từ 0.21.0.** Hướng dẫn cho người dùng ở [ban-sao.md](ban-sao.md). Đã bấm thử trong Chrome trên Linux với kho S3 giả và dữ liệu bịa, chưa thử với Google Drive thật và S3 thật.
 
 ## 1. Trước đó vướng ở đâu
 
@@ -82,7 +82,24 @@ Trong lúc chép vào kho chính thì backup tự động đợi.
 - **Mã hoá** chọn lúc nối, mỗi nơi một lần. Đang để thường mà muốn mã hoá thì nối thêm một nơi có mã hoá rồi đặt vai trò cho nó. Lời nhắc xoá bản thường vẫn giữ như nay.
 - **Gỡ kết nối** chỉ quên địa chỉ và đăng nhập trên máy này. Dữ liệu ở đó còn nguyên. Khoá mã hoá vẫn được máy giữ. Kho chính thì không gỡ được, phải đặt nơi khác làm kho chính trước.
 
-## 7. Phần mã
+## 7. Chuỗi xác thực
+
+Để nối cùng một kho ở máy khác, hoặc nối thêm một thư mục khác trong cùng kho, mà không phải điền lại từng ô.
+
+- **Chép:** nút **Chép chuỗi xác thực** ở thẻ S3 và Google Drive. Bấm thì nói rõ trong chuỗi có gì, rồi mới chép vào bảng nhớ tạm.
+- **Dán:** **Nối thêm nơi lưu → Từ chuỗi xác thực**. Dán đúng thì chuyển sang mẫu S3 hoặc Google Drive đã điền sẵn, sửa thư mục nếu cần rồi nối như thường.
+
+| Nơi lưu | Trong chuỗi có | Dán xong phải làm gì |
+|---|---|---|
+| S3 | Địa chỉ, vùng, bucket, thư mục, Access key, Secret key | Bấm nối |
+| Google Drive, Client ID riêng | Tên thư mục, email, Client ID, Client secret, refresh token | Bấm nối. Google không còn nhận lần đăng nhập cũ thì chuỗi không có refresh token, phải đăng nhập |
+| Google Drive, tài khoản trong Chrome | Tên thư mục, email | Đăng nhập đúng tài khoản đó |
+
+Chuỗi có ghi nơi đó có mã hoá không, để tích sẵn ô mã hoá, nhưng **không có mật khẩu hay khoá mã hoá**: máy mới vẫn phải gõ mật khẩu hoặc mã khôi phục.
+
+Chuỗi có dạng `zalokeep1_…`, là JSON viết bằng base64url (`src/storage/ticket.ts`). Đó chỉ là cách viết gọn, **không phải mã hoá**: ai có chuỗi thì có khoá bên trong. Nó không được ghi vào `chrome.storage` hay nhật ký. Dán chuỗi của người khác thì backup của bạn được gửi tới kho của họ, nên mẫu luôn hiện địa chỉ để xem lại trước khi nối.
+
+## 8. Phần mã
 
 - **Danh sách và vai trò** (`src/storage/place.ts`) nằm trong IndexedDB, một bản ghi duy nhất, nên đổi vai trò là một lần ghi. Lần đầu mở bản mới thì cài đặt cũ tự chuyển sang, người dùng không phải nối lại và sổ chép cũ dùng tiếp được.
 - Địa chỉ, khoá và email vẫn không vào `chrome.storage` hay nhật ký.
@@ -93,7 +110,7 @@ Trong lúc chép vào kho chính thì backup tự động đợi.
 - Màn hình: `src/ui/PlaceSection.tsx`, `src/ui/ConnCard.tsx`, `src/ui/PlaceForms.tsx`.
 - Test: `tests/unit/shift.test.ts`, `tests/unit/sealed-place.test.ts`, `tests/unit/move.test.ts`.
 
-## 8. Thứ tự làm
+## 9. Thứ tự làm
 
 1. Danh sách kết nối, trạng thái, hai nút vai trò, tự chuyển cài đặt cũ. **Đã có, 0.21.0.**
 2. Chép giữa hai nơi bất kỳ, lấy lại ảnh đã dọn, bỏ **Xuất bản thường** riêng. **Đã có, 0.21.0.**

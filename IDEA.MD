@@ -117,7 +117,9 @@ Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh ră
 - Lịch mỗi ngày mặc định 09:00, đổi được. Chrome tắt đúng giờ đó thì chạy bù khi mở lại.
 - Zalo chưa mở: tự mở một tab nền (mặc định) hoặc chỉ gửi thông báo nhắc.
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
-- **Chưa sẵn sàng thì báo rõ.** Icon trên thanh công cụ có chấm đỏ; mục Backup liệt kê từng việc, việc nào xong có tick xanh, việc nào thiếu có cách làm và nút bấm:
+- **Chưa sẵn sàng thì báo rõ.** Icon trên thanh công cụ có chấm đỏ; mục Backup liệt kê từng việc, việc nào xong có tick xanh, việc nào thiếu có cách làm và nút bấm (danh sách ở dưới).
+- **Đang ổn thì cũng cho biết** (0.23.0): icon có dấu xanh 5 phút sau khi backup xong trọn vẹn, rồi đếm ngược tới lượt sau (`2h`, `20p`). Trong giờ cuối số đổi 5 phút một lần, 10 phút cuối mới từng phút, để khỏi đánh thức service worker suốt ngày.
+- Những việc phải đủ:
   1. Đã chọn nơi lưu.
   2. Ghi được khi không mở trang nào của extension. Với thư mục, phải là "Cho phép mỗi lần truy cập". Với S3, Chrome phải cho kết nối tới máy chủ của kho.
   3. Đã kết nối được với Zalo, và Zalo không bị đăng xuất. Zalo chỉ đang đóng thì không tính là thiếu, vì lượt tự động tự mở được.

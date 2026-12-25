@@ -4,8 +4,9 @@ import { send, type CopyState, type Held } from "../app/messages.ts";
 import { asCopy, asMain, mustKeep, sendTo, type AsCopy, type AsMain } from "../app/roles.ts";
 import { messageOf } from "../core/errors.ts";
 import { accountsOf } from "../engine/move.ts";
-import { CHROME, loadHomes, placeOf, signInAgain, tooClose, type Around, type Conn, type Role } from "../storage/place.ts";
+import { CHROME, loadHomes, placeOf, signInAgain, ticketOf, tooClose, type Around, type Conn, type Role } from "../storage/place.ts";
 import { pointTo, type Beyond } from "../storage/reach.ts";
+import { writeTicket } from "../storage/ticket.ts";
 import { partOf } from "./beyond.ts";
 import { CopyStatus } from "./CopyStatus.tsx";
 import { number, useStored, when } from "./hooks.ts";
@@ -23,7 +24,7 @@ async function look(c: Conn, main: Conn | null, signal: AbortSignal): Promise<Ac
   } catch (e) { return { at: "bad", why: messageOf(e) }; }
 }
 
-type Open = { do: "main"; how: Exclude<AsMain, { way: "now" | "no" }> } | { do: "copy"; how: Exclude<AsCopy, { way: "no" }> } | { do: "send"; to: Conn[] } | { do: "drop" };
+type Open = { do: "main"; how: Exclude<AsMain, { way: "now" | "no" }> } | { do: "copy"; how: Exclude<AsCopy, { way: "no" }> } | { do: "send"; to: Conn[] } | { do: "ticket" } | { do: "drop" };
 const name = (c: Conn) => placeOf(c.spot).label;
 const Name = (c: Conn) => { const l = name(c); return l[0]!.toUpperCase() + l.slice(1); };
 const BARE = "không được mã hoá: ai mở được nơi đó thì đọc được tin nhắn.";
@@ -109,6 +110,7 @@ export function ConnCard({ conn, homes, beyond, busy, form, edit, setNote, child
       {!open && !form && (spot.kind !== "local" || role !== "main") && (
         <div className="row links">
           {spot.kind !== "local" && <button className="link" disabled={task.busy} onClick={() => { setNote(null); edit(); }}>Sửa kết nối</button>}
+          {spot.kind !== "local" && <button className="link" disabled={task.busy} onClick={() => { setNote(null); task.say(""); setOpen({ do: "ticket" }); }}>Chép chuỗi xác thực</button>}
           {role !== "main" && <button className="link" disabled={off} onClick={toDrop}>Gỡ kết nối</button>}
         </div>
       )}
@@ -120,7 +122,7 @@ type StepProps<T> = { open: T; conn: Conn; homes: Around; state: CopyState | nul
 /** Hỏi lại trước khi làm */
 function Steps(p: StepProps<Open>) {
   const { open } = p;
-  return open.do === "main" ? <MainSteps {...p} open={open.how} /> : open.do === "copy" ? <CopySteps {...p} open={open.how} /> : open.do === "send" ? <SendSteps {...p} open={open.to} /> : <DropSteps {...p} open={null} />;
+  return open.do === "main" ? <MainSteps {...p} open={open.how} /> : open.do === "copy" ? <CopySteps {...p} open={open.how} /> : open.do === "send" ? <SendSteps {...p} open={open.to} /> : open.do === "ticket" ? <TicketSteps {...p} open={null} /> : <DropSteps {...p} open={null} />;
 }
 function Buttons({ act, go, off, close, children }: { act: string; go: () => void; off: boolean; close: () => void; children?: ReactNode }) {
   return <div className="row"><button className="main" disabled={off} onClick={go}>{act}</button>{children}<button onClick={close}>Huỷ</button></div>;
@@ -185,6 +187,22 @@ function SendSteps({ open: list, conn, homes, close, off, run }: StepProps<Conn[
       {conn.spot.seal && !to.spot.seal && <p className="warn">Bản ở {name(to)} sẽ {BARE}</p>}
       {to.id === homes.main?.id && <p className="hint">Dùng cách này để lấy lại ảnh đã dọn khỏi máy, hoặc bù những gì kho chính bị mất.</p>}
       <Buttons act="Chép" off={off} close={close} go={() => run(async () => { await reach([conn, to]); await begin({ do: "send", from: conn.id, to: to.id }); close(); })} />
+    </>
+  );
+}
+
+/** Chuỗi có khoá bên trong, nên nói rõ trước khi chép */
+function TicketSteps({ conn, close, run, done }: StepProps<null>) {
+  const { spot } = conn;
+  if (spot.kind === "local") return null;
+  return (
+    <>
+      <p><strong>Chép chuỗi xác thực của {name(conn)}?</strong> Ở máy khác, hoặc khi muốn thêm một thư mục khác trong cùng kho, bấm "Nối thêm nơi lưu", chọn "Từ chuỗi xác thực" rồi dán vào. Mẫu được điền sẵn, bạn sửa thư mục nếu cần.</p>
+      {spot.kind === "s3" ? <p className="warn">Trong chuỗi có cả Secret key. Ai có chuỗi này thì đọc và ghi được vào kho, nên đừng gửi cho người khác.</p>
+        : spot.config.clientId !== CHROME ? <p className="warn">Trong chuỗi có Client secret và quyền đăng nhập Google. Ai có chuỗi này thì vào được các thư mục ZaloKeep Pro đã tạo trên Drive của bạn, nên đừng gửi cho người khác.</p>
+          : <p className="hint">Chuỗi chỉ có tên thư mục và email, không có quyền đăng nhập. Dán xong bạn vẫn phải đăng nhập Google bằng {spot.config.email}.</p>}
+      {spot.seal && <p className="hint">Mật khẩu mã hoá không nằm trong chuỗi. Nối ở máy khác thì cần gõ mật khẩu hoặc mã khôi phục.</p>}
+      <Buttons act="Chép chuỗi" off={false} close={close} go={() => run(async () => { await navigator.clipboard.writeText(writeTicket(await ticketOf(spot))); done(`Đã chép chuỗi xác thực của ${name(conn)}.`); })} />
     </>
   );
 }

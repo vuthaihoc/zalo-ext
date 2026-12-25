@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 24/12/2026. Áp dụng từ bản 0.22.0.
+Cập nhật: 25/12/2026. Áp dụng từ bản 0.23.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -48,6 +48,8 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - địa chỉ email Google của những nơi đã nối, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
 
 Extension **không mã hoá thêm** những dữ liệu trong trình duyệt này, kể cả mục lục của Thư viện và khoá. Ai dùng được máy hoặc hồ sơ Chrome của bạn thì đọc được.
+
+Khi bạn bấm **Chép chuỗi xác thực**, extension đưa địa chỉ của một nơi lưu vào bảng nhớ tạm của máy để bạn dán sang máy khác. Với Google Drive thì có thêm địa chỉ email. Với S3, và Google Drive dùng Client ID riêng, trong chuỗi có cả khoá để vào nơi đó. Extension không gửi chuỗi đi đâu; ai có chuỗi thì dùng được khoá bên trong. Mật khẩu và khoá mã hoá không nằm trong chuỗi.
 
 **Mã hoá nơi lưu là tuỳ chọn**, bật riêng cho từng nơi, dùng được với Google Drive và kho S3. Khi bật, nội dung và tên file được mã hoá trên máy này trước khi gửi đi; nhà cung cấp kho chỉ thấy số file, dung lượng và giờ ghi. Khi tắt, ai mở được nơi lưu đó thì đọc được. Mật khẩu và mã khôi phục không được gửi cho tác giả hay bất kỳ ai. Trong kho có một bản của khoá, được khoá lại bằng mật khẩu của bạn, để bạn mở được trên máy khác.
 
@@ -102,7 +104,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 24 December 2026. Applies from version 0.22.0.
+Last updated: 25 December 2026. Applies from version 0.23.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -148,6 +150,8 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - the email address of the Google account for each connected place, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
 The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index and the key. Anyone who can use your computer or your Chrome profile can read it.
+
+When you click **Chép chuỗi xác thực** (Copy connection string), the extension puts the address of one storage place on your clipboard so you can paste it on another computer. For Google Drive it also includes the email address. For S3, and for Google Drive with your own client ID, the string also contains the keys to that place. The extension does not send the string anywhere; anyone who has it can use the keys inside. Encryption passwords and keys are never in the string.
 
 **Encrypting the storage location is optional** and set separately for each place; it works with Google Drive and S3. When it is on, file contents and names are encrypted on this computer before they are sent; the storage provider sees only the number, size and time of files. When it is off, anyone who can open that location can read the backup. Your password and recovery code are never sent to the author or anyone else. The storage location holds a copy of the key, locked with your password, so that you can open the backup on another computer.
 

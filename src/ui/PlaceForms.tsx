@@ -6,6 +6,7 @@ import { hasChromeLogin, redirectUrl } from "../storage/google.ts";
 import { CHROME, connectDrive, keyFor, loadDrive, originOf, placeOf, sameHome, sealSpot, type Conn, type Kind, type Next, type SignIn, type Spot } from "../storage/place.ts";
 import { checkS3, cleanConfig, type S3Config } from "../storage/s3.ts";
 import { lookInto, pickHome, SUB, type Found } from "../storage/sealed.ts";
+import { readTicket, type Own, type Ticket } from "../storage/ticket.ts";
 import { useStored, type Home } from "./hooks.ts";
 
 declare global { interface Window { showDirectoryPicker(o: { id: string; mode: "readwrite" }): Promise<FileSystemDirectoryHandle> } }
@@ -39,6 +40,8 @@ export const KINDS: Partial<Record<Kind, [name: string, first: string, more: str
 export interface FormProps {
   /** Nơi đang sửa. null là nối nơi mới */
   spot: Spot | null;
+  /** Đọc được từ chuỗi xác thực, để điền sẵn vào mẫu */
+  ticket?: Ticket | null;
   /** Những nơi đã nối */
   list: Conn[];
   setNote: (n: Note) => void;
@@ -48,18 +51,38 @@ export interface FormProps {
 
 /** Chọn loại nơi lưu rồi điền mẫu của loại đó. Đang sửa một nơi thì loại đã rõ */
 export function PlaceForm({ first, ...props }: FormProps & { first: Kind }) {
-  const [picked, setPicked] = useState<Kind>(first), kind = props.spot?.kind ?? picked;
+  const [picked, setPicked] = useState<Kind | "ticket">(first), [ticket, setTicket] = useState<Ticket | null>(null), kind = props.spot?.kind ?? picked;
+  const pick = (k: Kind | "ticket") => { setPicked(k); setTicket(null); props.setNote(null); };
+  const use = (t: Ticket) => { setTicket(t); setPicked(t.kind); props.setNote({ text: `Đã điền theo chuỗi. Xem lại ${t.kind === "s3" ? "địa chỉ và thư mục" : "tên thư mục"}, sửa nếu cần, rồi bấm nút ở cuối mẫu.` }); };
   return (
     <>
       {!props.spot && (
         <div className="kinds" role="radiogroup" aria-label="Loại nơi lưu">
           {(Object.entries(KINDS) as [Kind, [string, string, string]][]).map(([k, texts]) => (
-            <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => { setPicked(k); props.setNote(null); }} /><span>{texts[0]}<small>{texts[props.list.length ? 2 : 1]}</small></span></label>
+            <label key={k} className="check"><input type="radio" name="kind" checked={kind === k} onChange={() => pick(k)} /><span>{texts[0]}<small>{texts[props.list.length ? 2 : 1]}</small></span></label>
           ))}
+          <label className="check"><input type="radio" name="kind" checked={kind === "ticket"} onChange={() => pick("ticket")} /><span>Từ chuỗi xác thực<small>Chép từ thẻ của một nơi đã nối, ở máy này hay máy khác. Mẫu được điền sẵn, bạn vẫn sửa được.</small></span></label>
         </div>
       )}
-      {kind === "local" ? <FolderForm {...props} /> : __DRIVE__ && kind === "drive" ? <DriveForm {...props} /> : <S3Form {...props} />}
+      {kind === "ticket" ? <TicketForm use={use} setNote={props.setNote} /> : kind === "local" ? <FolderForm {...props} /> : __DRIVE__ && kind === "drive" ? <DriveForm {...props} ticket={ticket} /> : <S3Form {...props} ticket={ticket} />}
     </>
+  );
+}
+
+/** Dán đúng thì sang luôn mẫu đã điền sẵn, khỏi phải bấm */
+function TicketForm({ use, setNote }: { use: (t: Ticket) => void; setNote: FormProps["setNote"] }) {
+  const [text, setText] = useState("");
+  const read = (text: string) => { const t = readTicket(text); if (!__DRIVE__ && t.kind === "drive") throw new Error("Bản extension này không lưu được lên Google Drive."); return t; };
+  const type = (value: string) => { setText(value); setNote(null); let t; try { t = read(value); } catch { return; } use(t); };
+  const submit = (e: FormEvent) => { e.preventDefault(); try { use(read(text)); } catch (x) { setNote({ text: messageOf(x), bad: true }); } };
+  return (
+    <form className="s3" onSubmit={submit}>
+      <label>Chuỗi xác thực
+        <input type="password" value={text} placeholder="zalokeep1_…" required autoFocus autoComplete="off" spellCheck={false} onChange={(e) => type(e.target.value)} />
+        <small>Lấy ở thẻ của nơi đã nối, bấm "Chép chuỗi xác thực". Chỉ dán chuỗi của chính bạn: backup sẽ được gửi tới kho ghi trong đó.</small>
+      </label>
+      <div className="row"><button className="main">Điền vào mẫu</button></div>
+    </form>
   );
 }
 
@@ -138,23 +161,23 @@ export function FolderAccess({ home, held, setNote, reload }: { home: Home; /** 
 export const CONSOLE = "https://console.cloud.google.com";
 export const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 
-type Own = { clientId: string; clientSecret: string; refreshToken: string };
 const OWN: [keyof Own, string, string, string][] = [
   ["clientId", "Client ID", "….apps.googleusercontent.com", "Dùng nhiều máy thì điền cùng một Client ID, để các máy thấy chung một kho."],
   ["clientSecret", "Client secret", "", "Chỉ cất trong extension trên máy này."],
   ["refreshToken", "Refresh token (không bắt buộc)", "", "Để trống thì cửa sổ đăng nhập Google sẽ mở ra. Đã có sẵn refresh token của Client ID này thì dán vào đây, khỏi phải đăng nhập."],
 ];
 
-function DriveForm({ spot, list, setNote, enter }: FormProps) {
-  const oneClick = hasChromeLogin(), mine = spot?.kind === "drive" ? spot : null;
+function DriveForm({ spot, ticket, list, setNote, enter }: FormProps) {
+  const oneClick = hasChromeLogin(), mine = spot?.kind === "drive" ? spot : null, from = ticket?.kind === "drive" ? ticket : null;
   const [form, setForm] = useState<Own & { path: string }>();
-  const [by, setBy] = useState<SignIn["by"]>(oneClick ? "chrome" : "own"), [seal, setSeal] = useState(mine ? !!mine.seal : list.length > 0);
+  const [by, setBy] = useState<SignIn["by"]>(oneClick && !from?.own ? "chrome" : "own"), [seal, setSeal] = useState(mine ? !!mine.seal : from ? from.seal : list.length > 0);
   const [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
   useEffect(() => {
+    if (from?.own) return setForm({ ...from.own, path: from.path });
     void loadDrive(mine?.config).then((d) => {
       const own = !!d && d.config.clientId !== CHROME;
       if (mine) setBy(own || !oneClick ? "own" : "chrome");
-      setForm({ clientId: own ? d.config.clientId : "", clientSecret: d?.clientSecret ?? "", refreshToken: d?.refreshToken ?? "", path: mine?.config.path ?? (list.some((c) => c.spot.kind === "drive") ? "ZaloKeep-ban-sao" : "ZaloKeep") });
+      setForm({ clientId: own ? d.config.clientId : "", clientSecret: d?.clientSecret ?? "", refreshToken: d?.refreshToken ?? "", path: mine?.config.path ?? from?.path ?? (list.some((c) => c.spot.kind === "drive") ? "ZaloKeep-ban-sao" : "ZaloKeep") });
     });
   }, []);
   if (!form) return null;
@@ -185,6 +208,7 @@ function DriveForm({ spot, list, setNote, enter }: FormProps) {
   );
   return (
     <form className="s3" onSubmit={submit}>
+      {from?.email && !pasted && <p className="hint">Hãy đăng nhập bằng <strong>{from.email}</strong>: tài khoản khác không thấy thư mục này.{!from.own && !oneClick && " Nơi này trước đây đăng nhập bằng tài khoản Google trong Chrome, còn trình duyệt này không có cách đó. Dùng Client ID riêng thì không thấy được backup cũ."}</p>}
       {oneClick && (
         <div className="kinds by" role="radiogroup" aria-label="Cách đăng nhập Google">
           <p>Cách đăng nhập</p>
@@ -193,7 +217,7 @@ function DriveForm({ spot, list, setNote, enter }: FormProps) {
         </div>
       )}
       {by === "own" && <>
-        {mine ? <details><summary>Cách tạo Client ID</summary>{guide}</details> : guide}
+        {mine || from?.own ? <details><summary>Cách tạo Client ID</summary>{guide}</details> : guide}
         {OWN.map(([k, label, example, help]) => (
           <label key={k}>{label}
             <input type={k === "clientId" ? "text" : "password"} value={form[k]} placeholder={example} required={k !== "refreshToken"} autoComplete="off" spellCheck={false} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
@@ -234,10 +258,10 @@ function policyFor(bucket: string, prefix: string) {
   }, null, 2);
 }
 
-function S3Form({ spot, list, setNote, enter }: FormProps) {
-  const mine = spot?.kind === "s3" ? spot : null;
-  const [form, setForm] = useState<S3Config>(mine?.config ?? EMPTY);
-  const [busy, setBusy] = useState(false), [seal, setSeal] = useState(mine ? !!mine.seal : list.length > 0);
+function S3Form({ spot, ticket, list, setNote, enter }: FormProps) {
+  const mine = spot?.kind === "s3" ? spot : null, from = ticket?.kind === "s3" ? ticket : null;
+  const [form, setForm] = useState<S3Config>(mine?.config ?? from?.config ?? EMPTY);
+  const [busy, setBusy] = useState(false), [seal, setSeal] = useState(mine ? !!mine.seal : from ? from.seal : list.length > 0);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     let clean: S3Config;

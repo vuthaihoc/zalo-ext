@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.22.3:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.22.3. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.23.0:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.23.0. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -51,7 +51,7 @@ Tên hiển thị là **ZaloKeep Pro** từ 0.7.1, trước đó là Kho Chat. C
 zalo-ext/
 ├── build.mjs                      # esbuild, ra thư mục dist/
 ├── public/                        # manifest, trang HTML, biểu tượng
-├── docs/icon/                     # biểu tượng gốc (SVG); bản cỡ nhỏ dùng cho 16 và 32 px, -dot là bản có chấm đỏ
+├── docs/icon/                     # biểu tượng gốc (SVG); bản cỡ nhỏ dùng cho 16 và 32 px, -dot là bản có chấm đỏ, -ok là bản có dấu xanh
 ├── src/
 │   ├── core/                      # thuần TypeScript, không phụ thuộc Chrome
 │   │   ├── types.ts  normalize.ts  merge.ts  day.ts
@@ -230,6 +230,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Chạy lâu dài (0.20.0). Chép bản sao mỗi ngày chỉ xem phần vừa đổi, mỗi tuần xem toàn bộ (`src/engine/near.ts`). Phát hiện bản sao bị mất (`src/engine/lost.ts`). Thư viện mở theo năm (`src/library/years.ts`). Nút Dọn máy (`src/engine/clean.ts`, `src/storage/remove.ts`, `src/ui/Clean.tsx`). Số đo ở [docs/muc-luc.md](docs/muc-luc.md). Đã bấm thử trên Chrome với kho S3 giả; **chưa thử** với Google Drive thật, S3 thật, và chưa dọn trên thư mục thật.
 - [ ] Lấy ngược ảnh đã dọn về máy.
 - [x] Quản lý nơi lưu theo kết nối (0.21.0): nối trước, chọn kho chính hay bản sao sau, chép giữa hai nơi bất kỳ, gộp khi nơi mới đã có backup. `src/storage/place.ts`, `src/app/roles.ts`, `src/engine/shift.ts`, `src/engine/join.ts`, `src/ui/ConnCard.tsx`. Cài đặt của bản cũ tự chuyển sang. Thiết kế ở [docs/ket-noi.md](docs/ket-noi.md). Chưa thử với Google Drive thật và S3 thật.
+- [x] Chuỗi xác thực cho S3 và Google Drive; icon có dấu xanh khi vừa backup xong rồi đếm ngược tới lượt sau (0.23.0).
 - [ ] Nhiều bản sao cùng lúc: để sau, khi thấy cần.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
@@ -414,5 +415,5 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
-4. Đưa 0.22.3 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
+4. Đưa 0.23.0 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
 5. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.

@@ -14,6 +14,7 @@ import { Reach } from "./reach.ts";
 import { S3Store, type S3Config } from "./s3.ts";
 import { countAccounts, pickHome, plainPaths, SealedStore, SUB, type Found } from "./sealed.ts";
 import { StoreError, type ListedStore } from "./store.ts";
+import type { Ticket } from "./ticket.ts";
 
 export type Kind = "local" | "s3" | "drive";
 export interface Place {
@@ -164,6 +165,15 @@ export async function loadDrive(of?: DriveConfig) {
   if (!config) return null;
   const own = config.clientId === CHROME ? undefined : await get<Login>(loginKey(config));
   return { config, clientSecret: own?.clientSecret ?? "", refreshToken: of && own?.pasted ? own.refreshToken : "" };
+}
+
+/** Để chép chuỗi xác thực. Google không còn nhận lần đăng nhập đó thì không đưa vào, để nơi dán tự mở cửa sổ đăng nhập. */
+export async function ticketOf(s: Exclude<Spot, { kind: "local" }>): Promise<Ticket> {
+  const seal = !!s.seal;
+  if (s.kind === "s3") return { kind: "s3", seal, config: s.config };
+  const { clientId, email, path } = s.config, l = clientId === CHROME ? undefined : await get<Login>(loginKey(s.config));
+  if (clientId !== CHROME && !l) throw new StoreError("key", "Chưa đăng nhập Google. Hãy đăng nhập lại rồi chép.");
+  return { kind: "drive", seal, path, email, ...(l && { own: { clientId: l.clientId, clientSecret: l.clientSecret, refreshToken: l.lost ? "" : l.refreshToken } }) };
 }
 
 /** Một nơi lưu chưa chắc đang dùng: vừa chọn xong, hoặc đang được chép sang. Có seal thì nơi đó được mã hoá. */

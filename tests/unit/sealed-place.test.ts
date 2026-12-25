@@ -8,6 +8,7 @@ import { keysFrom, keysOf } from "../../src/seal/rclone.ts";
 import { DriveStore, newKnown } from "../../src/storage/drive.ts";
 import type { Next } from "../../src/storage/place.ts";
 import { plainPaths, SealedStore } from "../../src/storage/sealed.ts";
+import { readTicket, writeTicket } from "../../src/storage/ticket.ts";
 import { fakeDb } from "./fake-db.ts";
 import { FakeDrive } from "./fake-drive.ts";
 import { Book, Disk, say, ts, World } from "./kit.ts";
@@ -310,5 +311,22 @@ describe("Từ bản 0.20 trở về trước", () => {
     expect(await (await machine()).loadHomes()).toEqual({ list: [], main: null, copy: null, plan: null });
     const b = await machine(new Map<string, unknown>([["kind", "local"], ["root", folder("A")], ["next", { kind: "local", folder: folder("A", "o-khac"), stay: true }]])), h = await b.loadHomes();
     expect(h.list.length).toBe(2); expect(h.main!.spot).not.toEqual(h.list[1]!.spot); expect((await b.bookOf(h.main!, h.list[1]!)).fresh).toBe(false);
+  });
+});
+
+describe("Chép chuỗi xác thực", () => {
+  const own = { by: "own" as const, clientId: "123-abc.apps.googleusercontent.com", clientSecret: "bi-mat", refreshToken: "r1" };
+  it("Client ID riêng: máy khác dán vào là nối được đúng thư mục, không phải đăng nhập", async () => {
+    const m = await machine(), a = await m.connectDrive(own, "ZaloKeep/nhà"), t = readTicket(writeTicket(await m.ticketOf({ kind: "drive", config: a.config })));
+    expect(t).toEqual({ kind: "drive", seal: false, path: "ZaloKeep/nhà", email: a.config.email, own: { clientId: own.clientId, clientSecret: own.clientSecret, refreshToken: "r1" } });
+    const n = await machine(), b = await n.connectDrive({ by: "own", ...(t as Extract<typeof t, { kind: "drive" }>).own! }, (t as Extract<typeof t, { kind: "drive" }>).path); expect(b.config).toEqual(a.config);
+  });
+  it("Google không còn nhận lần đăng nhập đó thì chuỗi không mang nó theo", async () => {
+    const m = await machine(), { config } = await m.connectDrive(own, "ZaloKeep"), key = [...m.kv.keys()].find((k) => k.startsWith("google:"))!; m.kv.set(key, { ...(m.kv.get(key) as object), lost: true });
+    expect(await m.ticketOf({ kind: "drive", config })).toMatchObject({ own: { clientId: own.clientId, refreshToken: "" } }); m.kv.delete(key); await expect(m.ticketOf({ kind: "drive", config })).rejects.toThrow("Hãy đăng nhập lại rồi chép");
+  });
+  it("tài khoản trong Chrome: chỉ có tên thư mục và email; kho mã hoá thì có ghi, nhưng không kèm khoá", async () => {
+    const m = await machine(), { spot, found } = await connect(m, "ZaloKeep", true), done = await m.sealSpot(spot, seal), t = await m.ticketOf(done.spot as Parameters<typeof m.ticketOf>[0]);
+    expect(found.accounts).toBe(0); expect(t).toEqual({ kind: "drive", seal: true, path: "ZaloKeep", email: "thu@example.com" }); expect(Object.keys(t)).not.toContain("own");
   });
 });

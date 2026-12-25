@@ -1,3 +1,4 @@
+import { faceOf } from "../core/face.ts";
 import { closeDay, copyAfterRun, copySince, localDay, mayOpen, nextCopy, nextRun } from "../core/schedule.ts";
 import type { ShiftReport } from "../engine/shift.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
@@ -145,24 +146,31 @@ async function open(accountId: string, key: string): Promise<Opened> {
 
 /** Lượt gần nhất hỏng, hoặc đang giữ tạm vì chưa ghi được. Service worker thức dậy lần sau thì tính lại. */
 let trouble = false;
+const FACE_ALARM = "face";
 let painting: Promise<unknown> = Promise.resolve();
-/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu …: đang chạy. Dấu !: lượt vừa rồi có lỗi. */
+/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Dấu …: đang chạy. Dấu !: lượt vừa rồi có lỗi. 2h, 20p: còn bao lâu tới lượt sau. */
 const paint = (t = trouble) => {
   trouble = t;
   return (painting = painting.catch(() => {}).then(draw));
 };
 async function draw() {
-  const { dot, set, daily, agreed } = await readReady(), { job } = await chrome.storage.session.get("job"), tail = dot ? "-dot" : "";
-  await chrome.action.setIcon({ path: { 16: `icons/icon-16${tail}.png`, 32: `icons/icon-32${tail}.png` } });
-  await chrome.action.setTitle({ title: !dot ? "Mở ZaloKeep Pro" : !agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì" });
-  await chrome.action.setBadgeText({ text: job ? "…" : trouble && !dot ? "!" : "" });
+  const { dot, set, daily, agreed } = await readReady(), { job } = await chrome.storage.session.get("job"), { lastRun } = await chrome.storage.local.get<{ lastRun?: LastRun }>("lastRun");
+  const okAt = lastRun?.outcome === "done" && !lastRun.errors.length ? Date.parse(lastRun.finishedAt) : undefined, clock = (at: number) => new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  const { icon, badge, until } = faceOf({ now: Date.now(), job: !!job, dot, trouble, auto: set, next: daily?.next, okAt });
+  await chrome.action.setIcon({ path: { 16: `icons/icon-16${icon}.png`, 32: `icons/icon-32${icon}.png` } });
+  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
+  await chrome.action.setBadgeBackgroundColor({ color: badge === "!" ? "#c62828" : "#0b6355" });
+  await chrome.action.setBadgeText({ text: badge });
+  await (until ? chrome.alarms.create(FACE_ALARM, { when: until }) : chrome.alarms.clear(FACE_ALARM));
   // Vừa đủ hết mà bảng bên cạnh và trang Cài đặt đều đóng thì người dùng không thấy tick xanh, nên báo ra ngoài
   const { autoReady } = await chrome.storage.local.get<{ autoReady?: boolean }>("autoReady");
   if (autoReady === set) return;
   await chrome.storage.local.set({ autoReady: set });
-  if (set && autoReady === false && !(await pages()).some((p) => /\/(panel|settings)\.html/.test(p.documentUrl ?? ""))) tell("✓ Tự động backup đã sẵn sàng", daily?.next ? `Lần tới: ${new Date(daily.next).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.` : "Từ giờ tin mới được lưu theo lịch.", "backup");
+  if (set && autoReady === false && !(await pages()).some((p) => /\/(panel|settings)\.html/.test(p.documentUrl ?? ""))) tell("✓ Tự động backup đã sẵn sàng", daily?.next ? `Lần tới: ${clock(daily.next)}.` : "Từ giờ tin mới được lưu theo lịch.", "backup");
 }
 const repaint = () => void paint().catch(console.error);
+// Hết giờ của dấu xanh, hoặc tới lúc đổi số đếm ngược. Đợi ready vì nó mới biết có gì đang giữ tạm không
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === FACE_ALARM) void ready.then(repaint); });
 chrome.storage.local.onChanged.addListener((c) => { if (READY_KEYS.some((k) => k in c)) repaint(); });
 // Quyền kết nối tới kho S3
 chrome.permissions.onAdded.addListener(repaint);
