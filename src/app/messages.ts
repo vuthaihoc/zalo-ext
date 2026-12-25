@@ -35,8 +35,10 @@ export type ToBackground =
   /** Bỏ qua cuộc trò chuyện đang tải tin cũ */
   | { to: "bg"; type: "skip" }
   | { to: "bg"; type: "sync" }
-  /** wake: Zalo chưa mở thì tự mở ở tab nền */
-  | { to: "bg"; type: "connect"; wake?: boolean }
+  /** Zalo chưa mở thì được tự mở không. hidden: ở khung ẩn trong trang ngầm. tab: ở tab nền. soon: Zalo đang tải, đợi nó một lát */
+  | { to: "bg"; type: "connect"; hidden?: boolean; tab?: boolean; soon?: true }
+  /** Người dùng sắp mở Zalo trong side panel */
+  | { to: "bg"; type: "yield" }
   /** Một trang của extension sắp đóng: lúc không còn trang nào là lúc biết được quyền ghi có lâu dài không */
   | { to: "bg"; type: "closing" }
   /** Đóng hết trang của extension rồi mở lại trang cài đặt, để Chrome đưa ra lựa chọn "mỗi lần truy cập" */
@@ -52,7 +54,9 @@ export type ToBackground =
 /** close: đóng trang. show: trang Cài đặt đang mở thì chuyển sang mục này và trả lời true. saved: Live mode vừa ghi thêm vào cuộc nằm ở thư mục này; dir rỗng là vừa xong một gói, ảnh đại diện và cách xếp có thể đã đổi */
 export type ToPages = { to: "pages"; type: "close" } | { to: "pages"; type: "saved"; account: string; dir: string } | { to: "pages"; type: "words"; account: string; /** Tháng vừa có chữ để tìm */ month: string } | { to: "pages"; type: "show"; view: "place" | "backup" | "usage" };
 
-export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; version: string } | { to: "offscreen"; type: "move"; anyway?: true; log: boolean; version: string } | { to: "offscreen"; type: "copy"; force?: true; forget?: true; clean?: string; /** Chỉ xem phần vừa đổi */ near?: Near; log: boolean; version: string } | { to: "offscreen"; type: "words"; /** Mở lại từng gói ra xem */ check?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" | "copy-stop" | "copy-halt" | "words-stop" } | ToLive;
+export type ToOffscreen = { to: "offscreen"; type: "start"; kind: RunKind; only?: Only; reach?: Reach; settings: Settings; rules: Rules; closed: Record<string, string>; /** Tự chạy lại trong ngày đã có một lượt xong */ repeat: boolean; /** Lượt tự chạy: Zalo ẩn không được thì có mở ở tab nền không */ tab?: boolean; version: string } | { to: "offscreen"; type: "move"; anyway?: true; log: boolean; version: string } | { to: "offscreen"; type: "copy"; force?: true; forget?: true; clean?: string; /** Chỉ xem phần vừa đổi */ near?: Near; log: boolean; version: string } | { to: "offscreen"; type: "words"; /** Mở lại từng gói ra xem */ check?: true; log: boolean; version: string } | { to: "offscreen"; type: "stop" | "skip" | "copy-stop" | "copy-halt" | "words-stop" } | ToHidden | ToLive;
+/** Zalo ẩn. open, close: mở, đóng. zalo-out: đang ở trang đăng nhập, do bridge.ts báo. zalo-state: trả lời HiddenState. zalo-ask: trả lời Reply */
+export type ToHidden = { to: "offscreen"; type: "zalo-open" | "zalo-close" | "zalo-out" | "zalo-state" } | { to: "offscreen"; type: "zalo-ask"; cmd: Command; args: unknown };
 /** live: ghi một gói nhỏ, xong thì trả lời LiveReply. rest: hết theo dõi, dừng gói đang dở và ghi nốt nhật ký. running: có lượt backup hoặc chuyển kho đang chạy không. mirroring: có đang chép sang bản sao không. gathering: có đang lấy chữ của tin cũ không */
 export type ToLive = { to: "offscreen"; type: "live"; target: Target; account: Account; batch: Batch; settings: Settings; rules: Overrides; version: string } | { to: "offscreen"; type: "rest" | "running" | "mirroring" | "gathering" };
 export type LiveReply = BatchResult;

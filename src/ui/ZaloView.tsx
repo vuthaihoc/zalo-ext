@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { ToPanel } from "../app/messages.ts";
+import { send, type ToPanel } from "../app/messages.ts";
+import { Line } from "../zalo/line.ts";
 import { PANEL_PORT, ZALO_URL, type Reply } from "../zalo/protocol.ts";
 
 const tabs = () => chrome.tabs.query({ url: `${ZALO_URL}*` });
@@ -7,24 +8,14 @@ const tabs = () => chrome.tabs.query({ url: `${ZALO_URL}*` });
 /** Khung Zalo trong side panel không thuộc tab nào, nên service worker hỏi nó qua đây. */
 function usePanelBridge() {
   useEffect(() => {
-    let port: chrome.runtime.Port | null = null;
-    const waiting = new Map<number, (r: Reply | undefined) => void>();
-    let seq = 0;
-    const joined = (p: chrome.runtime.Port) => {
-      if (p.name !== PANEL_PORT) return;
-      port = p;
-      p.onMessage.addListener((m: { id: number; reply: Reply }) => { waiting.get(m.id)?.(m.reply); waiting.delete(m.id); });
-      p.onDisconnect.addListener(() => { if (port === p) port = null; waiting.forEach((done) => done(undefined)); waiting.clear(); });
-    };
+    const line = new Line(PANEL_PORT);
     const asked = (m: ToPanel, _s: chrome.runtime.MessageSender, reply: (r?: Reply) => void) => {
-      if (m?.to !== "panel" || !port) return;
-      waiting.set(++seq, reply);
-      port.postMessage({ id: seq, cmd: m.cmd, args: m.args });
+      if (m?.to !== "panel" || !line.on) return;
+      void line.ask(m.cmd, m.args).then(reply);
       return true;
     };
-    chrome.runtime.onConnect.addListener(joined);
     chrome.runtime.onMessage.addListener(asked);
-    return () => { chrome.runtime.onConnect.removeListener(joined); chrome.runtime.onMessage.removeListener(asked); };
+    return () => { line.close(); chrome.runtime.onMessage.removeListener(asked); };
   }, []);
 }
 
@@ -43,7 +34,7 @@ export function ZaloView() {
     return () => { chrome.tabs.onUpdated.removeListener(look); chrome.tabs.onRemoved.removeListener(look); };
   }, []);
 
-  const here = async () => { await chrome.tabs.remove((await tabs()).map((t) => t.id!)); setOpen(true); };
+  const here = async () => { await Promise.all([chrome.tabs.remove((await tabs()).map((t) => t.id!)), send({ to: "bg", type: "yield" }).catch(() => {})]); setOpen(true); };
   const go = async () => { if (tab?.id) { await chrome.tabs.update(tab.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true }); } };
 
   if (!open) return (

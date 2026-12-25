@@ -1,4 +1,4 @@
-/** Icon trên thanh công cụ nói gì: chấm đỏ, dấu xanh, đang chạy, có lỗi, đang đợi Zalo mở, hay còn bao lâu tới lượt sau. */
+/** Icon trên thanh công cụ nói gì: chấm đỏ, dấu xanh, đang chạy, có lỗi, chưa vào được Zalo, hay còn bao lâu tới lượt sau. */
 const MINUTE = 60_000;
 /** Dấu xanh hiện từng này sau khi backup xong, rồi nhường chỗ cho đếm ngược */
 const FRESH = 5 * MINUTE;
@@ -26,7 +26,7 @@ export interface FaceFacts {
   trouble: boolean;
   /** Tự động backup đang bật và đủ điều kiện chạy */
   auto: boolean;
-  /** Có lượt phải bỏ vì Zalo đang đóng, từ đó chưa backup được */
+  /** Có lượt không vào được Zalo, từ đó chưa backup được */
   missed: boolean;
   next?: number;
   /** Lượt gần nhất xong trọn vẹn lúc nào */

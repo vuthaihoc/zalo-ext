@@ -4,6 +4,7 @@ import type { ShiftReport } from "../engine/shift.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { answerToken } from "../storage/google.ts";
 import { loadCopy, loadHomes, loadPlace, placeOf } from "../storage/place.ts";
+import type { HiddenState } from "./hidden.ts";
 import { limitOf, ZALO_URL, type Command, type FromZalo, type Reply, type Target } from "../zalo/protocol.ts";
 import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
@@ -40,29 +41,31 @@ void (async () => {
 
 async function ask(target: Target, cmd: Command, args: unknown): Promise<Reply> {
   const limit = sleep(limitOf(cmd) + 5000).then((): Reply => ({ ok: false, code: "silent", error: "Zalo không trả lời. Hãy mở tab Zalo lên rồi chạy lại." }));
-  const call = target === "panel"
+  const call = target === "hidden"
+    ? toOffscreen<Reply | undefined>({ to: "offscreen", type: "zalo-ask", cmd, args })
+    : target === "panel"
     ? chrome.runtime.sendMessage<ToPanel, Reply | undefined>({ to: "panel", cmd, args })
     : chrome.tabs.sendMessage<unknown, Reply | undefined>(target, { to: "zalo", cmd, args }, { frameId: 0 });
   return Promise.race([call.catch(() => undefined).then((r): Reply => r ?? { ok: false, code: "no-zalo", error: "Mất kết nối với Zalo. Trang Zalo đã đóng hoặc vừa tải lại." }), limit]);
 }
 
 /** Kết nối, và nhớ kết quả cho danh sách việc còn thiếu. Zalo chỉ đang đóng thì không đổi gì. */
-async function connect(tries?: number, wake?: boolean): Promise<Connected> {
+async function connect(tries?: number, wake?: boolean, hidden?: boolean): Promise<Connected> {
   if (!(await agreed())) return NOT_AGREED;
-  const c = await findZalo(tries, wake);
+  const c = await findZalo(tries, wake, hidden);
   // Trang đang tải cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
   const ok = c.ok || (c.code === "login" && (await signedOut()) ? false : null);
   if (ok !== null && (await chrome.storage.local.get("zaloOk")).zaloOk !== ok) await chrome.storage.local.set({ zaloOk: ok });
   return c;
 }
-/** Tìm nơi Zalo đang mở và đã đăng nhập. Tab bị Chrome cho ngủ thì đánh thức. */
-async function findZalo(tries = 10, wake = true): Promise<Connected> {
+/** Tìm nơi Zalo đang mở và đã đăng nhập. Tab bị Chrome cho ngủ thì đánh thức. hidden: tính cả Zalo ẩn, chỉ dành cho lượt tự động. */
+async function findZalo(tries = 10, wake = true, hidden = false): Promise<Connected> {
   let reply: Reply = { ok: false, code: "no-zalo", error: "Zalo chưa mở. Hãy mở Zalo ở tab hoặc trong bảng này rồi chạy lại." };
   for (let i = 0; i < tries; i++) {
     if (i) await sleep(1000); // tab có đó nhưng đang tải
     const tabs = (await chrome.tabs.query({ url: ZALO_TABS })).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
     if (i === 0 && wake) for (const t of tabs) if (t.discarded && t.id) await chrome.tabs.reload(t.id);
-    for (const target of [...tabs.map((t) => t.id!), "panel" as const]) {
+    for (const target of [...tabs.map((t) => t.id!), "panel" as const, ...(hidden ? ["hidden" as const] : [])]) {
       const r = await ask(target, "account", {});
       if (r.ok) return { ok: true, value: { target, account: r.value as { id: string; name: string } } };
       if (r.code !== "no-zalo") reply = r; // lý do cụ thể hơn
@@ -74,32 +77,61 @@ async function findZalo(tries = 10, wake = true): Promise<Connected> {
 }
 
 const loaded = async (tabId: number) => { for (let i = 0; i < 60 && (await chrome.tabs.get(tabId)).status !== "complete"; i++) await sleep(500); };
-const signedOut = async () => (await chrome.tabs.query({ url: "https://id.zalo.me/*" })).length > 0;
+const signedOut = async () => (await chrome.tabs.query({ url: "https://id.zalo.me/*" })).length > 0 || (await hiddenState()) === "out";
+const hiddenState = async (): Promise<HiddenState> => ((await hasOffscreen()) ? toOffscreen<HiddenState>({ to: "offscreen", type: "zalo-state" }).catch(() => "none" as const) : "none");
 
 /** Tab Zalo dùng trong lượt đang chạy. opened: do ta mở nên xong thì đóng. Nằm trong storage.session vì service worker hay bị tắt */
 interface ZaloTab { id: number; opened: boolean; windowId?: number }
 
-/** Zalo vừa mở: đợi nó tải xong, tối đa một phút. */
-async function connectSoon(): Promise<Connected> {
-  for (const end = Date.now() + 60_000; ;) {
-    const c = await connect();
+/** Zalo vừa mở: đợi nó tải xong. */
+async function connectSoon(limit = 60_000, hidden = false): Promise<Connected> {
+  for (const end = Date.now() + limit; ;) {
+    const c = await connect(undefined, undefined, hidden);
     // Trang tải chậm cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
-    if (c.ok || Date.now() > end || (c.code === "login" && (await signedOut()))) return c;
+    if (c.ok || Date.now() > end || (c.code === "login" && (await signedOut())) || (hidden && (await hiddenState()) === "dead")) return c;
     await sleep(2000);
   }
 }
 
-/** Cho lượt tự chạy: Zalo chưa mở thì mở ở tab nền, và không để Chrome giải phóng tab giữa chừng. */
-async function connectOrOpen(): Promise<Connected> {
+// Zalo chỉ nhận tin ở một nơi mỗi lúc, nên người dùng vừa mở Zalo là Zalo ẩn phải đóng ngay, trước khi trang của họ kịp chạy
+const intrude = (_: number, change: { status?: string }, tab: chrome.tabs.Tab) => { if (change.status === "loading" && tab.url?.startsWith(ZALO_URL)) void leaveHidden(); };
+let beat: ReturnType<typeof setInterval> | undefined;
+function unguard() { clearInterval(beat); chrome.tabs.onUpdated.removeListener(intrude); }
+async function leaveHidden() {
+  unguard();
+  if (await hasOffscreen()) await toOffscreen({ to: "offscreen", type: "zalo-close" }).catch(() => {});
+}
+/** Mở Zalo ẩn trong trang ngầm, xem hidden.ts. Không vào được thì đóng lại, và nói rõ là do chưa đăng nhập hay do thứ khác. */
+async function openHidden(): Promise<Connected> {
+  unguard();
+  chrome.tabs.onUpdated.addListener(intrude); // chỉ nghe trong lúc này, vì nghe suốt thì trang nào tải cũng đánh thức service worker
+  beat = setInterval(() => void running().then((on) => { if (!on) void leaveHidden(); }), 20_000); // giữ service worker thức để nghe
+  await toOffscreen({ to: "offscreen", type: "zalo-open" });
+  const c = await connectSoon(45_000, true);
+  if (c.ok) return c;
+  const out = c.code === "login" && (await signedOut());
+  await leaveHidden();
+  return out ? c : { ok: false, code: "no-zalo", error: "Chưa vào được Zalo. Hãy mở Zalo rồi chạy lại." };
+}
+
+/** Cho lượt tự chạy: Zalo chưa mở thì mở ẩn, không được thì mở ở tab nền. */
+async function connectOrOpen({ hidden, tab }: { hidden?: boolean; tab?: boolean }): Promise<Connected> {
   let c = await connect();
   let mine: ZaloTab | null = null;
-  if (!c.ok && c.code === "no-zalo") {
+  const closed = () => !c.ok && c.code === "no-zalo";
+  // Có tab Zalo mà không trả lời thì đừng mở thêm một Zalo nữa cạnh nó
+  if (hidden && closed() && !(await chrome.tabs.query({ url: ZALO_TABS })).length) c = await openHidden();
+  if (tab && closed()) {
     if ((await chrome.windows.getAll({ windowTypes: ["normal"] })).length) mine = { id: (await chrome.tabs.create({ url: ZALO_URL, active: false })).id!, opened: true };
     else { const w = await chrome.windows.create({ url: ZALO_URL, state: "minimized" }); mine = { id: w!.tabs![0]!.id!, opened: true, windowId: w!.id }; }
     await chrome.storage.session.set({ zaloTab: mine });
     await loaded(mine.id);
     c = await connectSoon();
   }
+  return hold(c, mine);
+}
+/** Không để Chrome giải phóng tab Zalo giữa lượt. */
+async function hold(c: Connected, mine: ZaloTab | null = null): Promise<Connected> {
   if (c.ok && typeof c.value.target === "number") {
     const id = c.value.target;
     await chrome.tabs.update(id, { autoDiscardable: false });
@@ -139,7 +171,7 @@ async function open(accountId: string, key: string): Promise<Opened> {
   if (!c.ok) return c;
   const { target, account } = c.value;
   if (account.id !== accountId) return { ok: false, code: "account", error: `Zalo đang đăng nhập tài khoản khác (${account.name}).` };
-  if (target !== "panel") {
+  if (typeof target === "number") {
     const tab = await chrome.tabs.update(target, { active: true });
     if (tab) await chrome.windows.update(tab.windowId, { focused: true });
   }
@@ -153,7 +185,7 @@ async function open(accountId: string, key: string): Promise<Opened> {
 let trouble = false;
 const FACE_ALARM = "face";
 let painting: Promise<unknown> = Promise.resolve();
-/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Dấu …: đang chạy. Dấu ! đỏ: lượt vừa rồi có lỗi. Dấu ! cam: tới lượt mà Zalo chưa mở. 2h, 20p: còn bao lâu tới lượt sau. */
+/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Dấu …: đang chạy. Dấu ! đỏ: lượt vừa rồi có lỗi. Dấu ! cam: tới lượt mà chưa vào được Zalo. 2h, 20p: còn bao lâu tới lượt sau. */
 const paint = (t = trouble) => {
   trouble = t;
   return (painting = painting.catch(() => {}).then(draw));
@@ -163,7 +195,7 @@ async function draw() {
   const okAt = lastRun?.outcome === "done" && !lastRun.errors.length ? Date.parse(lastRun.finishedAt) : undefined, clock = (at: number) => new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
   const { icon, badge, waiting, until } = faceOf({ now: Date.now(), job: !!job, dot, trouble, auto: set, missed: !!daily?.missed, next: daily?.next, okAt });
   await chrome.action.setIcon({ path: { 16: `icons/icon-16${icon}.png`, 32: `icons/icon-32${icon}.png` } });
-  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : waiting ? `ZaloKeep Pro: chưa backup được từ ${clock(daily!.missed!)} vì Zalo chưa mở. Mở Zalo là tự backup ngay` : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
+  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : waiting ? `ZaloKeep Pro: chưa backup được từ ${clock(daily!.missed!)} vì chưa vào được Zalo. Mở Zalo là tự backup ngay` : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
   await chrome.action.setBadgeBackgroundColor({ color: waiting ? "#a85400" : badge === "!" ? "#c62828" : "#0b6355" });
   await chrome.action.setBadgeText({ text: badge });
   await (until ? chrome.alarms.create(FACE_ALARM, { when: until }) : chrome.alarms.clear(FACE_ALARM));
@@ -189,7 +221,7 @@ const toOffscreen = <T = unknown>(m: ToOffscreen) => chrome.runtime.sendMessage<
 let door: Promise<unknown> = Promise.resolve();
 const atDoor = <T>(fn: () => Promise<T>): Promise<T> => { const p = door.catch(() => {}).then(fn); door = p; return p; };
 const openOffscreen = () => atDoor(async () => {
-  if (!(await hasOffscreen())) await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS" as chrome.offscreen.Reason], justification: "Tải ảnh và ghi file backup vào thư mục đã chọn" });
+  if (!(await hasOffscreen())) await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["BLOBS", "IFRAME_SCRIPTING"] as chrome.offscreen.Reason[], justification: "Tải ảnh, ghi file backup vào nơi đã chọn, và chạy Zalo Web ẩn cho lượt tự động khi Zalo đang đóng" });
 });
 /** Đóng khi không còn ai cần tới. Gói live còn dở thì cho nó dừng và ghi nốt nhật ký trước */
 const closeOffscreen = () => atDoor(async () => {
@@ -217,18 +249,22 @@ async function launch(job: Job, message: ToOffscreen) {
 async function start(kind: RunKind, only?: Only, reach?: Reach) {
   if (!(await agreed()) || (await busy())) return;
   const { settings, rules, daily } = await chrome.storage.local.get<{ settings?: unknown; rules?: Rules; daily?: DailyState }>(["settings", "rules", "daily"]);
-  const startedAt = Date.now(), all = readSettings(settings);
+  const startedAt = Date.now(), all = readSettings(settings), tab = kind === "daily" && (!all.daily.every || mayOpen(startedAt, daily ?? {}));
   if (kind === "daily") {
     // Ghi trước khi chạy, để lượt bị ngắt đột ngột cũng tính là một lần thử
     const day = localDay(startedAt), n = daily?.tries?.day === day ? daily.tries.n : 0;
-    await change({ tries: { day, n: n + 1, at: startedAt }, missed: undefined });
+    await change({ tries: { day, n: n + 1, at: startedAt } });
   }
   if (kind === "all" && reach && !only) await chrome.storage.local.set({ all: { reach, startedAt, done: 0, total: 0, complete: false } satisfies AllState });
-  await launch({ kind, only, startedAt, progress: null }, { to: "offscreen", type: "start", kind, only, reach, settings: all, rules: rules ?? {}, closed: daily?.closed ?? {}, repeat: kind === "daily" && all.daily.every > 0 && daily?.doneOn === localDay(startedAt), version: VERSION });
+  await launch({ kind, only, startedAt, progress: null }, { to: "offscreen", type: "start", kind, only, reach, settings: all, rules: rules ?? {}, closed: daily?.closed ?? {}, repeat: kind === "daily" && all.daily.every > 0 && daily?.doneOn === localDay(startedAt), tab, version: VERSION });
 }
 const begin = (kind: RunKind, only?: Only, reach?: Reach) => lock(() => start(kind, only, reach));
 
 async function finished(run: LastRun, held: Held | null) {
+  if (run.kind === "daily" && run.outcome === "failed" && run.error?.code === "no-zalo" && (await lapse(Date.parse(run.startedAt)))) {
+    await chrome.storage.local.set({ held });
+    return wrapUp(!!held);
+  }
   await chrome.storage.local.set({ lastRun: run, held });
   if (run.kind === "daily") await finishedDaily(run);
   else if (run.outcome === "done" && !run.only) await change({ missed: undefined }); // người dùng đã tự bấm backup
@@ -240,6 +276,7 @@ async function finished(run: LastRun, held: Held | null) {
   if (run.outcome !== "failed" && !held && copyAfterRun(Date.now(), (await copyState()) ?? {})) await startCopy();
 }
 async function wrapUp(trouble: boolean) {
+  unguard();
   await setJob(null);
   await paint(trouble);
   await closeOffscreen();
@@ -434,7 +471,7 @@ async function finishedDaily(run: LastRun) {
   const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily");
   const { notifyDone } = await dailySettings();
   if (run.outcome === "failed") {
-    await change({ problem: run.error?.message, told: today });
+    await change({ problem: run.error?.message, told: today, missed: undefined });
     if (daily?.told !== today) tell("Tự động backup chưa chạy được", run.error?.message ?? "", run.error && ["no-zalo", "login", "silent"].includes(run.error.code) ? "zalo" : "settings");
     return;
   }
@@ -442,9 +479,19 @@ async function finishedDaily(run: LastRun) {
   const complete = run.outcome === "done" && !run.errors.length;
   const id = run.account.id, before = daily?.ran?.[id];
   // Lượt sau trong cùng một ngày không chốt thêm gì, để đoạn nào cũng được đọc ở hai ngày khác nhau
-  await change({ doneOn: today, problem: undefined, ...(run.held && { told: today }), ...(complete && before !== run.day && { closed: { ...daily?.closed, [id]: closeDay(run.day, before) }, ran: { ...daily?.ran, [id]: run.day } }) });
+  await change({ doneOn: today, problem: undefined, missed: undefined, ...(run.held && { told: today }), ...(complete && before !== run.day && { closed: { ...daily?.closed, [id]: closeDay(run.day, before) }, ran: { ...daily?.ran, [id]: run.day } }) });
   if (run.held) { if (daily?.told !== today) tell("Chưa ghi được vào nơi lưu backup", `${run.held} Tin và ảnh đang được giữ tạm. Bấm để xử lý.`, "settings"); }
   else if (notifyDone && run.outcome === "done" && (run.totals.newMessages || run.totals.images || run.totals.files)) tell("Đã backup Zalo", `${run.totals.newMessages} tin mới, ${run.totals.images} ảnh, ${run.totals.files} tệp.`, "settings");
+}
+
+/** Hôm nay đã backup được rồi mà lượt lặp lại này không vào được Zalo: không tính là lỗi, nhưng phải cho người dùng biết. Zalo mở lại thì catchUp chạy bù. */
+async function lapse(at: number) {
+  const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily");
+  if (daily?.doneOn !== localDay(at) || !(await dailySettings()).every) return false;
+  const { part, nudge } = miss(at, daily);
+  await change(part);
+  if (nudge) tell("Chưa backup được vì chưa vào được Zalo", "Mở Zalo thì ZaloKeep Pro tự backup ngay. Bấm vào đây để mở.", "zalo");
+  return true;
 }
 
 /** Bấm vào thông báo thì mở đúng nơi cần xử lý. */
@@ -455,20 +502,8 @@ chrome.notifications.onClicked.addListener(async (id) => {
 });
 
 async function fire() {
-  const { on, every } = await dailySettings();
-  if (!on || !(await agreed())) return;
+  if (!(await dailySettings()).on || !(await agreed())) return;
   await ready;
-  const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily"), now = Date.now();
-  if (every && !mayOpen(now, daily ?? {})) {
-    const c = await connect();
-    // Zalo đang đóng: không tính là lỗi, nhưng phải cho người dùng biết là chưa backup được. Zalo mở lại thì catchUp chạy bù
-    if (!c.ok && c.code === "no-zalo") {
-      const { part, nudge } = miss(now, daily ?? {});
-      await change(part);
-      if (nudge) tell("Chưa backup được vì Zalo chưa mở", "Mở Zalo thì ZaloKeep Pro tự backup ngay. Bấm vào đây để mở.", "zalo");
-      return plan();
-    }
-  }
   await begin("daily");
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void fire().catch(console.error); });
@@ -578,7 +613,7 @@ async function reopen() {
 
 chrome.runtime.onMessage.addListener((m: ToBackground | FromZalo, sender, reply) => {
   if (m?.to !== "bg") return;
-  if (m.type === "here") { if (sender.url?.startsWith(ZALO_URL)) void catchUp().catch(console.error); return; }
+  if (m.type === "here") { if (sender.url?.startsWith(ZALO_URL)) void leaveHidden().then(catchUp).catch(console.error); return; }
   if (!sender.url?.startsWith(chrome.runtime.getURL(""))) return; // còn lại chỉ nghe trang của mình, không nghe phần chạy trong trang Zalo
   const run = (): Promise<unknown> => {
     switch (m.type) {
@@ -597,7 +632,8 @@ chrome.runtime.onMessage.addListener((m: ToBackground | FromZalo, sender, reply)
       case "worded": return worded(m.report);
       case "stop": case "skip": return toOffscreen({ to: "offscreen", type: m.type });
       case "sync": return sync().then(plan).then(planCopy);
-      case "connect": return m.wake ? connectOrOpen() : connect();
+      case "connect": return m.soon ? connectSoon().then((c) => hold(c)) : m.hidden || m.tab ? connectOrOpen(m) : connect();
+      case "yield": return leaveHidden();
       case "closing": return probe();
       case "reopen": return reopen();
       case "zalo": return ask(m.target, m.cmd, m.args);

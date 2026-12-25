@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.23.1:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.23.1. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.24.0:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.24.0. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -232,6 +232,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Quản lý nơi lưu theo kết nối (0.21.0): nối trước, chọn kho chính hay bản sao sau, chép giữa hai nơi bất kỳ, gộp khi nơi mới đã có backup. `src/storage/place.ts`, `src/app/roles.ts`, `src/engine/shift.ts`, `src/engine/join.ts`, `src/ui/ConnCard.tsx`. Cài đặt của bản cũ tự chuyển sang. Thiết kế ở [docs/ket-noi.md](docs/ket-noi.md). Chưa thử với Google Drive thật và S3 thật.
 - [x] Chuỗi xác thực cho S3 và Google Drive; icon có dấu xanh khi vừa backup xong rồi đếm ngược tới lượt sau (0.23.0).
 - [x] Tới lượt tự động mà Zalo đang đóng thì báo chưa backup được, mở Zalo là chạy bù (0.23.1).
+- [x] Lượt tự động chạy Zalo Web ẩn trong trang ngầm khi Zalo đang đóng, nhường ngay khi người dùng mở Zalo (0.24.0). **Chờ thử với tài khoản thật.**
 - [ ] Nhiều bản sao cùng lúc: để sau, khi thấy cần.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
@@ -416,5 +417,6 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 1. Xem báo cáo của lượt "Backup tất cả" đầu tiên trên tài khoản thật.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
-4. Đưa 0.23.1 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
-5. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.
+4. Thử Zalo ẩn với tài khoản thật: đóng Zalo, đợi một lượt tự động, rồi mở Zalo giữa một lượt khác.
+5. Đưa 0.24.0 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
+6. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.

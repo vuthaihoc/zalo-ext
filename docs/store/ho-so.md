@@ -93,7 +93,7 @@ The search index of the user's backup and any messages or photos waiting to be w
 `offscreen`
 
 ```text
-A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. It also copies the backup between the storage locations the user has connected. While the user has the Library page open, it also saves new messages as they arrive; it is closed when the Library is closed or this option is switched off.
+A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. It also copies the backup between the storage locations the user has connected. When a backup scheduled by the user is due and Zalo Web is not open, the document loads chat.zalo.me in a frame, using the user's existing sign-in, and removes it when that backup ends. While the user has the Library page open, it also saves new messages as they arrive; it is closed when the Library is closed or this option is switched off.
 ```
 
 `scripting`

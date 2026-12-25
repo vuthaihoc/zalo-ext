@@ -40,9 +40,11 @@ export type Command = keyof Commands;
 export const limitOf = (cmd: string) => (cmd === "older" ? 90_000 : 20_000);
 export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; code: ErrorCode | "retry"; error: string };
 
-/** Nơi Zalo đang mở: số của tab, hoặc khung nhúng trong side panel. */
-export type Target = number | "panel";
+/** Nơi Zalo đang mở: số của tab, khung nhúng trong side panel, hoặc khung ẩn trong trang ngầm. */
+export type Target = number | "panel" | "hidden";
 export const PANEL_PORT = "zalo-panel";
+/** Tên của khung Zalo ẩn trong trang ngầm, và của đường dây nó nối ra, xem app/hidden.ts */
+export const HIDDEN = "zalokeep-hidden";
 /** Câu duy nhất phần chạy trong trang Zalo được tự nói với service worker: Zalo vừa mở */
 export interface FromZalo { to: "bg"; type: "here" }
 /** Nói chuyện giữa trang Zalo và khung xem tin cũ nằm trong nó. Mỗi khung một mã riêng, trang Zalo không biết mã này. */

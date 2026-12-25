@@ -18,7 +18,7 @@ beforeEach(async () => {
   vi.stubGlobal("document", page);
   vi.stubGlobal("location", { ancestorOrigins: [] });
   vi.stubGlobal("chrome", {
-    runtime: { sendMessage: async (m: unknown) => { told.push(m); }, onMessage: { addListener: (hear: (m: unknown, s: unknown, reply: (r: Reply) => void) => void) => { fromTab = (cmd, args) => new Promise((r) => hear({ to: "zalo", cmd, args }, {}, r)); } } },
+    runtime: { getURL: (p: string) => `chrome-extension://abc/${p}`, sendMessage: async (m: unknown) => { told.push(m); }, onMessage: { addListener: (hear: (m: unknown, s: unknown, reply: (r: Reply) => void) => void) => { fromTab = (cmd, args) => new Promise((r) => hear({ to: "zalo", cmd, args }, {}, r)); } } },
     storage: { local: { get: async (key: string) => { if (broken) throw new Error("Extension context invalidated."); return { [key]: stored[key] }; } } },
   });
   vi.resetModules();

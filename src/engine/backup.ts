@@ -35,10 +35,12 @@ export async function backup(given: Deps, kind: RunKind = "today", { sinceOf = (
   const root = `${account.id}/`;
   const started = now();
 
-  let archive = await readJson<ArchiveInfo>(store, `${root}backup.json`);
+  // Dùng kho vẫn mở sau khi bấm Dừng: bấm Dừng trước cả lúc này thì vẫn là dừng, không phải lỗi
+  const calm = deps.closing ?? store;
+  let archive = await readJson<ArchiveInfo>(calm, `${root}backup.json`);
   if (!archive) {
     archive = { schema: "khochat/archive@1", accountId: account.id, timezone: TIMEZONE, createdAt: isoLocal(started, TIMEZONE) };
-    await writeJson(store, `${root}backup.json`, archive);
+    await writeJson(calm, `${root}backup.json`, archive);
   }
   const tz = archive.timezone;
   const day = dayOf(started, tz);

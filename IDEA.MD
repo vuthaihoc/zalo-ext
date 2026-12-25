@@ -68,6 +68,8 @@ Kết quả đọc mã JavaScript công khai của `chat.zalo.me` (bản 21/12/2
 
 **Không gọi thẳng API Zalo bằng cookie/IMEI.** zca-js cảnh báo cách này có thể khiến tài khoản bị khoá. Cuộn trong trang vẫn có rủi ro nhưng thấp hơn, nên phải giãn nhịp và dừng ngay khi có dấu hiệu lạ.
 
+Đã xét lại ngày 25/12/2026 với [ctdozlite](https://github.com/ctdoteam1110/ctdozlite), một client thay hẳn Zalo PC: vẫn không tách phần API ra để hỏi tin mới. Theo tài liệu của dự án đó, chỉ nhóm và Cloud có API đọc lại tin cũ; chat cá nhân thì phải đang kết nối hoặc đồng bộ từ điện thoại. Muốn backup mà không phải mở Zalo thì chạy Zalo Web ẩn, xem 4.3.
+
 ---
 
 ## 4. Tính năng
@@ -111,15 +113,18 @@ Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh ră
 ### 4.3 Tự động backup
 
 - Chọn **mỗi ngày một lần** vào một giờ, hoặc **lặp lại** sau 30 phút, 1, 2, 3, 6 hay 12 giờ, tính từ lúc bắt đầu lượt trước.
-- Khi lặp lại, chỉ lượt đầu trong ngày được tự mở Zalo. Các lượt sau thấy Zalo đóng thì bỏ qua, không báo lỗi. Báo cáo và nhật ký của chúng đặt tên theo giờ trong ngày (`repeat-1330-daily`), hôm sau ghi đè, nên không quá 48 file mỗi loại.
+- Khi lặp lại, báo cáo và nhật ký của các lượt sau lượt đầu trong ngày đặt tên theo giờ trong ngày (`repeat-1330-daily`), hôm sau ghi đè, nên không quá 48 file mỗi loại.
 - Mỗi lần chạy lấy **hôm nay và bảy ngày trước đó**. Những ngày đã qua được chốt sổ (`closed: true`), hôm nay là bản tạm. Đọc lại cả tuần vì tin có thể về máy muộn, khi máy vừa ngủ dậy hoặc vừa có mạng lại.
 - Nếu máy tắt vài ngày, lần chạy kế tiếp tự nới phạm vi **từ ngày chốt gần nhất đến hôm nay**. Quãng đó được đọc ở hai lượt khác ngày rồi mới chốt.
 - Lịch mỗi ngày mặc định 09:00, đổi được. Chrome tắt đúng giờ đó thì chạy bù khi mở lại.
-- Zalo chưa mở: tự mở một tab nền (mặc định) hoặc chỉ gửi thông báo nhắc.
+- **Zalo đang đóng thì chạy Zalo Web ẩn** (0.24.0): trang ngầm nhúng `chat.zalo.me` như side panel đang làm, nên dùng chung đăng nhập và dữ liệu với Zalo ở tab, đọc tin vẫn bằng cách cũ. Xong lượt thì gỡ khung ngay. Chỉ dành cho lượt tự động.
+  - Zalo chỉ nhận tin ở một nơi mỗi lúc. Người dùng mở Zalo ở tab hay trong side panel thì khung ẩn bị gỡ ngay khi trang của họ bắt đầu tải, phần còn lại của lượt hỏi Zalo của họ. Có tab Zalo sẵn thì không bao giờ mở khung ẩn.
+  - Khung ẩn không vào được Zalo: lượt đầu trong ngày thử lại bằng tab nền; các lượt lặp lại thì không, vì cứ vài phút lại bật một tab sẽ rất phiền.
+  - Đo ở Chrome 157 trên Linux, 25/12/2026. Trang giả trong khung ẩn thấy cùng IndexedDB, localStorage và cookie với tab, đồng hồ không bị làm chậm, `visibilityState` là `visible`. Trang `chat.zalo.me` thật, chưa đăng nhập, tải được trong khung và sang trang đăng nhập sau khoảng 6 giây. **Chưa thử với tài khoản thật.**
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
 - **Chưa sẵn sàng thì báo rõ.** Icon trên thanh công cụ có chấm đỏ; mục Backup liệt kê từng việc, việc nào xong có tick xanh, việc nào thiếu có cách làm và nút bấm (danh sách ở dưới).
 - **Đang ổn thì cũng cho biết** (0.23.0): icon có dấu xanh 5 phút sau khi backup xong trọn vẹn, rồi đếm ngược tới lượt sau (`2h`, `20p`). Trong giờ cuối số đổi 5 phút một lần, 10 phút cuối mới từng phút, để khỏi đánh thức service worker suốt ngày.
-- **Tới lượt mà Zalo đang đóng** (0.23.1): khi chạy lặp lại, lượt đầu trong ngày tự mở Zalo, các lượt sau thì không, vì cứ vài phút lại bật một tab sẽ rất phiền. Trước đây các lượt sau bị bỏ trong im lặng rồi đếm lại. Giờ icon hiện dấu `!` màu cam, mục Backup nói đã lỡ từ lúc nào kèm nút mở Zalo, và mỗi ngày có tối đa một thông báo. Zalo vừa mở, ở tab hay trong bảng bên cạnh, thì lượt đó chạy bù ngay.
+- **Lượt lặp lại không vào được Zalo** thì không im lặng đếm lại như trước (0.23.1): icon hiện dấu `!` màu cam, mục Backup nói đã lỡ từ lúc nào kèm nút mở Zalo, và mỗi ngày có tối đa một thông báo. Zalo vừa mở, ở tab hay trong side panel, thì lượt đó chạy bù ngay.
 - Những việc phải đủ:
   1. Đã chọn nơi lưu.
   2. Ghi được khi không mở trang nào của extension. Với thư mục, phải là "Cho phép mỗi lần truy cập". Với S3, Chrome phải cho kết nối tới máy chủ của kho.
@@ -739,7 +744,7 @@ Mã hoá kho bằng mật khẩu riêng: có từ 0.17.0 cho S3 và Google Drive
 | `storage`, `unlimitedStorage` | Cài đặt, hàng đợi, chỉ mục |
 | `alarms`, `notifications` | Backup hàng ngày, báo lỗi |
 | `contextMenus` | Dòng phiên bản trong menu chuột phải của icon |
-| `offscreen` | Xử lý ảnh, tải lên |
+| `offscreen` | Xử lý ảnh, tải lên, chạy Zalo Web ẩn cho lượt tự động |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | Host `*.zalo.me`, `*.zaloapp.com`, `*.zdn.vn`, `*.zadn.vn` và các CDN file của Zalo | Đọc trang, tải media |
 | `identity` | Đăng nhập Google khi người dùng chọn kho Drive. Không cần quyền host: Google cho extension gọi thẳng |

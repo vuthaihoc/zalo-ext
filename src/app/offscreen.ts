@@ -20,14 +20,29 @@ import { assign, bookOf, loadHomes, loadPlace, placeOf, savePlan, type Conn, typ
 import { removeMedia } from "../storage/remove.ts";
 import type { Store } from "../storage/store.ts";
 import type { Command, Commands, Reply, Target } from "../zalo/protocol.ts";
+import { HiddenZalo, type HiddenState } from "./hidden.ts";
 import type { BatchResult } from "./live.ts";
 import { mayStay } from "./roles.ts";
 import { send, VERSION, type Connected, type Copying, type Job, type LastRun, type LiveReply, type ToOffscreen, type ToPages, type Wording } from "./messages.ts";
 
+/** Zalo ẩn đang mở trong trang này, xem hidden.ts */
+let hidden: HiddenZalo | null = null;
+/** Người dùng mở Zalo giữa lượt nên Zalo ẩn phải nhường: phần còn lại của lượt hỏi Zalo của họ */
+let heir: Promise<Connected | null> | null = null;
+function leave() { hidden?.close(); hidden = null; }
+async function askHidden(cmd: Command, args: unknown): Promise<Reply | null> {
+  const mine = hidden, r = await mine?.ask(cmd, args);
+  if (r?.ok || (mine && mine === hidden)) return r ?? null;
+  const c = await (heir ??= send<Connected | null>({ to: "bg", type: "connect", soon: true }).catch(() => null));
+  if (!c?.ok) { heir = null; return c; }
+  return askAt(c.value.target, cmd, args);
+}
+const askAt = (target: Target, cmd: Command, args: unknown): Promise<Reply | null> => send<Reply | null>({ to: "bg", type: "zalo", target, cmd, args }).catch(() => null);
+
 async function call<C extends Command>(target: Target, cmd: C, args: Commands[C]["args"]): Promise<Commands[C]["value"]> {
   // Service worker bị tắt giữa chừng thì không có câu trả lời; mọi lệnh đều chỉ đọc nên cứ hỏi lại
   let reply: Reply | null | undefined;
-  for (let i = 0; i < 3 && (!reply || (!reply.ok && reply.code === "retry")); i++) reply = await send<Reply | null>({ to: "bg", type: "zalo", target, cmd, args }).catch(() => null);
+  for (let i = 0; i < 3 && (!reply || (!reply.ok && reply.code === "retry")); i++) reply = await (target === "hidden" ? askHidden(cmd, args) : askAt(target, cmd, args));
   if (!reply) throw new AppError("other", "Extension không phản hồi. Hãy thử lại.");
   if (reply.ok) return reply.value as Commands[C]["value"];
   if (reply.code === "retry") throw new Error(reply.error); // chỉ hỏng cuộc trò chuyện này
@@ -101,7 +116,7 @@ async function stickersSeen(store: Store, accountId: string) {
   return [...out];
 }
 
-async function run({ kind, only, reach, settings, rules, closed, repeat, version }: Extract<ToOffscreen, { type: "start" }>) {
+async function run({ kind, only, reach, settings, rules, closed, repeat, tab, version }: Extract<ToOffscreen, { type: "start" }>) {
   const abort = new AbortController();
   const job: Job = { kind, only, startedAt: Date.now(), progress: null };
   current = { job, abort };
@@ -132,13 +147,13 @@ async function run({ kind, only, reach, settings, rules, closed, repeat, version
 
     if (!trouble && (await outbox.keys()).length) log("flush", await flush({ held: outbox, store, markdown: settings.markdown, now: Date.now, signal: abort.signal, log }));
 
-    const c = await send<Connected | null>({ to: "bg", type: "connect", wake: kind === "daily" || kind === "all" });
+    const c = await send<Connected | null>({ to: "bg", type: "connect", hidden: kind === "daily", tab: kind === "all" || (kind === "daily" && tab) });
     if (!c) throw new AppError("other", "Extension không phản hồi. Hãy thử lại.");
     if (!c.ok) throw new AppError(c.code === "retry" ? "silent" : c.code, c.error);
     const { target, account } = c.value;
     const accountId = account.id;
     const health = await call(target, "health", {}).catch((e): Record<string, unknown> => ({ error: messageOf(e) }));
-    log("connected", { customised: Object.keys(rules[accountId] ?? {}).length, where: target === "panel" ? "panel" : "tab", zalo: health });
+    log("connected", { customised: Object.keys(rules[accountId] ?? {}).length, where: typeof target === "number" ? "tab" : target, zalo: health });
     if (kind === "daily" || kind === "all") { await settle(target, accountId, abort.signal); log("settled"); }
 
     const zalo = zaloOf(target, account), limits = kind === "daily" ? lighter(settings) : settings;
@@ -308,7 +323,7 @@ function startWords(m: Extract<ToOffscreen, { type: "words" }>) {
 
 async function haltLive() { live?.abort.abort(); wake(); await live?.done; }
 /** Xong lượt thì sẵn sàng nhận lượt sau: Live mode giữ trang này mở. Phải gọi trước khi báo xong. */
-function free() { current = null; taken = false; skipped = -1; }
+function free() { leave(); heir = null; current = null; taken = false; skipped = -1; }
 async function begin(fn: () => Promise<void>) {
   if (taken) return;
   taken = true;
@@ -378,6 +393,11 @@ chrome.runtime.onMessage.addListener((m: ToOffscreen, _sender, reply) => {
   if (m.type === "running") { reply(taken); return; }
   if (m.type === "mirroring") { reply(!!copying); return; }
   if (m.type === "gathering") { reply(!!gathering); return; }
+  if (m.type === "zalo-open") hidden ??= new HiddenZalo();
+  if (m.type === "zalo-close") leave();
+  if (m.type === "zalo-out") hidden?.signedOut();
+  if (m.type === "zalo-state") { reply((hidden?.state ?? "none") satisfies HiddenState); return; }
+  if (m.type === "zalo-ask") { void (hidden?.ask(m.cmd, m.args) ?? Promise.resolve(undefined)).then(reply); return true; }
   if (m.type === "copy-halt") { void haltCopy().then(() => reply(true), () => reply(false)); return true; }
   if (m.type === "copy") startCopy(m);
   if (m.type === "copy-stop" && copying) { copying.state.stopping = true; copying.abort.abort(); void send({ to: "bg", type: "copying", copying: copying.state }).catch(() => {}); }

@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 25/12/2026. Áp dụng từ bản 0.23.0.
+Cập nhật: 25/12/2026. Áp dụng từ bản 0.24.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -72,7 +72,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 | `identity` | Đăng nhập Google, chỉ khi bạn chọn lưu lên Google Drive |
 | `storage`, `unlimitedStorage` | Cài đặt, mục lục, phần giữ tạm |
 | `sidePanel` | Hiện extension ở bảng bên cạnh |
-| `offscreen` | Chạy sao lưu ở nền, và lưu tin mới khi Thư viện đang mở |
+| `offscreen` | Chạy sao lưu ở nền, chạy Zalo Web ẩn khi tới giờ tự động mà Zalo đang đóng, và lưu tin mới khi Thư viện đang mở |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | `alarms` | Tự động backup theo lịch bạn đặt, và chép sang bản sao thứ hai mỗi ngày |
 | `notifications` | Báo kết quả và lỗi; không hiện nội dung tin nhắn |
@@ -104,7 +104,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 25 December 2026. Applies from version 0.23.0.
+Last updated: 25 December 2026. Applies from version 0.24.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -174,7 +174,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 | `identity` | Signing in to Google, only if you choose to store backups on Google Drive |
 | `storage`, `unlimitedStorage` | Settings, index, temporarily held data |
 | `sidePanel` | Showing the extension in the side panel |
-| `offscreen` | Running backups in the background, and saving new messages while the Library is open |
+| `offscreen` | Running backups in the background, running Zalo Web hidden when a scheduled backup is due and Zalo is closed, and saving new messages while the Library is open |
 | `scripting` | Reloading the reader into an open Zalo tab after an install or update |
 | `alarms` | Automatic backups on the schedule you set, and the daily copy to the second copy |
 | `notifications` | Reporting results and errors; never shows message content |

@@ -28,7 +28,7 @@ const Mark = ({ ok }: { ok: boolean }) => (
 type Text = { title: string; how?: ReactNode; act?: [string, () => void] };
 
 /** Tự động backup đã sẵn sàng chưa; chưa thì còn thiếu gì và làm thế nào. */
-export function Setup({ showZalo, choose }: { showZalo: () => void; choose: () => void }) {
+export function Setup({ showZalo, choose, busy }: { showZalo: () => void; choose: () => void; /** Đang có lượt chạy */ busy?: boolean }) {
   const [r, reload] = useReady();
   const waiting = r?.steps.some((s) => s.key === "zalo" && !s.ok) ?? false;
   // Đăng nhập Zalo xong ở tab khác thì mục này tự có tick, không cần bấm gì
@@ -43,9 +43,9 @@ export function Setup({ showZalo, choose }: { showZalo: () => void; choose: () =
 
   const { place, settings, daily } = r, next = daily?.next && daily.next > Date.now() ? when(daily.next) : null;
   const saveDaily = (x: Partial<typeof settings.daily>) => void chrome.storage.local.set({ settings: { ...settings, daily: { ...settings.daily, ...x } } });
-  if (r.ok && daily?.missed) return (
+  if (r.ok && daily?.missed && !busy) return (
     <section className="setup" role="status">
-      <p><strong>Chưa backup được từ {when(daily.missed)} vì Zalo chưa mở.</strong> Mở Zalo thì ZaloKeep Pro tự backup ngay.</p>
+      <p><strong>Chưa backup được từ {when(daily.missed)} vì chưa vào được Zalo.</strong> Mở Zalo thì ZaloKeep Pro tự backup ngay.</p>
       <button className="main" onClick={showZalo}>Mở Zalo</button>
     </section>
   );

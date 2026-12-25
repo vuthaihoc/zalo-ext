@@ -132,6 +132,13 @@ describe("Backup hôm nay", () => {
     expect(await backupToday(deps)).toMatchObject({ outcome: "failed", error: { code: "permission" } });
   });
 
+  it("bấm dừng trước khi đọc được gì thì vẫn là dừng, không phải lỗi", async () => {
+    // Như ở trang ngầm: kho của lượt không đọc ghi được nữa sau khi dừng, kho để ghi báo cáo thì vẫn được
+    const dead = new Proxy(store, { get: (t, k) => { const v = Reflect.get(t, k) as unknown; return typeof v === "function" ? async () => { throw new DOMException("signal is aborted without reason", "AbortError"); } : v; } });
+    abort.abort();
+    expect(await backupToday({ ...deps, store: dead, closing: store })).toMatchObject({ outcome: "stopped", account: { id: expect.any(String) as string } });
+  });
+
   it("bấm dừng giữa chừng rồi chạy lại vẫn đủ", async () => {
     deps.fetchMedia = async () => { abort.abort(); throw new Error("dừng"); };
     expect((await backupToday(deps)).outcome).toBe("stopped");
