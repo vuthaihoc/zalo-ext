@@ -721,6 +721,7 @@ Mã hoá kho bằng mật khẩu riêng: có từ 0.17.0 cho S3 và Google Drive
    Side panel / tab Thư viện (chỉ hiển thị và gửi lệnh)
 ```
 
+- **Ổ đĩa còn ít chỗ thì `blob()` của extension hỏng với file lớn**, và Chrome báo y như mất mạng. Đo ở Chrome 157 trên Linux, giả lập ổ 388 GB: file 40 MB hỏng khi còn 3,3 GB, được khi còn 12 GB. Đọc bằng `arrayBuffer()` thì vẫn được, nên từ 0.22.3 tải hỏng một lần thì tải lại theo cách đó.
 - **Service worker bị Chrome tắt sau 30 giây rảnh**, nên không giữ trạng thái trong bộ nhớ: hàng đợi và mốc luôn ghi xuống đĩa.
 - **Việc nặng nằm ở offscreen document**, vì nó không bị giới hạn thời gian như service worker.
 - **Live mode** quyết định trong service worker, chỉ thức khi còn Thư viện nối vào. Bị Chrome tắt giữa chừng cũng không mất gì, vì lần sau so lại với mục lục trong kho. Offscreen document giữ mở suốt lúc theo dõi và dùng chung với lượt backup thường.

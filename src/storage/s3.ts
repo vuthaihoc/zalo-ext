@@ -4,6 +4,7 @@
  */
 import type { ErrorCode } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
+import { bodyOf } from "./body.ts";
 import { encodePath, queryString, sha256, sign } from "./sigv4.ts";
 import { lookInto, type Found } from "./sealed.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
@@ -95,13 +96,15 @@ export class S3Store implements ListedStore {
   private at = (path: string) => this.config.prefix + path;
 
   async read(path: string) {
-    const r = await this.send("GET", this.at(path), { accept: [404] });
-    if (r.status === 404) { await this.absent(r); this.seen.set(path, null); return null; }
-    let b: Blob;
-    try { b = await r.blob(); } catch { throw new StoreError("network", "Mất kết nối khi đang đọc từ kho."); }
-    const etag = strong(r);
-    if (etag) this.seen.set(path, etag);
-    return b.size ? new Blob([b], { type: typeOf(path) }) : null;
+    for (let again = false; ; again = true) {
+      const r = await this.send("GET", this.at(path), { accept: [404] });
+      if (r.status === 404) { await this.absent(r); this.seen.set(path, null); return null; }
+      const b = await bodyOf(r, again, "kho", this.stop);
+      if (!b) continue;
+      const etag = strong(r);
+      if (etag) this.seen.set(path, etag);
+      return b.size ? new Blob([b], { type: typeOf(path) }) : null;
+    }
   }
 
   async has(path: string) {

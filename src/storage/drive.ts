@@ -12,6 +12,7 @@ import type { Bytes } from "../core/types.ts";
 import { lanes } from "../core/lanes.ts";
 import { lookInto, type Found } from "./sealed.ts";
 import { sha256 } from "./sigv4.ts";
+import { bodyOf } from "./body.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
 import { typeOf } from "./types.ts";
 
@@ -192,13 +193,13 @@ export class DriveStore implements ListedStore {
   private discard = async (id: string) => { await this.send("PATCH", `/drive/v3/files/${id}`, { json: { trashed: true }, query: { fields: "id" } }).catch(() => {}); };
 
   async read(path: string): Promise<Blob | null> {
-    for (let i = 0; ; i++) {
-      const node = await this.find(path, this.sure && !i);
+    for (let gone = false, again = false; ;) {
+      const node = await this.find(path, this.sure && !gone && !again);
       if (!node || node.dir) { this.seen.set(path, null); return null; }
-      const r = await this.send("GET", `/drive/v3/files/${node.id}`, { query: { alt: "media" }, accept: i ? [] : [404] });
-      if (r.status === 404) { this.known.nodes.delete(path); continue; } // đã bị xoá sau khi liệt kê
-      let b: Blob;
-      try { b = await r.blob(); } catch { this.stop?.throwIfAborted(); throw new StoreError("network", "Mất kết nối khi đang đọc từ Google Drive."); }
+      const r = await this.send("GET", `/drive/v3/files/${node.id}`, { query: { alt: "media" }, accept: gone ? [] : [404] });
+      if (r.status === 404) { this.known.nodes.delete(path); gone = true; continue; } // đã bị xoá sau khi liệt kê
+      const b = await bodyOf(r, again, "Google Drive", this.stop);
+      if (!b) { again = true; continue; }
       if (this.shared(path)) this.seen.set(path, await sha256(await b.arrayBuffer()));
       return b.size ? new Blob([b], { type: typeOf(path) }) : null;
     }
