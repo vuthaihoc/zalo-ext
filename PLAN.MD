@@ -418,5 +418,5 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
 4. Mở Zalo giữa một lượt đang chạy ẩn, với tài khoản thật: Zalo phải dùng được ngay và lượt vẫn chạy xong.
-5. Đưa 0.24.0 lên Web Store, theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
+5. Đưa 0.24.0 lên Web Store (đang là 0.22.1, tính tới 25/12/2026), theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
 6. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.
