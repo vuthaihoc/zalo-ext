@@ -1,4 +1,4 @@
-/** Icon trên thanh công cụ nói gì: chấm đỏ, dấu xanh, đang chạy, có lỗi, hay còn bao lâu tới lượt sau. */
+/** Icon trên thanh công cụ nói gì: chấm đỏ, dấu xanh, đang chạy, có lỗi, đang đợi Zalo mở, hay còn bao lâu tới lượt sau. */
 const MINUTE = 60_000;
 /** Dấu xanh hiện từng này sau khi backup xong, rồi nhường chỗ cho đếm ngược */
 const FRESH = 5 * MINUTE;
@@ -26,14 +26,17 @@ export interface FaceFacts {
   trouble: boolean;
   /** Tự động backup đang bật và đủ điều kiện chạy */
   auto: boolean;
+  /** Có lượt phải bỏ vì Zalo đang đóng, từ đó chưa backup được */
+  missed: boolean;
   next?: number;
   /** Lượt gần nhất xong trọn vẹn lúc nào */
   okAt?: number;
 }
-export interface Face { icon: "" | "-dot" | "-ok"; badge: string; /** Phải vẽ lại lúc này */ until: number | null }
-export function faceOf({ now, job, dot, trouble, auto, next, okAt }: FaceFacts): Face {
+export interface Face { icon: "" | "-dot" | "-ok"; badge: string; /** Dấu ! là đang đợi Zalo mở, không phải lỗi */ waiting?: true; /** Phải vẽ lại lúc này */ until: number | null }
+export function faceOf({ now, job, dot, trouble, auto, missed, next, okAt }: FaceFacts): Face {
   if (dot || job || trouble) return { icon: dot ? "-dot" : "", badge: job ? "…" : dot ? "" : "!", until: null };
   if (!auto) return { icon: "", badge: "", until: null };
+  if (missed) return { icon: "", badge: "!", waiting: true, until: null };
   if (okAt && okAt <= now && now < okAt + FRESH) return { icon: "-ok", badge: "", until: okAt + FRESH };
   const left = next ? countdown(now, next) : null;
   return { icon: "", badge: left?.text ?? "", until: left?.until ?? null };

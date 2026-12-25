@@ -4,10 +4,10 @@ import type { Reply } from "../../src/zalo/protocol.ts";
 
 vi.mock("../../src/zalo/beyond.ts", () => ({ beyond: (ask: Ask) => { inPage = ask; } }));
 type Ask = (cmd: string, args: unknown) => Promise<Reply>;
-let inPage: Ask, fromTab: Ask, stored: Record<string, unknown>, broken: boolean, asked: string[];
+let inPage: Ask, fromTab: Ask, stored: Record<string, unknown>, broken: boolean, asked: string[], told: unknown[];
 
 beforeEach(async () => {
-  stored = {}; asked = []; broken = false;
+  stored = {}; asked = []; told = []; broken = false;
   const page = new EventTarget();
   // Bộ đọc trong trang Zalo: ghi lại mọi câu hỏi tới được nó
   page.addEventListener("khochat-backup:ask", (e) => {
@@ -18,7 +18,7 @@ beforeEach(async () => {
   vi.stubGlobal("document", page);
   vi.stubGlobal("location", { ancestorOrigins: [] });
   vi.stubGlobal("chrome", {
-    runtime: { onMessage: { addListener: (hear: (m: unknown, s: unknown, reply: (r: Reply) => void) => void) => { fromTab = (cmd, args) => new Promise((r) => hear({ to: "zalo", cmd, args }, {}, r)); } } },
+    runtime: { sendMessage: async (m: unknown) => { told.push(m); }, onMessage: { addListener: (hear: (m: unknown, s: unknown, reply: (r: Reply) => void) => void) => { fromTab = (cmd, args) => new Promise((r) => hear({ to: "zalo", cmd, args }, {}, r)); } } },
     storage: { local: { get: async (key: string) => { if (broken) throw new Error("Extension context invalidated."); return { [key]: stored[key] }; } } },
   });
   vi.resetModules();
@@ -31,6 +31,7 @@ describe("Đồng ý trước khi đọc", () => {
     for (const ask of [fromTab, inPage]) for (const cmd of ["account", "conversations", "messages", "current", "open"]) expect(await ask(cmd, {})).toMatchObject({ ok: false, code: "consent" });
     expect(asked).toEqual([]);
   });
+  it("trang Zalo chỉ tự báo là vừa mở, không kèm gì khác", () => expect(told).toEqual([{ to: "bg", type: "here" }]));
   it("đồng ý xong thì đọc được ngay, không phải tải lại trang", async () => {
     await fromTab("account", {});
     stored.agreed = { v: CONSENT, at: "2026-12-24T00:00:00.000Z" };

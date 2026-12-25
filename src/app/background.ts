@@ -1,10 +1,10 @@
 import { faceOf } from "../core/face.ts";
-import { closeDay, copyAfterRun, copySince, localDay, mayOpen, nextCopy, nextRun } from "../core/schedule.ts";
+import { closeDay, copyAfterRun, copySince, localDay, mayOpen, miss, nextCopy, nextRun } from "../core/schedule.ts";
 import type { ShiftReport } from "../engine/shift.ts";
 import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { answerToken } from "../storage/google.ts";
 import { loadCopy, loadHomes, loadPlace, placeOf } from "../storage/place.ts";
-import { limitOf, ZALO_URL, type Command, type Reply, type Target } from "../zalo/protocol.ts";
+import { limitOf, ZALO_URL, type Command, type FromZalo, type Reply, type Target } from "../zalo/protocol.ts";
 import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
 import { isLive, LIVE_PORT, Watcher, type Around, type LiveState } from "./live.ts";
@@ -79,6 +79,16 @@ const signedOut = async () => (await chrome.tabs.query({ url: "https://id.zalo.m
 /** Tab Zalo dùng trong lượt đang chạy. opened: do ta mở nên xong thì đóng. Nằm trong storage.session vì service worker hay bị tắt */
 interface ZaloTab { id: number; opened: boolean; windowId?: number }
 
+/** Zalo vừa mở: đợi nó tải xong, tối đa một phút. */
+async function connectSoon(): Promise<Connected> {
+  for (const end = Date.now() + 60_000; ;) {
+    const c = await connect();
+    // Trang tải chậm cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
+    if (c.ok || Date.now() > end || (c.code === "login" && (await signedOut()))) return c;
+    await sleep(2000);
+  }
+}
+
 /** Cho lượt tự chạy: Zalo chưa mở thì mở ở tab nền, và không để Chrome giải phóng tab giữa chừng. */
 async function connectOrOpen(): Promise<Connected> {
   let c = await connect();
@@ -88,12 +98,7 @@ async function connectOrOpen(): Promise<Connected> {
     else { const w = await chrome.windows.create({ url: ZALO_URL, state: "minimized" }); mine = { id: w!.tabs![0]!.id!, opened: true, windowId: w!.id }; }
     await chrome.storage.session.set({ zaloTab: mine });
     await loaded(mine.id);
-    for (const end = Date.now() + 60_000; ;) {
-      c = await connect();
-      // Trang tải chậm cũng trả lời là chưa đăng nhập; chỉ chắc chắn khi Zalo đã chuyển sang trang đăng nhập
-      if (c.ok || Date.now() > end || (c.code === "login" && (await signedOut()))) break;
-      await sleep(2000);
-    }
+    c = await connectSoon();
   }
   if (c.ok && typeof c.value.target === "number") {
     const id = c.value.target;
@@ -148,7 +153,7 @@ async function open(accountId: string, key: string): Promise<Opened> {
 let trouble = false;
 const FACE_ALARM = "face";
 let painting: Promise<unknown> = Promise.resolve();
-/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Dấu …: đang chạy. Dấu !: lượt vừa rồi có lỗi. 2h, 20p: còn bao lâu tới lượt sau. */
+/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Dấu …: đang chạy. Dấu ! đỏ: lượt vừa rồi có lỗi. Dấu ! cam: tới lượt mà Zalo chưa mở. 2h, 20p: còn bao lâu tới lượt sau. */
 const paint = (t = trouble) => {
   trouble = t;
   return (painting = painting.catch(() => {}).then(draw));
@@ -156,10 +161,10 @@ const paint = (t = trouble) => {
 async function draw() {
   const { dot, set, daily, agreed } = await readReady(), { job } = await chrome.storage.session.get("job"), { lastRun } = await chrome.storage.local.get<{ lastRun?: LastRun }>("lastRun");
   const okAt = lastRun?.outcome === "done" && !lastRun.errors.length ? Date.parse(lastRun.finishedAt) : undefined, clock = (at: number) => new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-  const { icon, badge, until } = faceOf({ now: Date.now(), job: !!job, dot, trouble, auto: set, next: daily?.next, okAt });
+  const { icon, badge, waiting, until } = faceOf({ now: Date.now(), job: !!job, dot, trouble, auto: set, missed: !!daily?.missed, next: daily?.next, okAt });
   await chrome.action.setIcon({ path: { 16: `icons/icon-16${icon}.png`, 32: `icons/icon-32${icon}.png` } });
-  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
-  await chrome.action.setBadgeBackgroundColor({ color: badge === "!" ? "#c62828" : "#0b6355" });
+  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : waiting ? `ZaloKeep Pro: chưa backup được từ ${clock(daily!.missed!)} vì Zalo chưa mở. Mở Zalo là tự backup ngay` : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
+  await chrome.action.setBadgeBackgroundColor({ color: waiting ? "#a85400" : badge === "!" ? "#c62828" : "#0b6355" });
   await chrome.action.setBadgeText({ text: badge });
   await (until ? chrome.alarms.create(FACE_ALARM, { when: until }) : chrome.alarms.clear(FACE_ALARM));
   // Vừa đủ hết mà bảng bên cạnh và trang Cài đặt đều đóng thì người dùng không thấy tick xanh, nên báo ra ngoài
@@ -216,7 +221,7 @@ async function start(kind: RunKind, only?: Only, reach?: Reach) {
   if (kind === "daily") {
     // Ghi trước khi chạy, để lượt bị ngắt đột ngột cũng tính là một lần thử
     const day = localDay(startedAt), n = daily?.tries?.day === day ? daily.tries.n : 0;
-    await change({ tries: { day, n: n + 1, at: startedAt } });
+    await change({ tries: { day, n: n + 1, at: startedAt }, missed: undefined });
   }
   if (kind === "all" && reach && !only) await chrome.storage.local.set({ all: { reach, startedAt, done: 0, total: 0, complete: false } satisfies AllState });
   await launch({ kind, only, startedAt, progress: null }, { to: "offscreen", type: "start", kind, only, reach, settings: all, rules: rules ?? {}, closed: daily?.closed ?? {}, repeat: kind === "daily" && all.daily.every > 0 && daily?.doneOn === localDay(startedAt), version: VERSION });
@@ -226,6 +231,7 @@ const begin = (kind: RunKind, only?: Only, reach?: Reach) => lock(() => start(ki
 async function finished(run: LastRun, held: Held | null) {
   await chrome.storage.local.set({ lastRun: run, held });
   if (run.kind === "daily") await finishedDaily(run);
+  else if (run.outcome === "done" && !run.only) await change({ missed: undefined }); // người dùng đã tự bấm backup
   if (run.kind === "all" && !run.only && run.outcome === "done") {
     const { all } = await chrome.storage.local.get<{ all?: AllState }>("all");
     if (all) await chrome.storage.local.set({ all: { ...all, done: all.total, complete: true } });
@@ -413,7 +419,7 @@ const dailySettings = async (): Promise<Settings["daily"]> => readSettings((awai
 async function plan() {
   if (starting || (await jobNow())) return; // chạy xong sẽ tính lại
   const { on, time, every } = await dailySettings();
-  if (!on || !(await agreed())) { await chrome.alarms.clear(ALARM); return void (await change({ next: undefined, problem: undefined })); }
+  if (!on || !(await agreed())) { await chrome.alarms.clear(ALARM); return void (await change({ next: undefined, problem: undefined, missed: undefined })); }
   const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily");
   const { at, due, from } = nextRun(Date.now(), time, daily ?? {}, every);
   const alarm = await chrome.alarms.get(ALARM);
@@ -452,15 +458,29 @@ async function fire() {
   const { on, every } = await dailySettings();
   if (!on || !(await agreed())) return;
   await ready;
-  const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily"), now = Date.now(), day = localDay(now);
+  const { daily } = await chrome.storage.local.get<{ daily?: DailyState }>("daily"), now = Date.now();
   if (every && !mayOpen(now, daily ?? {})) {
     const c = await connect();
-    // Zalo đang đóng: bỏ qua lượt này, không tính là lỗi
-    if (!c.ok && c.code === "no-zalo") { await change({ tries: { day, n: daily?.tries?.day === day ? daily.tries.n : 0, at: now } }); return plan(); }
+    // Zalo đang đóng: không tính là lỗi, nhưng phải cho người dùng biết là chưa backup được. Zalo mở lại thì catchUp chạy bù
+    if (!c.ok && c.code === "no-zalo") {
+      const { part, nudge } = miss(now, daily ?? {});
+      await change(part);
+      if (nudge) tell("Chưa backup được vì Zalo chưa mở", "Mở Zalo thì ZaloKeep Pro tự backup ngay. Bấm vào đây để mở.", "zalo");
+      return plan();
+    }
   }
   await begin("daily");
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) void fire().catch(console.error); });
+
+let catching: Promise<unknown> | null = null;
+/** Zalo vừa mở mà trước đó có lượt phải bỏ vì Zalo đóng: chạy bù luôn, khỏi đợi hết khoảng lặp lại */
+const catchUp = () => (catching ??= makeUp().finally(() => { catching = null; }));
+async function makeUp() {
+  await ready;
+  const missed = async () => (await dailySettings()).on && !!(await chrome.storage.local.get<{ daily?: DailyState }>("daily")).daily?.missed;
+  if ((await missed()) && (await connectSoon()).ok && (await missed())) await begin("daily");
+}
 chrome.runtime.onStartup.addListener(() => {}); // chỉ để Chrome đánh thức service worker khi mở máy
 chrome.storage.local.onChanged.addListener((c) => { if (c.settings || c.agreed) void plan(); });
 /** Mỗi lần thức dậy: dọn lượt bị ngắt rồi tính lại lịch. Lượt mới phải đợi xong việc này, nếu không sẽ bị dọn nhầm. */
@@ -556,8 +576,10 @@ async function reopen() {
   await openPage(ok ? "backup" : "place"); // được rồi thì cho thấy tick xanh
 }
 
-chrome.runtime.onMessage.addListener((m: ToBackground, sender, reply) => {
-  if (m?.to !== "bg" || !sender.url?.startsWith(chrome.runtime.getURL(""))) return; // chỉ nghe trang của mình, không nghe phần chạy trong trang Zalo
+chrome.runtime.onMessage.addListener((m: ToBackground | FromZalo, sender, reply) => {
+  if (m?.to !== "bg") return;
+  if (m.type === "here") { if (sender.url?.startsWith(ZALO_URL)) void catchUp().catch(console.error); return; }
+  if (!sender.url?.startsWith(chrome.runtime.getURL(""))) return; // còn lại chỉ nghe trang của mình, không nghe phần chạy trong trang Zalo
   const run = (): Promise<unknown> => {
     switch (m.type) {
       case "start": return ready.then(() => begin(m.kind, m.only, m.reach));

@@ -10,7 +10,14 @@ const RETRY = [10, 30, 120, 240].map((m) => m * MINUTE);
 const OPENS = RETRY.length + 1;
 const MAX_DAYS = 90;
 
-export interface Tried { doneOn?: string; tries?: { day: string; n: number; at: number } }
+export interface Tried {
+  doneOn?: string;
+  tries?: { day: string; n: number; at: number };
+  /** Có lượt phải bỏ vì Zalo đang đóng, và từ đó chưa backup được lần nào: lúc của lượt đầu tiên bị bỏ */
+  missed?: number;
+  /** Ngày đã nhắc mở Zalo, để mỗi ngày chỉ nhắc một lần */
+  nudged?: string;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const localDay = (ts: number) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -41,6 +48,12 @@ function nextRepeat(now: number, gap: number, s: Tried) {
 
 /** Lượt lặp lại có được tự mở Zalo không. Hôm nay đã xong một lượt thì thôi: Zalo đóng thì chưa có gì mới, cứ vài phút lại bật một tab sẽ rất phiền. */
 export const mayOpen = (now: number, s: Tried) => s.doneOn !== localDay(now) && (s.tries?.day === localDay(now) ? s.tries.n : 0) < OPENS;
+
+/** Tới lượt mà Zalo đang đóng và không được tự mở: đợi lượt sau, nhớ là đang lỡ từ lúc nào. nudge: có nhắc người dùng không. Đã báo lỗi khác rồi thì thôi. */
+export function miss(now: number, s: Tried & { problem?: string }): { part: Tried; nudge: boolean } {
+  const day = localDay(now), nudge = s.nudged !== day && !s.problem;
+  return { part: { tries: { day, n: s.tries?.day === day ? s.tries.n : 0, at: now }, missed: s.missed ?? now, ...(nudge && { nudged: day }) }, nudge };
+}
 
 /** Tên file báo cáo và nhật ký của lượt lặp lại: theo giờ trong ngày, hôm sau ghi đè, nên chạy cả năm cũng chỉ có tối đa 48 file. */
 export const slotName = (ts: number) => { const d = new Date(ts); return `repeat-${pad(d.getHours())}${d.getMinutes() < 30 ? "00" : "30"}`; };

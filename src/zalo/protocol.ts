@@ -43,6 +43,8 @@ export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; code: Err
 /** Nơi Zalo đang mở: số của tab, hoặc khung nhúng trong side panel. */
 export type Target = number | "panel";
 export const PANEL_PORT = "zalo-panel";
+/** Câu duy nhất phần chạy trong trang Zalo được tự nói với service worker: Zalo vừa mở */
+export interface FromZalo { to: "bg"; type: "here" }
 /** Nói chuyện giữa trang Zalo và khung xem tin cũ nằm trong nó. Mỗi khung một mã riêng, trang Zalo không biết mã này. */
 export const OLD_PORT = "zalo-old";
 export type ToFrame =

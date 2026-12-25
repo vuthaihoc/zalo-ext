@@ -119,6 +119,7 @@ Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh ră
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
 - **Chưa sẵn sàng thì báo rõ.** Icon trên thanh công cụ có chấm đỏ; mục Backup liệt kê từng việc, việc nào xong có tick xanh, việc nào thiếu có cách làm và nút bấm (danh sách ở dưới).
 - **Đang ổn thì cũng cho biết** (0.23.0): icon có dấu xanh 5 phút sau khi backup xong trọn vẹn, rồi đếm ngược tới lượt sau (`2h`, `20p`). Trong giờ cuối số đổi 5 phút một lần, 10 phút cuối mới từng phút, để khỏi đánh thức service worker suốt ngày.
+- **Tới lượt mà Zalo đang đóng** (0.23.1): khi chạy lặp lại, lượt đầu trong ngày tự mở Zalo, các lượt sau thì không, vì cứ vài phút lại bật một tab sẽ rất phiền. Trước đây các lượt sau bị bỏ trong im lặng rồi đếm lại. Giờ icon hiện dấu `!` màu cam, mục Backup nói đã lỡ từ lúc nào kèm nút mở Zalo, và mỗi ngày có tối đa một thông báo. Zalo vừa mở, ở tab hay trong bảng bên cạnh, thì lượt đó chạy bù ngay.
 - Những việc phải đủ:
   1. Đã chọn nơi lưu.
   2. Ghi được khi không mở trang nào của extension. Với thư mục, phải là "Cho phép mỗi lần truy cập". Với S3, Chrome phải cho kết nối tới máy chủ của kho.

@@ -94,11 +94,11 @@ Tắt một cuộc không xoá gì đã lưu trong kho. Tắt riêng "Tin nhắn
 
 ## Tự động backup
 
-Bật ở mục **Backup**, rồi chọn mỗi ngày vào một giờ, hoặc lặp lại sau 30 phút, 1, 2, 3, 6 hay 12 giờ. Mỗi lượt lấy hôm nay và đọc lại bảy ngày trước, vì tin có thể về máy muộn; máy tắt lâu hơn thì tự lấy bù cả quãng đó. Chrome phải đang mở; lỡ giờ thì chạy bù khi mở lại. Zalo chưa mở thì extension mở một tab ở nền rồi tự đóng; khi chạy lặp lại thì chỉ lượt đầu trong ngày làm vậy, các lượt sau đợi tới khi bạn mở Zalo.
+Bật ở mục **Backup**, rồi chọn mỗi ngày vào một giờ, hoặc lặp lại sau 30 phút, 1, 2, 3, 6 hay 12 giờ. Mỗi lượt lấy hôm nay và đọc lại bảy ngày trước, vì tin có thể về máy muộn; máy tắt lâu hơn thì tự lấy bù cả quãng đó. Chrome phải đang mở; lỡ giờ thì chạy bù khi mở lại. Zalo chưa mở thì extension mở một tab ở nền rồi tự đóng; khi chạy lặp lại thì chỉ lượt đầu trong ngày làm vậy, các lượt sau cần Zalo đang mở. Tới lượt mà Zalo đang đóng thì icon hiện dấu `!` màu cam, kèm một thông báo mỗi ngày; bạn mở Zalo là lượt đó chạy bù ngay.
 
 Icon trên thanh công cụ có **chấm đỏ** nghĩa là tự động backup chưa chạy được, hoặc lượt gần nhất bị lỗi. Mở mục **Backup** sẽ thấy còn thiếu việc gì, cách làm và nút để làm luôn. Đủ hết thì hiện tick xanh "Tự động backup đã sẵn sàng". Không cần tự động backup thì bấm **Tôi không cần tự động backup**, chấm đỏ sẽ tắt.
 
-Mọi thứ ổn thì icon có **dấu xanh** trong 5 phút sau khi backup xong, rồi **đếm ngược** tới lượt tự động kế tiếp: `2h` là khoảng 2 giờ, `20p` là 20 phút. Dấu `…` là đang chạy, dấu `!` là lượt vừa rồi có lỗi.
+Mọi thứ ổn thì icon có **dấu xanh** trong 5 phút sau khi backup xong, rồi **đếm ngược** tới lượt tự động kế tiếp: `2h` là khoảng 2 giờ, `20p` là 20 phút. Dấu `…` là đang chạy, dấu `!` đỏ là lượt vừa rồi có lỗi, dấu `!` cam là chưa backup được vì Zalo chưa mở.
 
 Lưu vào thư mục trên máy thì cần chọn **Cho phép mỗi lần truy cập** khi Chrome hỏi. Nếu lúc chạy chưa ghi được, tin và ảnh được giữ tạm trong extension và ghi bù sau.
 

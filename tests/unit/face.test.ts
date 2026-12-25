@@ -18,14 +18,19 @@ describe("Đếm ngược trên icon", () => {
   });
 });
 describe("Icon hiện gì", () => {
-  const f = (x: Partial<FaceFacts>) => { const r = faceOf({ now, job: false, dot: false, trouble: false, auto: true, next: now + 120 * M, okAt: now - M, ...x }); return [r.icon, r.badge]; };
+  const f = (x: Partial<FaceFacts>) => { const r = faceOf({ now, job: false, dot: false, trouble: false, auto: true, missed: false, next: now + 120 * M, okAt: now - M, ...x }); return [r.icon, r.badge]; };
   it("vừa xong thì dấu xanh, qua 5 phút thì đếm ngược", () => {
     expect(f({})).toEqual(["-ok", ""]); expect(f({ okAt: now - 5 * M + 1 })).toEqual(["-ok", ""]); expect(f({ okAt: now - 5 * M })).toEqual(["", "2h"]); expect(f({ okAt: undefined })).toEqual(["", "2h"]);
-    expect(faceOf({ now, job: false, dot: false, trouble: false, auto: true, okAt: now - M }).until).toBe(now + 4 * M);
+    expect(faceOf({ now, job: false, dot: false, trouble: false, auto: true, missed: false, okAt: now - M }).until).toBe(now + 4 * M);
   });
   it("tắt tự động backup thì icon để trơn", () => expect(f({ auto: false })).toEqual(["", ""]));
   it("đang chạy, có lỗi hay chưa sẵn sàng thì những điều đó hiện trước", () => {
     expect(f({ job: true })).toEqual(["", "…"]); expect(f({ trouble: true })).toEqual(["", "!"]); expect(f({ dot: true })).toEqual(["-dot", ""]); expect(f({ dot: true, job: true })).toEqual(["-dot", "…"]); expect(f({ dot: true, trouble: true })).toEqual(["-dot", ""]);
+  });
+  it("lỡ lượt vì Zalo chưa mở thì hiện dấu ! thay cho đếm ngược, nhưng không phải là lỗi", () => {
+    const g = (x: Partial<FaceFacts>) => faceOf({ now, job: false, dot: false, trouble: false, auto: true, missed: true, next: now + 60 * M, okAt: now - M, ...x });
+    expect(g({})).toEqual({ icon: "", badge: "!", waiting: true, until: null }); expect(g({ okAt: now - 60 * M }).badge).toBe("!");
+    expect(g({ trouble: true })).toEqual({ icon: "", badge: "!", until: null }); expect(g({ job: true }).badge).toBe("…"); expect(g({ dot: true }).icon).toBe("-dot"); expect(g({ auto: false }).badge).toBe("");
   });
   it("chưa có hẹn, hoặc giờ hẹn đã qua thì không hiện số", () => { expect(f({ okAt: undefined, next: undefined })).toEqual(["", ""]); expect(f({ okAt: undefined, next: now - M })).toEqual(["", ""]); });
   it("đồng hồ máy bị chỉnh lùi thì không kẹt ở dấu xanh", () => expect(f({ okAt: now + 60 * M })).toEqual(["", "2h"]));

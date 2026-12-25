@@ -43,6 +43,12 @@ export function Setup({ showZalo, choose }: { showZalo: () => void; choose: () =
 
   const { place, settings, daily } = r, next = daily?.next && daily.next > Date.now() ? when(daily.next) : null;
   const saveDaily = (x: Partial<typeof settings.daily>) => void chrome.storage.local.set({ settings: { ...settings, daily: { ...settings.daily, ...x } } });
+  if (r.ok && daily?.missed) return (
+    <section className="setup" role="status">
+      <p><strong>Chưa backup được từ {when(daily.missed)} vì Zalo chưa mở.</strong> Mở Zalo thì ZaloKeep Pro tự backup ngay.</p>
+      <button className="main" onClick={showZalo}>Mở Zalo</button>
+    </section>
+  );
   if (r.ok) return (
     <section className="setup ready" role="status">
       <Mark ok /><p><strong>Tự động backup đã sẵn sàng.</strong> {next ? `Lần tới: ${next}.` : ""}</p>

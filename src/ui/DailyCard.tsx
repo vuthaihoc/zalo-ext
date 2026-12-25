@@ -22,7 +22,7 @@ export function DailyCard({ title = "Tự động backup" }: { title?: string })
         </div>
       )}
       {daily.on
-        ? <p className="hint">Lưu hôm nay và đọc lại 7 ngày trước, kèm những ngày máy tắt. {daily.every ? "Lượt đầu trong ngày tự mở Zalo ở tab nền nếu cần; các lượt sau chỉ chạy khi Zalo đang mở." : "Zalo chưa mở thì tự mở ở tab nền rồi đóng lại."}</p>
+        ? <p className="hint">Lưu hôm nay và đọc lại 7 ngày trước, kèm những ngày máy tắt. {daily.every ? "Lượt đầu trong ngày tự mở Zalo ở tab nền nếu cần; các lượt sau cần Zalo đang mở, lỡ lượt thì chạy bù khi bạn mở Zalo." : "Zalo chưa mở thì tự mở ở tab nền rồi đóng lại."}</p>
         : <p className="hint">Tự lưu tin mới mỗi ngày hoặc vài giờ một lần, không cần bấm nút. Lỡ giờ thì chạy bù khi bạn mở Chrome.</p>}
     </section>
   );

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { closeDay, copyAfterRun, copySince, firstDay, localDay, mayOpen, nextCopy, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
+import { closeDay, copyAfterRun, copySince, firstDay, localDay, mayOpen, miss, nextCopy, nextRun, slotName, SOON } from "../../src/core/schedule.ts";
 import type { Bytes, ConversationInfo, DayFile, ZaloConversation, ZaloMessage } from "../../src/core/types.ts";
 import { backup } from "../../src/engine/backup.ts";
 import { flush } from "../../src/engine/flush.ts";
@@ -199,6 +199,16 @@ describe("Lịch chạy", () => {
     expect(mayOpen(t(22, 12), { doneOn: "2026-12-21", tries: { day: "2026-12-21", n: 20, at: 0 } })).toBe(true);
     expect(mayOpen(t(22, 12), { doneOn: today })).toBe(false);
     expect([4, 5].map((n) => mayOpen(t(22, 12), { tries: { day: today, n, at: 0 } }))).toEqual([true, false]);
+  });
+  it("lặp lại: tới lượt mà Zalo đóng thì đợi lượt sau, nhớ lỡ từ lúc nào, mỗi ngày chỉ nhắc một lần", () => {
+    const a = miss(t(22, 12), { doneOn: today, tries: { day: today, n: 1, at: t(22, 11) } });
+    expect(a).toEqual({ part: { tries: { day: today, n: 1, at: t(22, 12) }, missed: t(22, 12), nudged: today }, nudge: true });
+    expect(nextRun(t(22, 12), "09:00", { doneOn: today, ...a.part }, 60).at).toBe(t(22, 13));
+    const b = miss(t(22, 13), { doneOn: today, ...a.part }); expect(b.nudge).toBe(false); expect(b.part.missed).toBe(t(22, 12)); expect(b.part.tries!.at).toBe(t(22, 13));
+    // Đã chạy bù rồi lại lỡ trong cùng ngày thì vẫn hiện, chỉ không nhắc thêm; sang ngày khác thì nhắc lại
+    const c = miss(t(22, 15), { ...b.part, missed: undefined, nudged: today }); expect([c.nudge, c.part.missed]).toEqual([false, t(22, 15)]);
+    expect(miss(t(23, 9), { ...b.part, nudged: today }).nudge).toBe(true);
+    expect(miss(t(22, 12), { problem: "Zalo chưa đăng nhập." })).toEqual({ part: { tries: { day: today, n: 0, at: t(22, 12) }, missed: t(22, 12) }, nudge: false });
   });
   it("lặp lại: báo cáo và nhật ký dùng lại 48 tên file", async () => {
     expect([t(22, 0), t(22, 9, 29), t(22, 9, 30), t(23, 9, 59)].map(slotName)).toEqual(["repeat-0000", "repeat-0900", "repeat-0930", "repeat-0930"]);
