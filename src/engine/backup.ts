@@ -415,6 +415,7 @@ async function saveDay(job: Job, x: { day: string; incoming: Message[]; raw: Zal
   for (const r of x.raw) if (senders.has(r.from) && r.from !== account.id && r.fromName) participants[r.from] = { name: r.fromName };
   const mine = new Set(wanted.map((m) => m.id));
   for (const r of x.raw) if (r.reactions && mine.has(r.id)) for (const y of r.reactions) if (y.name && y.uid !== account.id) participants[y.uid] ??= { name: y.name };
+  for (const { id, deletedBy: by } of x.raw) if (by?.name && by.uid !== account.id && mine.has(id)) participants[by.uid] ??= { name: by.name };
 
   for (const uid of Object.keys(participants)) job.seen.add(uid);
   messages = await saveMedia(job, messages, name, participants);

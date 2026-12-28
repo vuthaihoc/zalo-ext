@@ -80,6 +80,15 @@ describe("Backup hôm nay", () => {
     expect(info).toMatchObject({ name: "Nhà mình", dir: G, nameHistory: [{ name: "Nhóm gia đình", until: "2026-12-22" }], coverage: [], totals: { messages: 4, images: 1, days: 1 } });
   });
 
+  it("tin bị quản trị viên xoá giữa hai lần chạy: còn nội dung, ghi rõ ai xoá", async () => {
+    await backupToday(deps);
+    msgs.g900001![2] = say(3, at("08:00"), "[Tin nhắn đã bị xóa]", { type: "MSG_DEL_EVERYONE", deletedBy: { uid: "8887776665554443331", name: "Phạm_D" } });
+    await backupToday(deps);
+    const d = await store.json<DayFile>(`${DAY}.json`);
+    expect(d.messages[1]).toMatchObject({ text: "Hoá đơn tiền điện", recalled: true, deletedBy: "8887776665554443331" }); expect(d.participants["8887776665554443331"]).toEqual({ name: "Phạm_D" });
+    expect(await store.files.get(`${DAY}.md`)!.text()).toContain("_(quản trị viên Phạm\\_D đã xoá)_");
+  });
+
   it("tin thu hồi giữa hai lần chạy vẫn còn nội dung", async () => {
     await backupToday(deps);
     msgs.g900001![2] = say(3, at("08:00"), "[Tin nhắn đã được thu hồi]", { type: "MSG_UNDO" });

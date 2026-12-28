@@ -1,3 +1,4 @@
+import { whyGone } from "./gone.ts";
 import { emojiOf } from "./reactions.ts";
 import type { StickerId } from "./stickers.ts";
 import type { DayFile, Media, Message } from "./types.ts";
@@ -31,7 +32,7 @@ export function toMarkdown(day: DayFile, sticker?: (s: StickerId) => string) {
 
   const blocks = day.messages.map((x) => {
     if (x.type === "system") return `_${x.time.slice(11, 16)} · ${escapeText(x.text || "Thông báo").replace(/\s*\n/g, " ")}_`;
-    const lines = [`**${x.time.slice(11, 16)} · ${name(x.from)}**${x.recalled ? " _(đã thu hồi)_" : ""}`];
+    const lines = [`**${x.time.slice(11, 16)} · ${name(x.from)}**${x.recalled ? ` _(${escapeInline(whyGone(x, day))})_` : ""}`];
     if (x.quote) lines.push(`> Trả lời ${name(x.quote.from, x.quote.fromName)}: ${escapeText(x.quote.text.replace(/\s*\n\s*/g, " "))}`, "");
     const label = (x.sticker && sticker?.(x.sticker)) ?? LABEL[x.type];
     const text = [label && escapeInline(label), x.text && escapeText(x.text)].filter(Boolean).join(" ");

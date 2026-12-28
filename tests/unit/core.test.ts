@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addCoverage, addDays, dayOf, fileStamp, isoLocal, startOfDay } from "../../src/core/day.ts";
 import { findContext, withContext } from "../../src/core/context.ts";
+import { whyGone } from "../../src/core/gone.ts";
 import { escapeText, toMarkdown } from "../../src/core/markdown.ts";
 import { merge } from "../../src/core/merge.ts";
 import { cleanFileName, convDir, mediaPath, slug } from "../../src/core/naming.ts";
@@ -116,6 +117,24 @@ describe("gộp", () => {
     const [m] = merge([a], [gone], at);
     expect(m).toMatchObject({ text: "xin chào", recalled: true, recalledAt: at });
     expect(merge([m!], [gone], "sau đó")[0]!.recalledAt).toBe(at);
+  });
+  it("tin bị xoá: nhớ ai xoá, khác với người gửi tự thu hồi", () => {
+    const by = (uid: string) => msg({ id: a.id, type: "MSG_DEL_EVERYONE", message: "[Tin nhắn đã bị xóa]", deletedBy: { uid, name: "Lê C" } }), undo = msg({ id: a.id, type: "MSG_UNDO", message: "" });
+    expect([by("55").deletedBy, by("0").deletedBy, by("").deletedBy, undo.deletedBy]).toEqual(["55", "999", "", undefined]);
+    const [m] = merge([a], [by("55")], at); expect(m).toMatchObject({ text: "xin chào", recalled: true, recalledAt: at, deletedBy: "55" });
+    // Bản cũ chỉ ghi là thu hồi: đọc lại thì biết ai xoá, giữ nguyên giờ thấy lần đầu; rồi không biết nữa thì vẫn nhớ
+    const old = merge([a], [undo], at); expect("deletedBy" in old[0]!).toBe(false);
+    const now = merge(old, [by("55")], "sau đó"); expect(now[0]).toMatchObject({ recalledAt: at, deletedBy: "55" }); expect(merge(now, [by("")], "sau nữa")).toEqual(now); expect(merge(now, [undo], "sau nữa")).toEqual(now);
+  });
+  it("tin được trả lời bị thu hồi hay bị xoá thì phần trích đã lưu còn nguyên chữ", () => {
+    const reply = (text: string, id = "5") => msg({ id: "7000000000009", quote: { globalMsgId: id, ownerId: "55", msg: text } });
+    for (const gone of ["[Tin nhắn đã được thu hồi]", "[Tin nhắn đã bị xóa]"]) expect(merge([reply("mai họp nhé")], [reply(gone)], at)[0]!.quote!.text).toBe("mai họp nhé");
+    expect(merge([reply("mai họp nhé")], [reply("mốt họp nhé")], at)[0]!.quote!.text).toBe("mốt họp nhé"); expect(merge([], [reply("[Tin nhắn đã bị xóa]")], at)[0]!.quote!.text).toBe("[Tin nhắn đã bị xóa]");
+  });
+  it("nói rõ vì sao tin mất trên Zalo", () => {
+    const day = (type: "group" | "user") => ({ conversation: { id: "1", type, name: "N" }, participants: { "999": { name: "Tôi đây", self: true as const }, "55": { name: "Lê C" }, [a.from]: { name: "Trần Thị B" } } });
+    const why = (deletedBy?: string, type: "group" | "user" = "group") => whyGone({ ...a, recalled: true, ...(deletedBy !== undefined && { deletedBy }) }, day(type));
+    expect([why(), why(""), why("999"), why(a.from), why("55"), why("66"), why("55", "user"), why("66", "user")]).toEqual(["đã thu hồi", "đã bị xoá", "bạn đã xoá", "người gửi đã xoá", "quản trị viên Lê C đã xoá", "một quản trị viên đã xoá", "Lê C đã xoá", "người khác đã xoá"]);
   });
   it("ảnh đã lưu thì không quay về chưa lưu", () => {
     const img = msg({ type: "MSG_PHOTO", message: { oriUrl: "https://a/1" } });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addDays, dayOf } from "../../core/day.ts";
 import { messageOf } from "../../core/errors.ts";
+import { whyGone } from "../../core/gone.ts";
 import { emojiOf, summary } from "../../core/reactions.ts";
 import type { DayFile, Media, Message, Reaction } from "../../core/types.ts";
 import type { Mark } from "../../engine/types.ts";
@@ -135,6 +136,7 @@ function gap(conv: Shelf, a: string, b: string) {
   return bad.length ? `${bad[0] === bad.at(-1) ? `Ngày ${vn(bad[0]!)}` : `Từ ${vn(bad[0]!)} đến ${vn(bad.at(-1)!)}`} chưa backup đủ, có thể thiếu tin.` : null;
 }
 
+const upper = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const nameOf = (f: DayFile, uid: string) => f.participants[uid]?.name || uid;
 
 function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Message; file: DayFile; prev: Message | undefined; root: string; store: Store; tz: string; words: string[]; on: boolean; view: (x: Media) => void }) {
@@ -148,6 +150,7 @@ function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Messag
     m.link && <p key="l" className="card">{m.link.title && <b>{m.link.title}</b>} {m.link.description}{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</p>,
     ...(m.media ?? []).map((x, i) => <Attached key={i} x={x} root={root} store={store} view={() => view(x)} />),
   ].filter(Boolean);
+  if (m.recalled && !parts.length) parts.push(<p key="g" title={when(m.ts, tz)}><em>Tin mất trước khi kịp backup</em></p>);
   // Lượt thích nằm đè lên góc của phần cuối cùng, như Zalo
   const last = m.reactions?.length ? <div className="hold">{parts.pop()}<Likes list={m.reactions} file={file} /></div> : null;
   return (
@@ -156,7 +159,7 @@ function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Messag
       {!together && <small className="by">{mine ? "" : <b>{nameOf(file, m.from)}</b>} {when(m.ts, tz, false)}</small>}
       {parts}
       {last}
-      {m.recalled && <small className="warn">Đã thu hồi trên Zalo</small>}
+      {m.recalled && <small className="warn">{upper(whyGone(m, file))} trên Zalo</small>}
     </article>
   );
 }

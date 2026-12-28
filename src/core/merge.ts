@@ -13,6 +13,9 @@ function mergeMedia(old: Media[] | undefined, next: Media[] | undefined) {
   return next.map((n, i) => (old[i]?.status === "saved" ? old[i] : old[i]?.tries && n.status !== "saved" ? { ...n, tries: old[i].tries } : n));
 }
 
+/** Tin được trả lời bị thu hồi hay bị xoá thì Zalo thay luôn chữ trong phần trích bằng câu này */
+const BLANKED = /^\[Tin nhắn đã (?:được thu hồi|bị x(?:óa|oá))\]$/;
+
 /** Gộp tin mới đọc vào tin đã lưu. Không bao giờ bớt tin: Zalo không còn thì bản đã lưu vẫn giữ. */
 export function merge(saved: Message[], incoming: Message[], seenAt: string): Message[] {
   const out = new Map(saved.map((m) => [messageKey(m), m]));
@@ -22,11 +25,12 @@ export function merge(saved: Message[], incoming: Message[], seenAt: string): Me
     if (n.recalled || old.recalled) {
       // Tin thu hồi: Zalo xoá nội dung, ta giữ bản đã lưu và chỉ đánh dấu
       const media = mergeMedia(old.media, n.media?.some((x) => x.status === "saved") ? n.media : old.media);
-      out.set(messageKey(n), { ...old, ...(media && { media }), recalled: true, recalledAt: old.recalledAt ?? n.recalledAt ?? seenAt });
+      out.set(messageKey(n), { ...old, ...(media && { media }), recalled: true, recalledAt: old.recalledAt ?? n.recalledAt ?? seenAt, ...((n.deletedBy ?? old.deletedBy) !== undefined && { deletedBy: n.deletedBy || old.deletedBy || "" }) });
       continue;
     }
     // Bản mới có thể thiếu phần trả lời, nhắc tên khi cuộc này vừa tắt lưu tin nhắn; phần đã lưu thì giữ
     const m: Message = { ...(old.quote && { quote: old.quote }), ...(old.mentions && { mentions: old.mentions }), ...n };
+    if (old.quote && n.quote && old.quote.id === n.quote.id && BLANKED.test(n.quote.text)) m.quote = old.quote;
     const media = mergeMedia(old.media, n.media);
     if (media) m.media = media;
     // Zalo không biết thì giữ lượt thích đã lưu; biết là đã bỏ hết thì bỏ theo

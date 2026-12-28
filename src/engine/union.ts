@@ -16,7 +16,7 @@ const saved = (l: Media[] | undefined) => l?.filter((x) => x.status === "saved")
 /** Cùng một tin ở hai nơi. Trả lại đúng m khi kho chính không thiếu gì. */
 function richer(m: Message, c: Message): Message {
   // Máy mới đọc lại tin đã thu hồi thì chỉ còn vỏ, còn bản sao có thể vẫn giữ nội dung
-  if (m.recalled && !m.text && !m.media?.length && (c.text || c.media?.length)) return { ...c, recalled: true, ...((c.recalledAt ?? m.recalledAt) && { recalledAt: c.recalledAt ?? m.recalledAt }) };
+  if (m.recalled && !m.text && !m.media?.length && (c.text || c.media?.length)) return { ...c, recalled: true, ...((c.recalledAt ?? m.recalledAt) && { recalledAt: c.recalledAt ?? m.recalledAt }), ...((m.deletedBy ?? c.deletedBy) !== undefined && { deletedBy: m.deletedBy || c.deletedBy || "" }) };
   // Ảnh Zalo đã xoá thì máy mới không tải được nữa, còn bản sao có thể đã lưu
   return saved(c.media) > saved(m.media) ? { ...m, media: c.media!.map((x, i) => (m.media?.[i]?.status === "saved" ? m.media[i] : x)) } : m;
 }

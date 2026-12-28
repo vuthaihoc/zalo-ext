@@ -264,6 +264,12 @@ describe("hỏi nhẹ xem cuộc nào vừa đổi", () => {
     expect(await last()).toHaveLength(1);
   });
 
+  it("tin bị xoá với mọi người thì kèm người xoá, tin thu hồi thì không", async () => {
+    const p = await new Page({ db: [{ ...row(say(1, NOW - 4000)), msgType: 71, uidSenderDel: "55" }, { ...row(say(2, NOW - 3000)), msgType: 71, uidSenderDel: "0" }, { ...row(say(3, NOW - 2000)), msgType: 71 }, { ...row(say(4, NOW - 1000)), msgType: 70, uidSenderDel: "55" }] as never }).start();
+    const got = (await p.ask("messages", { key: "g1", from: NOW - DAY, to: NOW })) as { type: string; deletedBy?: { uid: string } }[];
+    expect(got.map((m) => [m.type, m.deletedBy?.uid])).toEqual([["MSG_DEL_EVERYONE", "55"], ["MSG_DEL_EVERYONE", "0"], ["MSG_DEL_EVERYONE", ""], ["MSG_UNDO", undefined]]);
+  });
+
   it("tin bị thu hồi: chỉ những tin gửi từ mốc trở đi, trong những cuộc còn hoạt động", async () => {
     const db = [row(say(3, NOW - 1000)), { ...row(say(2, NOW - 2000)), msgType: 70 }, { ...row(say(1, NOW - 9 * DAY)), msgType: 71 }];
     const p = await new Page({ db, previews: [near("g1", 1000)] }).start();

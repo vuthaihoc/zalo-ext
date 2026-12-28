@@ -56,6 +56,7 @@ export function normalize(raw: ZaloMessage, selfId: string, tz: string): Message
   switch (raw.type) {
     case "MSG_UNDO": case "MSG_DEL_EVERYONE":
       out.recalled = true; // Zalo đã thay nội dung bằng câu thông báo
+      if (raw.type === "MSG_DEL_EVERYONE") out.deletedBy = uid(raw.deletedBy?.uid);
       return out;
     case "MSG_TEXT": set("text", plain); break;
     case "MSG_PHOTO": case "MSG_PHOTO_2": case "MSG_DOODLE":

@@ -29,6 +29,8 @@ export interface ZaloMessage {
   mentions?: unknown;
   /** Bỏ trống: không biết. Danh sách rỗng: từng có, nay đã bỏ hết */
   reactions?: ZaloReaction[];
+  /** Chỉ có ở tin bị xoá với mọi người. uid "0" là chính mình, trống là Zalo không ghi ai */
+  deletedBy?: { uid: string; name: string };
 }
 
 /** Một người thả một biểu tượng. uid "0" là chính mình. icon là mã của Zalo, ví dụ "/-heart" */
@@ -90,6 +92,8 @@ export interface Message {
   recalled?: true;
   /** Lần đầu extension thấy tin đã bị thu hồi */
   recalledAt?: string;
+  /** Có mặt khi tin bị xoá chứ không phải người gửi thu hồi: mã người xoá, trống là Zalo không ghi ai. recalled vẫn là true */
+  deletedBy?: string;
   /** Nội dung nguyên gốc của loại tin chưa hiểu hết */
   raw?: unknown;
 }

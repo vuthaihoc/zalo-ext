@@ -155,6 +155,7 @@ const nameOf = (id: string) => { try { const n = text(profiles()?.getDName(id));
 const keyOf = (v: unknown) => String((v && typeof v === "object" ? (v as Any).userId : v) ?? "").replace(/^u(?=\d)/, "");
 
 interface Liked { id: string; key: string; cliMsgId: string; at: number; reactions: Omit<ZaloReaction, "name">[] }
+const whoOf = (v: unknown) => { const uid = v == null ? "" : String(v); return { uid, name: uid && uid !== "0" ? nameOf(uid) : "" }; };
 const named = (l: Liked | undefined): ZaloReaction[] | undefined => l?.reactions.map((x) => ({ ...x, name: x.uid === "0" ? "" : nameOf(x.uid) }));
 let liked: { who: string; until: number; byId: Map<string, Liked> | null } | undefined;
 /**
@@ -265,7 +266,7 @@ const commands: { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
         id: String(m.msgId ?? ""), cliMsgId: String(m.cliMsgId ?? ""), from: sender, fromName: text(m.dName) || (sender === "0" ? "" : nameOf(sender)),
         ts: Number(m.sendDttm), type: unsent.has(String(m.status)) ? "MSG_LOCAL" : typeName(m.msgType), ttl: Number(m.ttl) || 0, e2ee: encrypted.has(String(m.e2eeStatus)),
         message: m.message, quote: m.quote || undefined, mentions: m.mentions?.length ? m.mentions : undefined,
-        reactions: named(likesOf?.get(String(m.msgId))),
+        reactions: named(likesOf?.get(String(m.msgId))), ...(typeName(m.msgType) === "MSG_DEL_EVERYONE" && { deletedBy: whoOf(m.uidSenderDel) }),
       };
     });
   },

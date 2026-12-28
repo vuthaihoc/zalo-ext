@@ -10,7 +10,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.24.0):**
+**Đang có (0.24.1):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -206,7 +206,7 @@ _logs/                                        nhật ký chi tiết để tìm l
 ## Nên biết
 
 - Không lưu: cuộc trò chuyện bật "Chặn chia sẻ", tin mã hoá đầu cuối, tin tự xoá.
-- Tin bị thu hồi sau khi đã backup vẫn còn nội dung trong kho, có đánh dấu.
+- Tin bị thu hồi, hay bị quản trị viên nhóm xoá, sau khi đã backup thì vẫn còn nội dung trong kho, có đánh dấu và ghi rõ ai xoá. Tin mất trước lần backup đầu tiên thì chỉ còn dấu này.
 - Backup không đánh dấu đã xem, không gửi tin, và không xoá file nào trong kho. Chỉ khi bạn tự bấm **Dọn máy** thì extension mới xoá ảnh, video và tệp cũ khỏi thư mục trên máy. Dữ liệu chỉ đi tới nơi lưu bạn chọn.
 - File trong kho chỉ được mã hoá khi bạn bật, hiện có cho Google Drive và S3: xem [docs/dung-ma-hoa.md](docs/dung-ma-hoa.md). Khoá mã hoá, khoá S3, Client secret và refresh token của Google nằm trong bộ nhớ của extension trên máy này, không mã hoá thêm; hãy dùng khoá chỉ có quyền với đúng thư mục backup.
 - Thư viện giữ một bản mục lục có chữ của tin nhắn trong trình duyệt để mở nhanh; xoá được ở mục **Dung lượng**.

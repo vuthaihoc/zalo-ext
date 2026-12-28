@@ -525,7 +525,7 @@ Có từ 0.18.0. Backup và Thư viện chỉ dùng kho chính; mỗi ngày mộ
 1. Đọc file ngày đang có, gộp theo `id` (nếu trống thì theo `cliMsgId`).
 2. Tin đã có trên kho mà Zalo không còn thì **giữ nguyên**, không xoá.
 3. Reaction, trạng thái media lấy bản mới nhất.
-4. Tin bị thu hồi: thêm `recalledAt`; nội dung xử lý theo cài đặt (mục 9).
+4. Tin bị thu hồi: thêm `recalled`, `recalledAt`; nội dung xử lý theo cài đặt (mục 9). Tin bị xoá với mọi người (`MSG_DEL_EVERYONE`, trong nhóm chỉ quản trị viên làm được với tin của người khác) thì thêm `deletedBy` là mã người xoá, để trống khi Zalo không ghi (0.24.1). Tin khác đang trích lại tin đó thì giữ chữ trích đã lưu, vì Zalo thay luôn chữ ở đó.
 5. Tránh hai máy ghi đè nhau: S3 ghi có điều kiện bằng `If-Match`; Drive so phiên bản file trước và sau khi ghi. Nếu lệch thì đọc lại, gộp rồi ghi lại. Thư mục trên máy so thời điểm sửa cuối của file.
 
 ### 7.2 File ngày: `2026-12-22.md`

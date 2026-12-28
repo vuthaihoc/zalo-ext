@@ -156,6 +156,7 @@ Tìm được khi đọc mã Zalo Web và thử trong trang thật với dữ li
 - Bảng `Core.PreviewMsg` giữ tin cuối của từng cuộc, khoá là `convId`, có mục lục `messageTime`. Cột này là **chữ**, 13 chữ số, nên tìm theo khoảng bằng chữ cùng độ dài thì đúng thứ tự.
 - Dòng trong bảng được Zalo mã hoá, nên đọc cả bảng nặng hơn nhiều so với đọc theo khoảng. Live mode hỏi theo khoảng, và mỗi phút đọc cả bảng một lần phòng khi có dòng ghi giờ kiểu khác.
 - Tin bị thu hồi giữ nguyên `msgId`, chỉ đổi loại thành `MSG_UNDO`. Tin không phải tin cuối thì bảng này không đổi, nên phải tìm riêng trong bảng tin.
+- Tin bị xoá với mọi người cũng giữ `msgId`, loại là `MSG_DEL_EVERYONE` (-27), thêm cột `uidSenderDel` là mã người xoá (`"0"` là chính mình). Zalo hiện là "‹Tên› đã xóa tin nhắn này". Trong nhóm, chỉ quản trị viên xoá được tin của người khác. Đọc từ mã Zalo Web ngày 28/12/2026; nhật ký backup thật có gặp loại này.
 - `Conversation`, `Friend`, `Group` có khoá là `userId`. `getMulti` có thể báo lỗi khi thiếu khoá, `getMultiIfExists` thì bỏ qua khoá thiếu.
 - Bảng tin cuối có thể đổi trước khi tin được ghi xuống máy, nên đọc không thấy tin thì phải đợi rồi đọc lại.
 - Trong mã có sự kiện `ReceiveNewMsg`. **Không dùng**, vì phiên giả không nhận tin thật nên không kiểm chứng được nó báo lúc nào và có báo đủ không.

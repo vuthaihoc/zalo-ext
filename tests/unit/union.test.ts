@@ -24,6 +24,10 @@ describe("Gộp tin trong ngày", () => {
   it("tin chưa có mã của Zalo thì so bằng mã tạm", () => {
     expect(both([msg(1, { id: "" })], [msg(1, { id: "" })])).toBeNull(); expect(both([msg(1, { id: "" })], [msg(2, { id: "" })])).toHaveLength(2);
   });
+  it("máy mới đọc lại tin bị quản trị viên xoá: giữ nội dung ở bản sao và tên người xoá", () => {
+    expect(both([msg(1, { text: "", recalled: true, recalledAt: "nay", deletedBy: "55" })], [msg(1)])).toEqual([msg(1, { recalled: true, recalledAt: "nay", deletedBy: "55" })]);
+    expect(both([msg(1, { text: "", recalled: true, recalledAt: "nay" })], [msg(1, { recalled: true, recalledAt: "xưa", deletedBy: "55" })])).toEqual([msg(1, { recalled: true, recalledAt: "xưa", deletedBy: "55" })]);
+  });
   it("máy mới đọc lại tin đã thu hồi: nội dung ở bản sao không mất", () => {
     expect(both([msg(1, { text: "", recalled: true, recalledAt: "nay" })], [msg(1)])).toEqual([msg(1, { recalled: true, recalledAt: "nay" })]);
   });
