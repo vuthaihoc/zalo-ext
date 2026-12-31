@@ -6,6 +6,7 @@ import { messageOf } from "../core/errors.ts";
 import { KINDS, type UsedKind } from "../core/usage.ts";
 import { measure } from "../engine/usage.ts";
 import { openCache } from "../library/cache.ts";
+import { openThumbs, THUMB } from "../library/thumbs.ts";
 import { Outbox } from "../storage/outbox.ts";
 import { loadUsed, saveUsed, type SavedUsed } from "../storage/place.ts";
 import { loadBeyond } from "../storage/reach.ts";
@@ -47,18 +48,18 @@ export function useUsed(home: Home | null | undefined) {
   return { used, counting, problem, recount: () => { force.current = true; ask((n) => n + 1); } };
 }
 
-interface Here { program: number; index: number; held: number; state: number; /** Đã xoá nhưng Chrome chưa trả lại chỗ trên đĩa */ slack: number }
+interface Here { program: number; index: number; /** Ảnh thu nhỏ của lưới ảnh */ thumbs: number; held: number; state: number; /** Đã xoá nhưng Chrome chưa trả lại chỗ trên đĩa */ slack: number }
 /** Extension chiếm bao nhiêu trên máy này, không tính bản backup. */
 async function onDevice(): Promise<Here> {
-  const [estimate, settings, held, indexed, program] = await Promise.all([
+  const [estimate, settings, held, indexed, thumbs, program] = await Promise.all([
     navigator.storage.estimate() as Promise<StorageEstimate & { usageDetails?: { indexedDB?: number } }>,
-    chrome.storage.local.getBytesInUse(null), new Outbox().size(), openCache().then((c) => c.find("")),
+    chrome.storage.local.getBytesInUse(null), new Outbox().size(), openCache().then((c) => c.find("")), openThumbs().then((s) => s.size()).catch(() => 0),
     new Promise<FileSystemDirectoryEntry>((ok) => chrome.runtime.getPackageDirectoryEntry((d) => ok(d as unknown as FileSystemDirectoryEntry))).then(sizeOfDir),
   ]);
   const all = estimate.usage ?? 0;
-  // Chrome chỉ cho biết tổng của mọi cơ sở dữ liệu. Ngoài phần giữ tạm thì gần như toàn bộ là mục lục.
-  const rest = Math.max(0, (estimate.usageDetails?.indexedDB ?? all) - held), index = indexed.length ? rest : 0, slack = !index && rest > 256 * 1024 ? rest : 0;
-  return { program, index, held, slack, state: settings + Math.max(0, all - index - held - slack) };
+  // Chrome chỉ cho biết tổng của mọi cơ sở dữ liệu. Ngoài phần giữ tạm và ảnh thu nhỏ thì gần như toàn bộ là mục lục.
+  const rest = Math.max(0, (estimate.usageDetails?.indexedDB ?? all) - held - thumbs), index = indexed.length ? rest : 0, slack = !index && rest > 256 * 1024 ? rest : 0;
+  return { program, index, thumbs, held, slack, state: settings + Math.max(0, all - index - thumbs - held - slack) };
 }
 async function sizeOfDir(dir: FileSystemDirectoryEntry): Promise<number> {
   const reader = dir.createReader();
@@ -83,6 +84,7 @@ export function UsageView() {
   const look = useCallback(() => onDevice().then(set, () => set(null)), []);
   useEffect(() => { void look(); window.addEventListener("focus", look); return () => window.removeEventListener("focus", look); }, [look, used?.at]);
   if (home === undefined) return null;
+  const forget = () => void openThumbs().then((s) => s.clear()).then(() => say("Đã xoá ảnh thu nhỏ."), () => say("Chưa xoá được, hãy thử lại.")).then(look);
   const clear = () => void openCache().then((c) => c.clear()).then(() => say("Đã xoá mục lục."), () => say("Chưa xoá được, hãy thử lại.")).then(look);
   return (
     <div className="usage">
@@ -113,17 +115,18 @@ export function UsageView() {
         {here === null && <p className="bad" role="alert">Chrome chưa cho biết dung lượng. Hãy tải lại trang này.</p>}
         {here && (
           <>
-            <p className="total">{sizeOf(here.program + here.index + here.held + here.slack + here.state)}<small>không tính bản backup</small></p>
+            <p className="total">{sizeOf(here.program + here.index + here.thumbs + here.held + here.slack + here.state)}<small>không tính bản backup</small></p>
             <table><tbody>
               <Line name="Mục lục Thư viện" note="Có cả chữ trong tin nhắn, để mở và tìm nhanh. Xoá đi thì lần mở sau đọc lại từ kho, bản backup không bị đụng tới." bytes={here.index}>
                 {here.index > 0 && <button onClick={clear}>Xoá mục lục</button>}<span role="status">{said}</span>
               </Line>
+              {here.thumbs > 0 && <Line name="Ảnh thu nhỏ" note={`Để lưới ảnh trong Thư viện hiện nhanh. Tối đa ${sizeOf(THUMB.all)}, đầy thì tự bỏ ảnh lâu không xem. Xoá đi thì tạo lại khi bạn xem.`} bytes={here.thumbs}><button onClick={forget}>Xoá ảnh thu nhỏ</button></Line>}
               {here.held > 0 && <Line name="Đang giữ tạm" note="Tin và ảnh chờ ghi vào nơi lưu. Ghi xong thì tự xoá." bytes={here.held} />}
               {here.slack > 0 && <Line name="Chờ Chrome dọn" note="Đã xoá rồi, Chrome sẽ tự trả lại chỗ này sau." bytes={here.slack} />}
               <Line name="Chương trình" bytes={here.program} />
               <Line name="Cài đặt và trạng thái" bytes={here.state} />
             </tbody></table>
-            <p className="hint">Ảnh và video bạn xem trong Thư viện được đọc thẳng từ kho, không lưu thêm bản nào trên máy.</p>
+            <p className="hint">Ảnh gốc và video bạn xem trong Thư viện được đọc thẳng từ kho, không lưu thêm bản nào trên máy.</p>
           </>
         )}
       </section>

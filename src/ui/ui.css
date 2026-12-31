@@ -210,6 +210,7 @@ mark { background: color-mix(in srgb, var(--accent) 26%, transparent); color: in
 a { color: var(--accent); }
 .views { display: flex; gap: 2px; margin: -6px 0; } .views .icon[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); } .sorting { justify-content: space-between; font-size: 13px; color: var(--dim); } .sorting select { font-size: 13px; padding: 3px 4px; margin-left: 4px; } .sorting button { padding: 3px 10px; font-size: 13px; }
 .file .title { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .file .title:hover { color: var(--accent); } .file .title .veil { color: var(--dim); }
+/* Lưới chỉ có ô ở gần khung nhìn, phần còn lại là khoảng đệm, xem Grid.tsx */ .albums { display: flex; flex-direction: column; gap: 10px; } .albums .photos { box-sizing: border-box; align-content: start; }
 .album { gap: 6px; align-items: stretch; } .album h2 { font-size: 13px; color: var(--dim); }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; } .room2 .results .photos, .room1 .results .photos, .welcome .photos { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } .split .results .photos { grid-template-columns: repeat(3, 1fr); }
 .photos button { padding: 0; border: 0; border-radius: 6px; overflow: hidden; aspect-ratio: 1; background: var(--soft); }

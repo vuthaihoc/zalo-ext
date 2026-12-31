@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { firstBelow } from "../../library/grid.ts";
 import { highlight } from "../../library/query.ts";
 import { readKept } from "../../library/keep.ts";
 import { isAway } from "../../storage/reach.ts";
@@ -34,7 +35,8 @@ export const Linked = ({ text, words = [] }: { text: string; words?: string[] })
 export function useNear<T extends Element>(margin = "600px"): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null), [near, set] = useState(false);
   useEffect(() => {
-    const o = new IntersectionObserver(([e]) => set(e!.isIntersecting),
+    // Trang bận thì Chrome gộp nhiều lần báo làm một, cũ trước mới sau; lấy lần đầu là lấy nhầm tình trạng đã qua, rồi kẹt ở đó
+    const o = new IntersectionObserver((l) => set(l.at(-1)!.isIntersecting),
       // Nằm trong dòng thời gian thì tính theo chính khung cuộn đó; ở chỗ khác thì scrollMargin mới tính cả khung cuộn bên trong trang
       { root: ref.current!.closest(".flow"), rootMargin: margin, scrollMargin: margin } as IntersectionObserverInit);
     o.observe(ref.current!);
@@ -52,7 +54,7 @@ export function useHold(box: React.RefObject<HTMLElement | null>, rows: string, 
   const mark = () => {
     const b = box.current;
     if (!b) return;
-    const top = b.getBoundingClientRect().top, el = b.scrollTop > 0 ? [...b.querySelectorAll(rows)].find((x) => x.getBoundingClientRect().bottom > top) : undefined;
+    const top = b.getBoundingClientRect().top, el = b.scrollTop > 0 ? firstBelow(b.querySelectorAll(rows), top) : undefined;
     seen.current = el ? { el, top: el.getBoundingClientRect().top - top, view } : null;
   };
   useLayoutEffect(() => {

@@ -87,7 +87,7 @@ Stores the user's settings on this device: the name of the chosen storage locati
 `unlimitedStorage`
 
 ```text
-The search index of the user's backup and any messages or photos waiting to be written (for example when the folder or bucket is temporarily unavailable) are kept in the browser, along with a list of files already copied between the user's storage locations. With years of chat history and photos this can exceed the default quota, and losing it would mean losing messages.
+The search index of the user's backup and any messages or photos waiting to be written (for example when the folder or bucket is temporarily unavailable) are kept in the browser, along with a list of files already copied between the user's storage locations and small previews (up to 200 MB) of photos the user has viewed. With years of chat history and photos this can exceed the default quota, and losing it would mean losing messages.
 ```
 
 `offscreen`

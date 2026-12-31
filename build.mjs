@@ -25,7 +25,7 @@ const common = {
   minify: !watching, sourcemap: watching ? "inline" : false, define: { __VERSION__: JSON.stringify(version), __DRIVE__: String(drive), "process.env.NODE_ENV": watching ? '"development"' : '"production"' },
 };
 const builds = [
-  { ...common, format: "esm", jsx: "automatic", entryPoints: ["src/app/background.ts", "src/app/offscreen.ts", "src/ui/panel.tsx", "src/ui/settings.tsx", "src/ui/library.tsx", "src/ui/old.tsx", "src/ui/ui.css"] },
+  { ...common, format: "esm", jsx: "automatic", entryPoints: ["src/app/background.ts", "src/app/offscreen.ts", "src/ui/panel.tsx", "src/ui/settings.tsx", "src/ui/library.tsx", "src/ui/old.tsx", "src/ui/library/thumb.ts", "src/ui/ui.css"] },
   // Mã chạy trong trang Zalo không được để lộ biến ra trang
   { ...common, format: "iife", entryPoints: ["src/zalo/reader.ts", "src/zalo/bridge.ts"] },
 ];

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { dayOf } from "../../core/day.ts";
 import { facetOf, latest, type Label, type Shelves } from "../../library/browse.ts";
 import { senderOf, type Archive, type Conv, type Hit } from "../../library/library.ts";
@@ -6,7 +6,9 @@ import { snippet } from "../../library/query.ts";
 import type { Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
 import { Face, useStickerLabel } from "./Face.tsx";
-import { download, Marked, MISSING, openFile, Paged, Picture, sizeOf, viewable, when } from "./parts.tsx";
+import { Cell, Grid, type Album } from "./Grid.tsx";
+import { download, Marked, MISSING, openFile, Paged, sizeOf, viewable, when } from "./parts.tsx";
+import { Thumb } from "./Thumb.tsx";
 import type { Place } from "./Timeline.tsx";
 
 const LABEL: Record<string, string> = { sticker: "[Nhãn dán]", call: "[Cuộc gọi]", contact: "[Danh thiếp]", location: "[Vị trí]", poll: "[Bình chọn]", image: "[Ảnh]", gif: "[Ảnh động]", video: "[Video]", voice: "[Tin nhắn thoại]", file: "[Tệp]", unknown: "[Tin chưa nhận diện]" };
@@ -72,27 +74,23 @@ export function Tile({ h, root, store, tz, open }: { h: Hit; root: string; store
   const x = h.item!, what = `${senderOf(h)}, ${h.conv.name}, ${when(h.row.t, tz)}`;
   return (
     <button title={what} onClick={open} aria-label={`${x.kind === "video" ? "Video" : "Ảnh"} của ${what}`}>
-      {x.kind === "video" ? <span className="film"><Play /><small>{x.duration ? seconds(x.duration) : "Video"}</small></span> : <Picture store={store} path={root + x.path} alt="" fit />}
+      {x.kind === "video" ? <span className="film"><Play /><small>{x.duration ? seconds(x.duration) : "Video"}</small></span> : <Thumb store={store} path={root + x.path} />}
       <Liked h={h} />
     </button>
   );
 }
 
 export function Photos({ hits, liked, archive, store, view, open }: { hits: Hit[]; view: string; /** Đang xếp theo lượt thích */ liked: boolean; archive: Archive; store: Store; open: (at: number) => void }) {
-  return (
-    <Paged list={hits} size={60} view={view}>
-      {(part) => {
-        const groups: { title: string; from: number; list: Hit[] }[] = [];
-        part.forEach((h, i) => { const title = liked ? "Nhiều lượt thích nhất" : h.rank ? "Khớp với chữ xung quanh ảnh" : `Tháng ${Number(h.day.slice(5, 7))}/${h.day.slice(0, 4)}`; const g = groups.at(-1); if (g?.title === title) g.list.push(h); else groups.push({ title, from: i, list: [h] }); });
-        return groups.map((g) => (
-          <section key={g.title + g.from} className="album">
-            <h2>{g.title}</h2>
-            <div className="photos">{g.list.map((h, i) => <Tile key={h.item!.path} h={h} root={archive.root} store={store} tz={archive.timezone} open={() => open(g.from + i)} />)}</div>
-          </section>
-        ));
-      }}
-    </Paged>
-  );
+  const albums = useMemo(() => {
+    const out: Album<Hit>[] = [];
+    for (const h of hits) { const title = liked ? "Nhiều lượt thích nhất" : h.rank ? "Khớp với chữ xung quanh ảnh" : `Tháng ${Number(h.day.slice(5, 7))}/${h.day.slice(0, 4)}`, a = out.at(-1); if (a?.title === title) a.list.push(h); else out.push({ title, list: [h] }); }
+    return out;
+  }, [hits, liked]);
+  const last = useRef(open), { root, timezone: tz } = archive;
+  last.current = open;
+  const draw = useCallback((h: Hit, at: number) => <Tile h={h} root={root} store={store} tz={tz} open={() => last.current(at)} />, [root, store, tz]);
+  const cell = useCallback((h: Hit, at: number) => <Cell key={h.item!.path} x={h} at={at} draw={draw} />, [draw]);
+  return <Grid albums={albums} view={view} cell={cell} />;
 }
 
 const Row = ({ badge, children, note, acts, on }: { badge: string; children: ReactNode; note: ReactNode; acts: ReactNode; on: boolean }) => (

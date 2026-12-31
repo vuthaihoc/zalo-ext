@@ -398,6 +398,7 @@ Khi bật mã hoá, người dùng tải về `ZaloKeep-ma-khoi-phuc.txt`: mã k
 | Chỗ | Có gì | Đề xuất |
 |---|---|---|
 | Mục lục Thư viện (`kho-chat-library`) | Toàn bộ chữ trong tin nhắn | Giữ nguyên |
+| Ảnh thu nhỏ (`kho-chat-thumbs`, từ 0.25.0) | Bản 256×256 của những ảnh đã xem trong lưới, tối đa 200 MB | Giữ nguyên, có nút xoá |
 | Phần giữ tạm (`kho-chat-outbox`) | Tin và ảnh chờ ghi, tới 2 GB | Giữ nguyên, tự xoá khi ghi xong |
 | `chrome.storage` | Danh sách cuộc trò chuyện, kết quả lượt gần nhất (có tên) | Giữ nguyên |
 | Khoá mã hoá, khoá S3 (`kho-chat`) | Khoá | Giữ nguyên |

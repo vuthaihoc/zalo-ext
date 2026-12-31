@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 28/12/2026. Áp dụng từ bản 0.24.1.
+Cập nhật: 31/12/2026. Áp dụng từ bản 0.25.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -40,6 +40,7 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 
 - cài đặt, danh sách cuộc trò chuyện và kết quả lượt chạy gần nhất;
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
+- ảnh thu nhỏ của những ảnh bạn đã xem trong lưới ảnh, tối đa 200 MB;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
 - địa chỉ của những nơi lưu bạn đã nối, và khoá S3 nếu bạn dùng S3, cho tới khi bạn bấm **Gỡ kết nối**;
 - số file và dung lượng của từng nơi lưu trong lần đếm gần nhất;
@@ -47,7 +48,7 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 - khoá mã hoá và mã khôi phục, nếu bạn bật mã hoá cho nơi lưu;
 - địa chỉ email Google của những nơi đã nối, nếu bạn lưu lên Google Drive. Nếu bạn tự điền Client ID thì có thêm Client secret và refresh token. Đăng nhập bằng tài khoản Google trong Chrome thì Chrome giữ quyền, extension không cất.
 
-Extension **không mã hoá thêm** những dữ liệu trong trình duyệt này, kể cả mục lục của Thư viện và khoá. Ai dùng được máy hoặc hồ sơ Chrome của bạn thì đọc được.
+Extension **không mã hoá thêm** những dữ liệu trong trình duyệt này, kể cả mục lục của Thư viện, ảnh thu nhỏ và khoá. Ai dùng được máy hoặc hồ sơ Chrome của bạn thì đọc được.
 
 Khi bạn bấm **Chép chuỗi xác thực**, extension đưa địa chỉ của một nơi lưu vào bảng nhớ tạm của máy để bạn dán sang máy khác. Với Google Drive thì có thêm địa chỉ email. Với S3, và Google Drive dùng Client ID riêng, trong chuỗi có cả khoá để vào nơi đó. Extension không gửi chuỗi đi đâu; ai có chuỗi thì dùng được khoá bên trong. Mật khẩu và khoá mã hoá không nằm trong chuỗi.
 
@@ -82,7 +83,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 
 - **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
 - **Tắt theo dõi** bằng công tắc ở đầu Thư viện.
-- **Xoá mục lục** trong mục **Dung lượng**.
+- **Xoá mục lục** và **Xoá ảnh thu nhỏ** trong mục **Dung lượng**.
 - **Gỡ kết nối** trong mục **Nơi lưu** để extension quên địa chỉ, khoá S3 hoặc đăng nhập Google của nơi đó. File đã lưu ở đó vẫn còn. Khoá mã hoá vẫn được giữ trên máy này, vì có thể đó là chỗ duy nhất còn khoá.
 - **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3 và đăng nhập Google.
 - **Ngừng cho dùng Google Drive** ở trang [Kết nối với bên thứ ba](https://myaccount.google.com/connections) của tài khoản Google. Các file đã lưu trên Drive vẫn còn.
@@ -104,7 +105,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 28 December 2026. Applies from version 0.24.1.
+Last updated: 31 December 2026. Applies from version 0.25.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -142,6 +143,7 @@ By default, photos are tagged with the sender, time, conversation name and relat
 
 - settings, the conversation list and the result of the latest run;
 - the Library index, which includes message text;
+- small previews of the photos you have viewed in the photo grid, up to 200 MB;
 - messages and photos held temporarily while your chosen place cannot be written to;
 - the addresses of the places you connected, and your S3 keys if you use S3, until you click **Gỡ kết nối** (Remove connection);
 - the number of files and total size of each place when last counted;
@@ -149,7 +151,7 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - the encryption key and recovery code, if you turn on encryption for a storage location;
 - the email address of the Google account for each connected place, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
-The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index and the key. Anyone who can use your computer or your Chrome profile can read it.
+The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index, the photo previews and the key. Anyone who can use your computer or your Chrome profile can read it.
 
 When you click **Chép chuỗi xác thực** (Copy connection string), the extension puts the address of one storage place on your clipboard so you can paste it on another computer. For Google Drive it also includes the email address. For S3, and for Google Drive with your own client ID, the string also contains the keys to that place. The extension does not send the string anywhere; anyone who has it can use the keys inside. Encryption passwords and keys are never in the string.
 

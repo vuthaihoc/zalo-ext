@@ -189,6 +189,11 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
 - Tệp HTML và SVG không có nút Mở, vì mở ra là chạy mã trong đó với quyền của extension.
 - Bộ lọc gõ nhanh: `người:"Trần B"`, `nhóm:"gia đình"`, `có:ảnh`, `trước:12/2026`, `từ:01/11/2026`, `ngày:22/12/2026`. Gõ không dấu, hoặc `from: in: has: before: after: on:` cũng được.
 - **Ảnh và video có hai dạng**: lưới có ảnh thu nhỏ, và danh sách chỉ ghi loại tệp, không đọc file ảnh nào. Danh sách xếp theo ngày, dung lượng, người gửi, loại tệp, lượt thích; dạng đang chọn được nhớ lại.
+- **Lưới ảnh nhiều nghìn tấm** (0.25.0), xem `src/library/grid.ts`, `src/ui/library/Grid.tsx`, `src/library/thumbs.ts`:
+  - Nhóm theo tháng vẫn giữ đúng chiều cao, nhưng chỉ những hàng gần khung nhìn mới có ô thật, khoảng 120 ô dù kho có bao nhiêu ảnh. Đổi cỡ trang hay có ảnh mới tới thì ảnh đang xem vẫn ở chỗ cũ.
+  - Ảnh thu nhỏ 256×256, WebP, tạo ở một luồng riêng khi ô được nhìn tới lần đầu, ảnh đang nhìn thấy làm trước. Cất trong IndexedDB `kho-chat-thumbs`, trần 200 MB. **Không cất vào kho**: kho dùng 10 năm sẽ thêm hàng vạn file nhỏ, và bản sao phải giống hệt kho chính.
+  - Đo ở Chrome 157 trên Linux, trang 1300×900, kho bịa trên máy chủ S3 giả ở cùng máy, ảnh JPEG XL 5 triệu điểm ảnh khoảng 300 KB, ngày 31/12/2026. Kéo xuống nhanh: bản 0.24.1 từ 68 khung hình mỗi giây (120 ô) xuống 16 (1.000 ô) rồi 13 (3.000 ô); bản 0.25.0 khoảng 50 với cả 3.000 và 20.000 ảnh. Từ lúc cuộn tới lúc mọi ô có hình: 4,2 đến 4,8 giây xuống 0,1 đến 3,5 giây; quay lại chỗ đã xem thì dưới 0,1 giây.
+  - Đo thời gian ảnh hiện thì phải nhìn ảnh chụp màn hình. `img.complete` và `img.decode()` báo xong trước khi ảnh thật sự được vẽ.
 - **Ảnh đại diện** cạnh tin đầu tiên của mỗi người, ở danh sách cuộc trò chuyện và cột thông tin, đọc từ kho. Không có thì hiện chữ đầu của tên.
 - **Nhãn dán** hiện bằng hình, tìm được theo chữ Zalo ghi cho nhãn hoặc tên bộ. Chưa có hình thì ghi "Nhãn dán".
 - **Lượt thích** đè lên góc dưới của tin như Zalo, không chiếm riêng một dòng; bấm để xem ai đã thả. Nút "Nhiều lượt thích" lọc và xếp theo số lượt, gõ `có:thích` cũng được.
@@ -215,7 +220,7 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 ### 4.6c Dung lượng
 
 - **Bản backup:** tổng và từng loại (ảnh, video, thoại, tệp, tin nhắn, nhật ký). Đếm từ danh sách file của nơi lưu, không đọc nội dung. File khác của người dùng nằm chung thư mục thì không tính.
-- **Extension trên máy này:** mục lục Thư viện (xoá được), phần đang giữ tạm, chương trình, cài đặt.
+- **Extension trên máy này:** mục lục Thư viện và ảnh thu nhỏ (xoá được), phần đang giữ tạm, chương trình, cài đặt.
 - Nhớ lần đếm trước để hiện ngay, và tự đếm lại khi đã có lượt backup mới hơn.
 - **Theo nơi lưu** (0.22.0), khi đã nối từ hai nơi: kho chính tự đếm; bản sao cộng từ sổ chép, không hỏi mạng; nơi khác bấm mới đếm rồi nhớ lại.
 - **Chỗ trống của Google Drive** (0.22.0): hỏi `about.storageQuota` của [Drive API](https://developers.google.com/workspace/drive/api/reference/rest/v3/about), dùng được với quyền `drive.file`. Còn dưới 1 GB thì cảnh báo ngay tại đó. S3 không có cách hỏi chung, còn thư mục trên máy thì Chrome không cho biết.
