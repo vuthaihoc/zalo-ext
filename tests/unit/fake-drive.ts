@@ -77,6 +77,11 @@ export class FakeDrive {
     if (id && id !== "root" && !this.items.has(id)) return failure(404, "notFound");
     if (method === "GET" && id) {
       const f = this.items.get(id)!;
+      const cut = /^bytes=(\d+)-(\d+)$/.exec(h.get("range") ?? "");
+      if (q.get("alt") === "media" && cut) {
+        const from = Number(cut[1]), part = f.data.slice(from, Number(cut[2]) + 1);
+        return part.length ? new Response(part, { status: 206, headers: { "content-range": `bytes ${from}-${from + part.length - 1}/${f.data.length}` } }) : failure(416, "requestedRangeNotSatisfiable");
+      }
       return q.get("alt") === "media" ? new Response(f.data.slice(), { status: 200 }) : reply(200, this.show(f));
     }
     if (method === "GET") {

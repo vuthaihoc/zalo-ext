@@ -48,7 +48,7 @@ export function useUsed(home: Home | null | undefined) {
   return { used, counting, problem, recount: () => { force.current = true; ask((n) => n + 1); } };
 }
 
-interface Here { program: number; index: number; /** Ảnh thu nhỏ của lưới ảnh */ thumbs: number; held: number; state: number; /** Đã xoá nhưng Chrome chưa trả lại chỗ trên đĩa */ slack: number }
+interface Here { program: number; index: number; /** Ảnh thu nhỏ của ảnh, video và tệp */ thumbs: number; held: number; state: number; /** Đã xoá nhưng Chrome chưa trả lại chỗ trên đĩa */ slack: number }
 /** Extension chiếm bao nhiêu trên máy này, không tính bản backup. */
 async function onDevice(): Promise<Here> {
   const [estimate, settings, held, indexed, thumbs, program] = await Promise.all([
@@ -120,7 +120,7 @@ export function UsageView() {
               <Line name="Mục lục Thư viện" note="Có cả chữ trong tin nhắn, để mở và tìm nhanh. Xoá đi thì lần mở sau đọc lại từ kho, bản backup không bị đụng tới." bytes={here.index}>
                 {here.index > 0 && <button onClick={clear}>Xoá mục lục</button>}<span role="status">{said}</span>
               </Line>
-              {here.thumbs > 0 && <Line name="Ảnh thu nhỏ" note={`Để lưới ảnh trong Thư viện hiện nhanh. Tối đa ${sizeOf(THUMB.all)}, đầy thì tự bỏ ảnh lâu không xem. Xoá đi thì tạo lại khi bạn xem.`} bytes={here.thumbs}><button onClick={forget}>Xoá ảnh thu nhỏ</button></Line>}
+              {here.thumbs > 0 && <Line name="Ảnh thu nhỏ" note={`Để ảnh, video và trang đầu của tệp trong Thư viện hiện nhanh. Tối đa ${sizeOf(THUMB.all)}, đầy thì tự bỏ ảnh lâu không xem. Xoá đi thì tạo lại khi bạn xem.`} bytes={here.thumbs}><button onClick={forget}>Xoá ảnh thu nhỏ</button></Line>}
               {here.held > 0 && <Line name="Đang giữ tạm" note="Tin và ảnh chờ ghi vào nơi lưu. Ghi xong thì tự xoá." bytes={here.held} />}
               {here.slack > 0 && <Line name="Chờ Chrome dọn" note="Đã xoá rồi, Chrome sẽ tự trả lại chỗ này sau." bytes={here.slack} />}
               <Line name="Chương trình" bytes={here.program} />

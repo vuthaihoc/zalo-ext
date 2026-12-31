@@ -41,7 +41,7 @@ describe("Ảnh thu nhỏ", () => {
   };
   const on = () => new AbortController().signal, tick = () => new Promise((r) => setTimeout(r, 5));
   it("lần đầu tạo từ ảnh gốc rồi cất, lần sau không đụng tới kho", async () => {
-    const s = setup(); expect((await s.thumbs.get(s.store, "a", on()))!.blob.size).toBe(3); await tick(); expect([...s.kept.keys()]).toEqual(["a"]);
+    const s = setup(); expect(await s.thumbs.get(s.store, "a", on())).toMatchObject({ blob: { size: 3 } }); await tick(); expect([...s.kept.keys()]).toEqual(["a"]);
     expect(await s.thumbs.get(s.store, "a", on())).toMatchObject({ small: true }); expect(s.asked).toEqual(["a"]);
   });
   it("ảnh gốc đã nhỏ hoặc trình duyệt không giải mã được thì dùng ảnh gốc, không cất; kho không có thì nói không có", async () => {

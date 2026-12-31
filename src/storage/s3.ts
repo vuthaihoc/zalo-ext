@@ -4,7 +4,7 @@
  */
 import type { ErrorCode } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
-import { bodyOf } from "./body.ts";
+import { bodyOf, partIn, rangeOf } from "./body.ts";
 import { encodePath, queryString, sha256, sign } from "./sigv4.ts";
 import { lookInto, type Found } from "./sealed.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
@@ -105,6 +105,12 @@ export class S3Store implements ListedStore {
       if (etag) this.seen.set(path, etag);
       return b.size ? new Blob([b], { type: typeOf(path) }) : null;
     }
+  }
+
+  async part(path: string, from: number, to: number) {
+    const r = await this.send("GET", this.at(path), { headers: rangeOf(from, to), accept: [404, 416] });
+    if (r.status === 404) { await this.absent(r); return null; }
+    return partIn(r, from, to, "kho", this.stop);
   }
 
   async has(path: string) {

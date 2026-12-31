@@ -12,7 +12,7 @@ import type { Bytes } from "../core/types.ts";
 import { lanes } from "../core/lanes.ts";
 import { lookInto, type Found } from "./sealed.ts";
 import { sha256 } from "./sigv4.ts";
-import { bodyOf } from "./body.ts";
+import { bodyOf, partIn, rangeOf } from "./body.ts";
 import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
 import { typeOf } from "./types.ts";
 
@@ -202,6 +202,16 @@ export class DriveStore implements ListedStore {
       if (!b) { again = true; continue; }
       if (this.shared(path)) this.seen.set(path, await sha256(await b.arrayBuffer()));
       return b.size ? new Blob([b], { type: typeOf(path) }) : null;
+    }
+  }
+
+  async part(path: string, from: number, to: number) {
+    for (let gone = false; ; gone = true) {
+      const node = await this.find(path);
+      if (!node || node.dir) return null;
+      const r = await this.send("GET", `/drive/v3/files/${node.id}`, { query: { alt: "media" }, headers: rangeOf(from, to), accept: gone ? [416] : [404, 416] });
+      if (r.status === 404) { this.known.nodes.delete(path); continue; } // đã bị xoá sau khi liệt kê
+      return partIn(r, from, to, "Google Drive", this.stop);
     }
   }
 

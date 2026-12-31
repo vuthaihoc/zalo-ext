@@ -7,7 +7,7 @@ import { AppError, type ErrorCode } from "../core/errors.ts";
 import type { Bytes, ConversationInfo } from "../core/types.ts";
 import { sentOn } from "../core/usage.ts";
 import { fullNames } from "../engine/full-names.ts";
-import { exists, readJson, StoreError, writeJson, type FileEntry, type ListedStore, type Store } from "./store.ts";
+import { exists, partOf, readJson, StoreError, writeJson, type FileEntry, type ListedStore, type Store } from "./store.ts";
 
 export const AWAY = "_index/noi-luu.json";
 export interface Away {
@@ -88,6 +88,9 @@ export class Reach implements ListedStore {
   write(path: string, data: Bytes | string | Blob) { return this.main.write(path, data); }
   async read(path: string) {
     return (await this.main.read(path)) ?? ((await this.elsewhere(path)) ? this.ask((s) => s.read(path)) : null);
+  }
+  async part(path: string, from: number, to: number) {
+    return (await partOf(this.main, path, from, to)) ?? ((await this.elsewhere(path)) ? this.ask((s) => partOf(s, path, from, to)) : null);
   }
   async has(path: string) {
     if (await exists(this.main, path)) return true;

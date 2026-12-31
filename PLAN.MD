@@ -18,7 +18,7 @@
 | **8. Kho S3 và Drive** | Thêm hai kho, dùng chung `StorageDriver`; chọn root/prefix | M | 3 |
 | **9. Hoàn thiện và phát hành** | Ổn định, đủ hồ sơ Web Store | M | 5, 6, 7 |
 
-**Tình trạng ở bản 0.25.0:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.25.0. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
+**Tình trạng ở bản 0.26.0:** xong giai đoạn 0 đến 8, phần xem tin cũ ngay trong Zalo (7b, thêm theo yêu cầu 22/12/2026), và Live mode (7c, thêm theo yêu cầu 24/12/2026). Kho Google Drive đã bật và đăng nhập được với tài khoản thật. Mã hoá, bản sao thứ hai, đổi kho chính không phải chép kho cũ, Dọn máy và quản lý nhiều nơi lưu làm xong từ 0.17.0 đến 0.25.0. Bản trên Chrome Web Store đang là 0.16.0. Còn lại: giai đoạn 9, và những chỗ ghi **chờ tài khoản thật** bên dưới.
 
 - Giai đoạn 2 và 3 không cần Zalo, làm song song với giai đoạn 0 được.
 - Giai đoạn 7 có thể bắt đầu bằng dữ liệu mẫu, không phải chờ 6.
@@ -235,6 +235,7 @@ Giai đoạn 3 chỉ làm phần **Thư mục trên máy** và phần chung. Cá
 - [x] Lượt tự động chạy Zalo Web ẩn trong trang ngầm khi Zalo đang đóng, nhường ngay khi người dùng mở Zalo (0.24.0). Đã chạy được với tài khoản thật trên Linux.
 - [x] Tin bị quản trị viên nhóm xoá thì ghi rõ ai xoá, không gộp chung với tin thu hồi (0.24.1).
 - [x] Lưới ảnh chỉ vẽ phần đang nhìn, có ảnh thu nhỏ cất trong Chrome (0.25.0).
+- [x] Ảnh thu nhỏ cho video, PDF, docx, xlsx, pptx và biểu tượng màu cho tệp khác (0.26.0). Kho đọc được một đoạn của file (`part` trong `src/storage/store.ts`), kể cả kho mã hoá.
 - [ ] Nhiều bản sao cùng lúc: để sau, khi thấy cần.
 - [x] Chuyển bản backup đang có sang nơi lưu khác (0.7.0): chép, dừng và chạy tiếp, đối chiếu đủ file rồi mới đổi nơi lưu, không xoá bản cũ. `src/engine/move.ts`, sổ chép ở `src/storage/ledger.ts`, giao diện ở `src/ui/Move.tsx`. Đã thử thư mục sang thư mục và thư mục sang S3 (MinIO), Drive (máy chủ giả) với 2.700 file; **chưa thử** với kho thật và S3 thật.
 - [ ] Bộ test chung chạy cho mọi driver: `memory`, thư mục trên máy, S3 (MinIO), Drive.
@@ -420,5 +421,5 @@ Tất cả đã có mặc định, không chặn việc bắt đầu.
 2. Mở Zalo, cuộn một cuộc trò chuyện tới tin cũ nhất để thử phần xem tiếp từ bản backup.
 3. So 5 cuộc trò chuyện trong bản backup với Zalo Web.
 4. Mở Zalo giữa một lượt đang chạy ẩn, với tài khoản thật: Zalo phải dùng được ngay và lượt vẫn chạy xong.
-5. Đưa 0.25.0 lên Web Store (đang là 0.22.1, tính tới 25/12/2026), theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
+5. Đưa 0.26.0 lên Web Store (đang là 0.22.1, tính tới 25/12/2026), theo mục 6 của [docs/store/ho-so.md](docs/store/ho-so.md).
 6. Thử bản sao mã hoá và chỗ trống của Google Drive bằng tài khoản thật, và thử trên Windows.

@@ -1,6 +1,10 @@
 /** Ảnh thu nhỏ cho lưới, cất trong trình duyệt. Mất cũng không sao, tạo lại từ ảnh gốc. Không cất vào kho, để kho khỏi thêm hàng vạn file nhỏ và bản sao vẫn giống hệt kho chính. */
+import { AppError } from "../core/errors.ts";
+import type { Reader } from "../core/reader.ts";
 import type { Store } from "../storage/store.ts";
 import { readKept } from "./keep.ts";
+import type { Preview } from "./kinds.ts";
+import { openSource } from "./source.ts";
 
 /** all: tổng dung lượng được cất. plain: ảnh gốc nhỏ cỡ này thì dùng luôn. lines: mỗi lúc đọc mấy ảnh gốc */
 export const THUMB = { all: 200 << 20, plain: 24 << 10, lines: 4 };
@@ -58,15 +62,27 @@ async function open(): Promise<Shelf> {
 export class Thumbs {
   private busy = 0;
   private line: { go: () => void; far: () => number }[] = [];
-  /** make trả về null khi trình duyệt không giải mã được, lúc đó dùng ảnh gốc */
-  constructor(private make: (b: Blob) => Promise<ArrayBuffer | null>, private shelf: () => Promise<Shelf> = openThumbs) {}
+  /** Những file không làm được ảnh bìa: khỏi thử lại cho tới khi mở lại trang */
+  private bare = new Set<string>();
+  /** make: thu nhỏ một ảnh, null khi trình duyệt không giải mã được, lúc đó dùng ảnh gốc. cover: ảnh bìa của video hay tài liệu, null khi không làm được */
+  constructor(private make: (b: Blob) => Promise<ArrayBuffer | null>, private shelf: () => Promise<Shelf> = openThumbs, private cover: (kind: Exclude<Preview, "image">, r: Reader) => Promise<ArrayBuffer | null> = async () => null) {}
 
-  /** far: ô còn cách khung nhìn bao xa, gần nhất thì được làm trước. Trả về small: ảnh nhỏ, giữ lại để dùng tiếp được. null: kho không có file này */
-  async get(store: Store, path: string, signal: AbortSignal, far = () => 0): Promise<{ blob: Blob; small: boolean } | null> {
+  /** far: ô còn cách khung nhìn bao xa, gần nhất thì được làm trước. Trả về small: ảnh nhỏ, giữ lại để dùng tiếp được. "bare": có file nhưng không làm được ảnh. null: kho không có file này */
+  async get(store: Store, path: string, signal: AbortSignal, far = () => 0, kind: Preview = "image"): Promise<{ blob: Blob; small: boolean } | "bare" | null> {
+    if (this.bare.has(path)) return "bare";
     const kept = await this.shelf().then((s) => s.get(path)).catch(() => undefined);
     if (kept) return webp(kept);
     await this.turn(signal, far);
     try {
+      if (kind !== "image") {
+        const r = await openSource(store, path, signal);
+        if (!r) return null;
+        // Kho không đọc được thì phải báo; còn file hỏng hay có cấu trúc lạ thì chỉ là không có ảnh
+        const made = await this.cover(kind, r).catch((e: unknown) => { signal.throwIfAborted(); if (e instanceof AppError) throw e; return null; });
+        if (!made) { this.bare.add(path); return "bare"; }
+        void this.shelf().then((s) => s.put(path, made)).catch(() => {});
+        return webp(made);
+      }
       const b = await readKept(store, path);
       if (!b) return null;
       if (b.size <= THUMB.plain) return { blob: b, small: true };

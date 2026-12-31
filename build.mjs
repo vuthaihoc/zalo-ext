@@ -8,8 +8,11 @@ const watching = process.argv.includes("--watch");
 const drive = !process.argv.includes("--no-drive");
 const clientId = drive ? (await clients()).dist : undefined;
 await rm("dist", { recursive: true, force: true });
+/** PDF.js để nguyên từng file, vì trang chỉ nạp khi gặp file PDF. Bản legacy chạy được từ Chrome 118. Hai file nowasm để mở trang quét (fax, JBIG2, JPEG 2000) */
+const PDF = ["legacy/build/pdf.min.mjs", "legacy/build/pdf.worker.min.mjs", "wasm/openjpeg_nowasm_fallback.js", "wasm/jbig2_nowasm_fallback.js", "LICENSE", "wasm/LICENSE_OPENJPEG", "wasm/LICENSE_JBIG2", "wasm/LICENSE_PDFJS_OPENJPEG", "wasm/LICENSE_PDFJS_JBIG2"];
 const copy = async () => {
   await cp("public", "dist", { recursive: true });
+  for (const f of PDF) await cp(`node_modules/pdfjs-dist/${f}`, `dist/pdf/${f.split("/").at(-1)}`);
   if (!drive) return;
   const m = JSON.parse(await readFile("public/manifest.json", "utf8"));
   m.permissions.push("identity"); // đăng nhập Google

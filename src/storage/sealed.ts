@@ -7,8 +7,8 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { AppError } from "../core/errors.ts";
 import type { Bytes } from "../core/types.ts";
 import { KEY_FILE, readKeyFile, type KeyFile } from "../seal/key.ts";
-import { Damaged, looksSealed, openBlob, openName, plainSize, sealBlob, sealName, type Keys } from "../seal/rclone.ts";
-import { StoreError, type FileEntry, type ListedStore } from "./store.ts";
+import { Damaged, HEAD_BYTES, looksSealed, openBlob, openBlocks, openHead, openName, plainSize, sealBlob, sealedRange, sealName, type Head, type Keys } from "../seal/rclone.ts";
+import { partOf, StoreError, type FileEntry, type ListedStore } from "./store.ts";
 import { typeOf } from "./types.ts";
 
 const utf8 = new TextEncoder();
@@ -63,6 +63,9 @@ export function plainPaths(keys: Keys) {
 
 const same = (a: KeyFile, b: KeyFile) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Báo lỗi thay vì coi như chưa có file, để nơi gọi không ghi đè lên */
+const spoiled = (path: string, e: unknown) => (e instanceof Damaged ? new StoreError("other", `File ${path} trong kho mã hoá không còn nguyên vẹn (${e.message}). Extension không đọc và không ghi đè file này.`) : e);
+
 export class SealedStore implements ListedStore {
   has?: (path: string) => Promise<boolean>;
   peek?: (dirs: string[]) => Promise<void>;
@@ -85,10 +88,37 @@ export class SealedStore implements ListedStore {
     try {
       const plain = await openBlob(this.keys, at.path, blob, typeOf(path));
       return plain.size ? plain : null;
-    } catch (e) {
-      if (!(e instanceof Damaged)) throw e;
-      // Báo lỗi thay vì coi như chưa có, để nơi gọi không ghi đè lên
-      throw new StoreError("other", `File ${path} trong kho mã hoá không còn nguyên vẹn (${e.message}). Extension không đọc và không ghi đè file này.`);
+    } catch (e) { throw spoiled(path, e); }
+  }
+
+  /** Phần đầu của những file vừa đọc từng đoạn: đoạn nào cũng cần tới nó để giải mã */
+  private heads = new Map<string, Head & { sealed: number }>();
+  async part(path: string, from: number, to: number) {
+    await this.ready();
+    const at = this.at(path), want = sealedRange(from, to);
+    for (;;) {
+      const had = this.heads.get(at.sealed), start = had || from ? want.from : 0, got = await partOf(this.raw, at.sealed, start, want.to);
+      if (!got) return null;
+      let bytes = new Uint8Array(await got.data.arrayBuffer()), head = had;
+      try {
+        // Máy khác vừa ghi lại file này thì phần đầu đã nhớ là của bản cũ
+        if (had && had.sealed !== got.size) { this.heads.delete(at.sealed); continue; }
+        if (!head) {
+          const first = start ? await partOf(this.raw, at.sealed, 0, HEAD_BYTES) : null, top = start ? first && new Uint8Array(await first.data.arrayBuffer()) : bytes.subarray(0, HEAD_BYTES);
+          if (!top) return null;
+          head = { ...openHead(this.keys, at.path, top, got.size), sealed: got.size };
+          if (this.heads.size >= 200) this.heads.delete(this.heads.keys().next().value!);
+          this.heads.set(at.sealed, head);
+        }
+        if (!head.size) return null;
+        if (!start) bytes = bytes.subarray(want.from);
+        const plain = openBlocks(this.keys, head, want.first, bytes), skip = from % 65536;
+        return { data: new Blob([plain.subarray(skip, skip + to - from)]), size: head.size };
+      } catch (e) {
+        // Cũng có thể vừa được ghi lại mà cỡ vẫn thế
+        if (had && e instanceof Damaged) { this.heads.delete(at.sealed); continue; }
+        throw spoiled(path, e);
+      }
     }
   }
 

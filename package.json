@@ -1,6 +1,6 @@
 {
   "name": "zalokeep-pro",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "type": "module",
   "description": "Tiện ích Chrome sao lưu trò chuyện Zalo Web vào thư mục trên máy",
@@ -27,6 +27,7 @@
   "dependencies": {
     "@noble/ciphers": "2.5.0",
     "@noble/hashes": "2.5.1",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

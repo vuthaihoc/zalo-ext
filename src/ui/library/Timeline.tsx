@@ -12,6 +12,7 @@ import { number } from "../hooks.ts";
 import { Calendar } from "./Calendar.tsx";
 import { Face, StickerPicture } from "./Face.tsx";
 import { download, Linked, longDay, MISSING, Picture, sizeOf, useFile, useNear, vn, when } from "./parts.tsx";
+import { FileFace, Film, Kind, seconds } from "./Thumb.tsx";
 import type { Photo } from "./Viewer.tsx";
 
 export interface Place { conv: string; day?: string; id?: string }
@@ -185,13 +186,20 @@ function Likes({ list, file }: { list: Reaction[]; file: DayFile }) {
   );
 }
 
+/** Video trong khung chat, chưa phát */
+function Clip({ store, path, duration, play }: { store: Store; path: string; duration?: number; play: () => void }) {
+  const [box, near] = useNear<HTMLButtonElement>();
+  return <button ref={box} className="photo clip" aria-label={`Phát video${duration ? ` dài ${seconds(duration)}` : ""}`} onClick={play}><Film store={store} path={path} duration={duration} near={near} /></button>;
+}
+
 export function Attached({ x, root, store, view }: { x: Media; root: string; store: Store; view: () => void }) {
   const [open, setOpen] = useState(false), path = x.path ? root + x.path : undefined;
   const { url, lost } = useFile(store, path, open);
   const what = { image: "Ảnh", video: "Video", voice: "Tin nhắn thoại", file: "Tệp" }[x.kind];
   if (x.status !== "saved" || !path) return <p className="hint">{what}{x.name && ` ${x.name}`}: {MISSING[x.status].replace(/^[^Z]/, (c) => c.toLowerCase())}</p>;
   if (x.kind === "image") return <button className="photo" onClick={view} aria-label="Xem ảnh lớn"><Picture store={store} path={path} alt="Ảnh trong tin nhắn" width={x.width} height={x.height} /></button>;
-  if (x.kind === "file") return <button className="doc" onClick={() => void download(store, path, x.name)}><b>{x.name ?? "Tệp"}</b><small>{sizeOf(x.size)} Bấm để tải về</small></button>;
+  if (x.kind === "file") return <button className="doc with" onClick={() => void download(store, path, x.name)}><FileFace x={x} root={root} store={store} /><span><span className="titled"><Kind x={x} /><b>{x.name ?? "Tệp"}</b></span><small>{[sizeOf(x.size), "Bấm để tải về"].filter(Boolean).join(" · ")}</small></span></button>;
+  if (x.kind === "video" && !open) return <Clip store={store} path={path} duration={x.duration} play={() => setOpen(true)} />;
   if (!open) return <button className="doc" onClick={() => setOpen(true)}><b>{what}</b><small>{x.duration ? `${Math.round(x.duration / (x.duration > 1000 ? 1000 : 1))} giây ` : ""}Bấm để phát</small></button>;
   return url ? x.kind === "video" ? <video src={url} controls autoPlay /> : <audio src={url} controls autoPlay /> : <p className="hint">{lost ?? "Đang mở…"}</p>;
 }

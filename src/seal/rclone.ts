@@ -107,6 +107,29 @@ function markOf(k: Keys, salt: Uint8Array, path: string, size: number) {
 /** Nonce của khối sau bằng nonce khối trước cộng 1, byte thấp đứng trước */
 const next = (nonce: Uint8Array) => { for (let i = 0; i < nonce.length; i++) if ((nonce[i] = (nonce[i]! + 1) & 255)) return; };
 
+/** Phần đầu của một file mã hoá, đã kiểm tra đúng khoá, đúng chỗ và đúng cỡ. size: cỡ gốc */
+export interface Head { nonce: Uint8Array; size: number }
+export function openHead(k: Keys, path: string, head: Uint8Array, sealed: number): Head {
+  const size = plainSize(sealed);
+  if (size === null || !MAGIC.every((x, i) => head[i] === x)) throw new Damaged("không phải file mã hoá, hoặc bị cắt bớt");
+  const nonce = head.slice(8, HEAD);
+  if (!markOf(k, nonce.slice(0, 12), path, size).every((x, i) => nonce[12 + i] === x)) throw new Damaged("sai khoá, hoặc file bị đem từ chỗ khác tới, hoặc bị cắt bớt");
+  return { nonce, size };
+}
+/** Muốn các byte gốc [from, to) thì phải lấy những byte này của file mã hoá. first: số thứ tự của khối đầu */
+export function sealedRange(from: number, to: number) { const first = Math.floor(from / DATA); return { first, from: HEAD + first * BLOCK, to: HEAD + Math.ceil(to / DATA) * BLOCK }; }
+/** Giải mã vài khối liền nhau, bắt đầu từ khối `first`. Khối nào cũng có dấu xác thực riêng, nên đọc một đoạn vẫn biết đoạn đó còn nguyên. */
+export function openBlocks(k: Keys, head: Head, first: number, blocks: Uint8Array): Bytes {
+  const nonce = head.nonce.slice(), n = Math.ceil(blocks.length / BLOCK), out = new Uint8Array(Math.max(0, blocks.length - n * TAG));
+  for (let i = 0, carry = first; i < nonce.length && carry; i++) { carry += nonce[i]!; nonce[i] = carry & 255; carry = Math.floor(carry / 256); }
+  for (let i = 0; i < n; i++) {
+    try { out.set(xsalsa20poly1305(k.data, nonce).decrypt(blocks.subarray(i * BLOCK, (i + 1) * BLOCK)), i * DATA); } catch { throw new Damaged("nội dung bị sửa"); }
+    next(nonce);
+  }
+  return out;
+}
+export const HEAD_BYTES = HEAD;
+
 export async function sealBlob(k: Keys, path: string, plain: Blob): Promise<Blob> {
   const head = new Uint8Array(HEAD), salt = crypto.getRandomValues(new Uint8Array(12)), parts: Bytes[] = [head];
   head.set(MAGIC);
@@ -124,10 +147,7 @@ export async function sealBlob(k: Keys, path: string, plain: Blob): Promise<Blob
 
 /** Trả về nội dung chỉ khi cả file nguyên vẹn và nằm đúng chỗ. Sai một bit cũng ném Damaged. */
 export async function openBlob(k: Keys, path: string, sealed: Blob, type = ""): Promise<Blob> {
-  const size = plainSize(sealed.size), head = new Uint8Array(await sealed.slice(0, HEAD).arrayBuffer()), parts: Bytes[] = [];
-  if (size === null || !MAGIC.every((x, i) => head[i] === x)) throw new Damaged("không phải file mã hoá, hoặc bị cắt bớt");
-  const nonce = head.slice(8), mark = markOf(k, nonce.slice(0, 12), path, size);
-  if (!mark.every((x, i) => nonce[12 + i] === x)) throw new Damaged("sai khoá, hoặc file bị đem từ chỗ khác tới, hoặc bị cắt bớt");
+  const { nonce } = openHead(k, path, new Uint8Array(await sealed.slice(0, HEAD).arrayBuffer()), sealed.size), parts: Bytes[] = [];
   for (let at = HEAD; at < sealed.size; at += STEP * BLOCK) {
     if (at > HEAD) await breathe();
     const from = new Uint8Array(await sealed.slice(at, at + STEP * BLOCK).arrayBuffer()), to = new Uint8Array(plainSize(from.length + HEAD)!);

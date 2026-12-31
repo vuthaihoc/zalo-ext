@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 31/12/2026. Áp dụng từ bản 0.25.0.
+Cập nhật: 31/12/2026. Áp dụng từ bản 0.26.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -40,7 +40,7 @@ Theo mặc định, ảnh được gắn thêm người gửi, giờ gửi, tên
 
 - cài đặt, danh sách cuộc trò chuyện và kết quả lượt chạy gần nhất;
 - mục lục của Thư viện, có cả chữ trong tin nhắn;
-- ảnh thu nhỏ của những ảnh bạn đã xem trong lưới ảnh, tối đa 200 MB;
+- ảnh thu nhỏ của những ảnh, video và tệp bạn đã xem trong Thư viện, gồm cả hình trang đầu của tài liệu, tối đa 200 MB;
 - tin và ảnh giữ tạm khi chưa ghi được vào nơi lưu;
 - địa chỉ của những nơi lưu bạn đã nối, và khoá S3 nếu bạn dùng S3, cho tới khi bạn bấm **Gỡ kết nối**;
 - số file và dung lượng của từng nơi lưu trong lần đếm gần nhất;
@@ -105,7 +105,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 31 December 2026. Applies from version 0.25.0.
+Last updated: 31 December 2026. Applies from version 0.26.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -143,7 +143,7 @@ By default, photos are tagged with the sender, time, conversation name and relat
 
 - settings, the conversation list and the result of the latest run;
 - the Library index, which includes message text;
-- small previews of the photos you have viewed in the photo grid, up to 200 MB;
+- small previews of the photos, videos and files you have viewed in the Library, including pictures of the first page of documents, up to 200 MB;
 - messages and photos held temporarily while your chosen place cannot be written to;
 - the addresses of the places you connected, and your S3 keys if you use S3, until you click **Gỡ kết nối** (Remove connection);
 - the number of files and total size of each place when last counted;
@@ -151,7 +151,7 @@ By default, photos are tagged with the sender, time, conversation name and relat
 - the encryption key and recovery code, if you turn on encryption for a storage location;
 - the email address of the Google account for each connected place, if you store backups on Google Drive. If you enter your own client ID, the client secret and refresh token are kept too. If you sign in with the Google account in Chrome, Chrome holds the access and the extension does not store it.
 
-The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index, the photo previews and the key. Anyone who can use your computer or your Chrome profile can read it.
+The extension adds **no extra encryption** to the data it keeps in this browser, including the Library index, the previews and the key. Anyone who can use your computer or your Chrome profile can read it.
 
 When you click **Chép chuỗi xác thực** (Copy connection string), the extension puts the address of one storage place on your clipboard so you can paste it on another computer. For Google Drive it also includes the email address. For S3, and for Google Drive with your own client ID, the string also contains the keys to that place. The extension does not send the string anywhere; anyone who has it can use the keys inside. Encryption passwords and keys are never in the string.
 

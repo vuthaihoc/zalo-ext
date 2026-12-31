@@ -8,7 +8,7 @@ import { number } from "../hooks.ts";
 import { Face, useStickerLabel } from "./Face.tsx";
 import { Cell, Grid, type Album } from "./Grid.tsx";
 import { download, Marked, MISSING, openFile, Paged, sizeOf, viewable, when } from "./parts.tsx";
-import { Thumb } from "./Thumb.tsx";
+import { FileFace, Film, Kind, seconds, Thumb } from "./Thumb.tsx";
 import type { Place } from "./Timeline.tsx";
 
 const LABEL: Record<string, string> = { sticker: "[Nhãn dán]", call: "[Cuộc gọi]", contact: "[Danh thiếp]", location: "[Vị trí]", poll: "[Bình chọn]", image: "[Ảnh]", gif: "[Ảnh động]", video: "[Video]", voice: "[Tin nhắn thoại]", file: "[Tệp]", unknown: "[Tin chưa nhận diện]" };
@@ -66,15 +66,12 @@ export function Messages({ hits, at, words, tz, view, go }: { hits: Hit[]; view:
   );
 }
 
-const Play = () => <svg className="play" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M9.8 7.8v8.4l6.6-4.2z" /></svg>;
-const seconds = (n: number) => { const s = Math.round(n > 1000 ? n / 1000 : n); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-
-/** Một ô trong lưới. Video không có ảnh xem trước trong kho, nên ghi người gửi và độ dài. */
+/** Một ô trong lưới. Video hiện một khung hình của nó, kèm nút phát và độ dài. */
 export function Tile({ h, root, store, tz, open }: { h: Hit; root: string; store: Store; tz: string; open: () => void }) {
   const x = h.item!, what = `${senderOf(h)}, ${h.conv.name}, ${when(h.row.t, tz)}`;
   return (
     <button title={what} onClick={open} aria-label={`${x.kind === "video" ? "Video" : "Ảnh"} của ${what}`}>
-      {x.kind === "video" ? <span className="film"><Play /><small>{x.duration ? seconds(x.duration) : "Video"}</small></span> : <Thumb store={store} path={root + x.path} />}
+      {x.kind === "video" ? <Film store={store} path={root + x.path} duration={x.duration} /> : <Thumb store={store} path={root + x.path} />}
       <Liked h={h} />
     </button>
   );
@@ -93,17 +90,17 @@ export function Photos({ hits, liked, archive, store, view, open }: { hits: Hit[
   return <Grid albums={albums} view={view} cell={cell} />;
 }
 
-const Row = ({ badge, children, note, acts, on }: { badge: string; children: ReactNode; note: ReactNode; acts: ReactNode; on: boolean }) => (
-  <li className="file" aria-current={on || undefined}><span className="ext" aria-hidden="true">{badge}</span><div>{children}<small>{note}</small></div><div className="row">{acts}</div></li>
+const Row = ({ badge, children, note, acts, on }: { badge: ReactNode; children: ReactNode; note: ReactNode; acts: ReactNode; on: boolean }) => (
+  <li className="file" aria-current={on || undefined}>{typeof badge === "string" ? <span className="ext" aria-hidden="true">{badge}</span> : badge}<div>{children}<small>{note}</small></div><div className="row">{acts}</div></li>
 );
 const From = ({ h, tz }: { h: Hit; tz: string }) => <><b className="veil">{senderOf(h)}</b>{h.conv.type !== "user" && <> trong <b className="veil">{h.conv.name}</b></>}, {when(h.row.t, tz)}</>;
 
 export function FileRow({ h, archive, store, words, on, go }: { h: Hit; archive: Archive; store: Store; words: string[]; on: boolean; go: () => void }) {
   const x = h.item!, path = x.path && archive.root + x.path, name = x.name ?? (x.kind === "voice" ? "Tin nhắn thoại" : "Tệp");
   return (
-    <Row on={on} badge={x.kind === "voice" ? "thoại" : /\.([a-z0-9]{1,5})$/i.exec(x.name ?? x.path ?? "")?.[1]?.toLowerCase() ?? "tệp"} note={<>{x.status === "saved" ? sizeOf(x.size) : MISSING[x.status]} · <From h={h} tz={archive.timezone} /></>}
+    <Row on={on} badge={<FileFace x={x} root={archive.root} store={store} />} note={<>{x.status === "saved" ? sizeOf(x.size) : MISSING[x.status]} · <From h={h} tz={archive.timezone} /></>}
       acts={<>{path && viewable(path) && <button onClick={() => void openFile(store, path)}>Mở</button>}{path && <button onClick={() => void download(store, path, x.name)}>Tải về</button>}<button onClick={go}>Xem tin</button></>}>
-      <span className="veil"><Marked text={name} words={words} /></span>
+      <span className="titled"><Kind x={x} /><span className="veil"><Marked text={name} words={words} /></span></span>
     </Row>
   );
 }

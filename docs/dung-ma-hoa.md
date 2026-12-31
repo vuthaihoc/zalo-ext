@@ -64,7 +64,7 @@ rclone copy zalo: ./ZaloKeep
 ## Mã hoá không che được gì
 
 - Số file, dung lượng và giờ ghi.
-- Những gì nằm trên máy bạn: mục lục Thư viện, ảnh thu nhỏ của những ảnh đã xem trong lưới ảnh, phần giữ tạm, và khoá. Hãy đặt mật khẩu cho máy và bật mã hoá ổ đĩa.
+- Những gì nằm trên máy bạn: mục lục Thư viện, ảnh thu nhỏ của những ảnh, video và tệp đã xem trong Thư viện, phần giữ tạm, và khoá. Hãy đặt mật khẩu cho máy và bật mã hoá ổ đĩa.
 - Người có quyền ghi vào kho vẫn xoá được file, hoặc đưa lại bản cũ của một file.
 
 Cách làm bên trong: [ma-hoa.md](ma-hoa.md).

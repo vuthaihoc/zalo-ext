@@ -8,6 +8,8 @@ export interface Store {
   /** null khi chưa có file, hoặc file rỗng do lần ghi trước bị đứt */
   read(path: string): Promise<Blob | null>;
   write(path: string, data: Bytes | string | Blob): Promise<void>;
+  /** Chỉ đọc các byte từ `from` tới trước `to`, để khỏi tải cả video khi chỉ cần một khung hình. Gọi qua partOf, vì kho đọc được nhanh sẵn thì không có hàm này */
+  part?(path: string, from: number, to: number): Promise<Part | null>;
   /** Có file hay chưa, khi hỏi riêng rẻ hơn đọc cả file */
   has?(path: string): Promise<boolean>;
   /** Tên các mục con; mảng rỗng khi chưa có thư mục */
@@ -18,6 +20,15 @@ export interface Store {
   oldDays?(dir: string, days: string[]): Promise<Set<string>>;
   /** Đường dẫn mà files() sẽ báo cho một file đã ghi, khi kho phải rút ngắn những tên quá dài */
   kept?(path: string): string;
+}
+
+/** Một đoạn của file. size: cỡ của cả file */
+export interface Part { data: Blob; size: number }
+/** null khi không có file. Đoạn trả về ngắn hơn khi file hết trước `to`. File trong thư mục trên máy thì read() chưa đọc gì cả, cắt ra rồi mới đọc. */
+export async function partOf(s: Store, path: string, from: number, to: number): Promise<Part | null> {
+  if (s.part) return s.part(path, from, to);
+  const b = await s.read(path);
+  return b && { data: b.slice(from, to), size: b.size };
 }
 
 /** Một file trong kho. mark đổi khi nội dung đổi: giờ sửa ở thư mục trên máy, ETag ở S3 */
