@@ -23,7 +23,7 @@ export interface Back {
 /** File có ở cả hai nơi mà bản sao còn giữ nhiều hơn. json: nội dung ở bản sao */
 export interface Extra { path: string; json: unknown }
 
-const mediaOf = (f: DayFile) => f.messages.flatMap((m) => m.media ?? []).flatMap((x) => (x.status === "saved" && x.path ? [x.path] : []));
+const mediaOf = (f: DayFile) => f.messages.flatMap((m) => [...(m.media ?? []).flatMap((x) => (x.status === "saved" && x.path ? [x.path] : [])), ...(m.link?.image ? [m.link.image] : [])]);
 const group = <T>(list: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m; };
 
 /** Trả về những file đã được bù ở kho chính, và số ngày trong đó. Chỗ nào không ghi được thì bỏ qua, bản gộp vẫn nằm ở bản sao. */

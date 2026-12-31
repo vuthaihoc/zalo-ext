@@ -1,7 +1,7 @@
 import type { MediaKind } from "../core/types.ts";
 
-/** Cách làm ảnh thu nhỏ cho một file. null: không làm được, chỉ có biểu tượng */
-export type Preview = "image" | "video" | "pdf" | "docx" | "xlsx" | "pptx";
+/** Cách làm ảnh thu nhỏ cho một file. null: không làm được, chỉ có biểu tượng. image: cắt vuông, cho lưới ảnh. picture: giữ cả tấm */
+export type Preview = "image" | "picture" | "video" | "pdf" | "docx" | "xlsx" | "pptx";
 const EXT: Record<string, Preview> = {
   jpg: "image", jpeg: "image", png: "image", webp: "image", gif: "image", avif: "image", jxl: "image", bmp: "image",
   mp4: "video", mov: "video", m4v: "video", pdf: "pdf",

@@ -14,6 +14,7 @@ import { allowElsewhere, Card } from "./Card.tsx";
 import { number, useStored } from "./hooks.ts";
 import { Faces } from "./library/Face.tsx";
 import { vn } from "./library/parts.tsx";
+import { Tubes } from "./library/Thumb.tsx";
 import { Timeline } from "./library/Timeline.tsx";
 import { Viewer, type Photo } from "./library/Viewer.tsx";
 
@@ -42,7 +43,7 @@ function App() {
   const [view, setView] = useState<View | null>(null);
   const [turn, setTurn] = useState(0);
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const blur = useStored<boolean>("local", "blur"), pushed = useRef({ sum: 0, at: 0 }), latest = useRef(0);
+  const tubes = useStored<boolean>("local", "youtube"), blur = useStored<boolean>("local", "blur"), pushed = useRef({ sum: 0, at: 0 }), latest = useRef(0);
 
   const look = async (m: Look) => {
     latest.current = m.n;
@@ -83,14 +84,14 @@ function App() {
   };
   const library = () => void chrome.tabs.create({ url: chrome.runtime.getURL(`library.html#${older.shelf.key}`) });
   return (
-    <Faces.Provider value={{ store, root: older.root, avatars: older.avatars, stickers: older.stickers }}><div className={`library ${blur ? "blur" : ""}`} onWheel={past}>
+    <Faces.Provider value={{ store, root: older.root, avatars: older.avatars, stickers: older.stickers }}><Tubes.Provider value={!!tubes}><div className={`library ${blur ? "blur" : ""}`} onWheel={past}>
       <Timeline key={`${accountId}/${key}/${turn}`} archive={archive} conv={older.shelf} place={{ conv: older.shelf.key }} words={[]} view={setPhoto} before={{
         until: before, title: whole ? "Bản backup" : "Tin cũ từ bản backup", note: `Chỉ để xem. ${number(older.count)} tin, từ ${vn(older.from)}`,
         tools: <><button onClick={library} title="Mở Thư viện ở tab mới để tìm kiếm">Tìm</button><button onClick={() => tell({ t: "back" })}>Về Zalo</button></>,
         tail: <button className="tail" onClick={() => tell({ t: "back" })}>{whole ? "Hết bản backup. Về Zalo" : before ? "Từ đây là tin đang có trong Zalo. Cuộn tiếp để về" : "Hết tin trong bản backup. Về Zalo"}</button>,
       }} />
       {photo && <Viewer photo={photo} root={older.root} store={store} tz={older.timezone} close={() => setPhoto(null)} />}
-    </div></Faces.Provider>
+    </div></Tubes.Provider></Faces.Provider>
   );
 }
 

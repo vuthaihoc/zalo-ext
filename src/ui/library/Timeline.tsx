@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addDays, dayOf } from "../../core/day.ts";
 import { messageOf } from "../../core/errors.ts";
 import { whyGone } from "../../core/gone.ts";
+import { readable, youtubeId } from "../../core/links.ts";
 import { emojiOf, summary } from "../../core/reactions.ts";
-import type { DayFile, Media, Message, Reaction } from "../../core/types.ts";
+import type { DayFile, LinkCard, Media, Message, Reaction } from "../../core/types.ts";
 import type { Mark } from "../../engine/types.ts";
 import { countIn, dayPath, dayState, stampOf, type Archive } from "../../library/library.ts";
 import { isBefore, type Shelf } from "../../library/shelf.ts";
@@ -12,7 +13,7 @@ import { number } from "../hooks.ts";
 import { Calendar } from "./Calendar.tsx";
 import { Face, StickerPicture } from "./Face.tsx";
 import { download, Linked, longDay, MISSING, Picture, sizeOf, useFile, useNear, vn, when } from "./parts.tsx";
-import { FileFace, Film, Kind, seconds } from "./Thumb.tsx";
+import { FileFace, Film, Kind, seconds, Thumb, Tubes, useTube } from "./Thumb.tsx";
 import type { Photo } from "./Viewer.tsx";
 
 export interface Place { conv: string; day?: string; id?: string }
@@ -143,12 +144,12 @@ const nameOf = (f: DayFile, uid: string) => f.participants[uid]?.name || uid;
 function Bubble({ m, file, prev, root, store, tz, words, on, view }: { m: Message; file: DayFile; prev: Message | undefined; root: string; store: Store; tz: string; words: string[]; on: boolean; view: (x: Media) => void }) {
   if (m.type === "system") return <p id={`m${m.id}`} className={`system ${on ? "on" : ""}`}>{m.text || "Thông báo"}</p>;
   const mine = !!file.participants[m.from]?.self, together = prev?.from === m.from && prev.type !== "system" && m.ts - prev.ts < 300_000;
-  const label = LABEL[m.type];
+  const label = LABEL[m.type], tube = useContext(Tubes) && !m.link && m.text.includes("://") ? m.text.match(/https?:\/\/[^\s<>"]+/g)?.find(youtubeId) : undefined;
   const parts = [
     m.quote && <blockquote key="q"><b>{file.participants[m.quote.from]?.name ?? m.quote.fromName}</b> {m.quote.text}</blockquote>,
     m.sticker && <StickerPicture key="s" sticker={m.sticker} title={when(m.ts, tz)} />,
     (m.text || label) && <p key="t" title={when(m.ts, tz)}>{label && <em>{label} </em>}<Linked text={m.text} words={words} /></p>,
-    m.link && <p key="l" className="card">{m.link.title && <b>{m.link.title}</b>} {m.link.description}{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</p>,
+    m.link ? <Card key="l" link={m.link} root={root} store={store}>{!m.text.includes(m.link.url) && <> <Linked text={m.link.url} words={words} /></>}</Card> : tube && <Card key="l" link={{ url: tube }} root={root} store={store} />,
     ...(m.media ?? []).map((x, i) => <Attached key={i} x={x} root={root} store={store} view={() => view(x)} />),
   ].filter(Boolean);
   if (m.recalled && !parts.length) parts.push(<p key="g" title={when(m.ts, tz)}><em>Tin mất trước khi kịp backup</em></p>);
@@ -182,6 +183,21 @@ function Likes({ list, file }: { list: Reaction[]; file: DayFile }) {
     <div className="likes" ref={box}>
       <button aria-expanded={open} aria-label={`${number(s.people)} người đã bày tỏ cảm xúc`} onClick={() => set(!open)}>{s.icons} {number(s.total)}</button>
       {open && <ul>{list.map((r) => <li key={r.icon}><span aria-hidden="true">{emojiOf(r.icon)}</span> <span className="veil">{Object.entries(r.by).map(([uid, n]) => who(uid, n)).join(", ")}</span></li>)}</ul>}
+    </div>
+  );
+}
+
+/** Thẻ xem trước của một link, như trong Zalo: ảnh ở trên, rồi tới tên và mô tả. children: địa chỉ, khi tin nhắn chưa ghi */
+function Card({ link, root, store, children }: { link: LinkCard; root: string; store: Store; children?: React.ReactNode }) {
+  const [box, near] = useNear<HTMLDivElement>(), tube = useTube(link.url, near), title = link.title || tube?.title;
+  // Chưa hỏi xong thì giữ sẵn chỗ; YouTube nói không có ảnh, vì video đã bị xoá, thì bỏ chỗ đó đi
+  const asks = useContext(Tubes) && !!youtubeId(link.url) && (!tube || !!tube.url);
+  return (
+    <div ref={box} className="preview">
+      {(link.image || asks) && <a className="shot" href={link.url} target="_blank" rel="noreferrer noopener" aria-label={`Mở ${title || readable(link.url)}`}>
+        {link.image && near ? <Thumb store={store} path={root + link.image} kind="picture" /> : tube?.url && <span className="picture fit"><img src={tube.url} alt="" /></span>}
+      </a>}
+      {(title || link.description || children) && <p className="card">{title && <b>{title}</b>} {link.description}{children}</p>}
     </div>
   );
 }

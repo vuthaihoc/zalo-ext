@@ -10,7 +10,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.26.0):**
+**Đang có (0.27.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -151,6 +151,7 @@ Mục **Thư viện** đọc thẳng từ kho, không cần Zalo. Ở trang rộ
 - **Ba nút lọc**: Cuộc trò chuyện, Người gửi, Thời gian. Bấm × trên nút để bỏ lọc.
 - **Lưới ảnh** chỉ vẽ những ô gần chỗ đang xem, nên mấy vạn ảnh vẫn cuộn nhẹ. Ảnh thu nhỏ được cất trong Chrome của máy này, tối đa 200 MB, đầy thì tự bỏ ảnh lâu không xem; xoá được ở mục **Dung lượng**. Kho của bạn không có thêm file nào.
 - **Video** hiện một khung hình. **Tệp** PDF, `docx`, `xlsx`, `pptx` hiện trang đầu, có nhãn màu ghi loại tệp bên cạnh, rê chuột vào thì phóng to; ảnh và video gửi dạng tệp cũng có hình. Loại khác, kể cả `doc`, `xls`, `ppt` đời cũ và file có mật khẩu, thì có biểu tượng màu theo loại. Trang đầu của file Office là bản vẽ phác, đủ để nhận ra chứ không giống hệt. Kho trên mạng thì chỉ tải phần cần, không tải cả video.
+- **Link** hiện tiêu đề và ảnh lấy từ thẻ xem trước của Zalo; ảnh chỉ có với tin backup từ bản 0.27.0. Link gõ trong câu thì hiện tên trang và địa chỉ rút gọn. Extension không mở link nào. Ảnh và tên video YouTube là tuỳ chọn, mặc định tắt: bật lên thì Google biết máy bạn vừa hỏi video nào.
 - **Kho nhiều năm**: Thư viện mở sẵn vài năm gần đây cho nhẹ. Khi tìm, nó tự mở dần tới năm cũ nhất và ghi đang tìm tới đâu; khi xem ảnh, tệp hay link thì bấm **Xem cả năm …** ở cuối danh sách.
 - **Đi giữa các kết quả** bằng hai nút mũi tên ở đầu đoạn chat, không phải quay lại danh sách. Nút Quay lại của Chrome cũng dùng được.
 - **Bàn phím**: `/` để vào ô tìm, mũi tên lên xuống để đi trong danh sách, Enter để mở, Esc để xoá chữ đang tìm.
@@ -197,6 +198,7 @@ Khi Thư viện đang mở, extension xem Zalo có gì mới khoảng 5 giây m�
 ├── media/images, videos, voices, files       dùng chung cho mọi cuộc trò chuyện
 ├── media/avatars/                            ảnh đại diện của người và nhóm
 ├── media/stickers/                           hình nhãn dán, mỗi nhãn một file
+├── media/links/                              ảnh trong thẻ xem trước của link, mỗi ảnh một file
 └── _runs/                                    báo cáo từng lần chạy
 _logs/                                        nhật ký chi tiết để tìm lỗi
 ```

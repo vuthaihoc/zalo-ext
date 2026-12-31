@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { dayOf } from "../../core/day.ts";
+import { readable } from "../../core/links.ts";
 import { facetOf, latest, type Label, type Shelves } from "../../library/browse.ts";
 import { senderOf, type Archive, type Conv, type Hit } from "../../library/library.ts";
 import { snippet } from "../../library/query.ts";
@@ -7,8 +8,8 @@ import type { Store } from "../../storage/store.ts";
 import { number } from "../hooks.ts";
 import { Face, useStickerLabel } from "./Face.tsx";
 import { Cell, Grid, type Album } from "./Grid.tsx";
-import { download, Marked, MISSING, openFile, Paged, sizeOf, viewable, when } from "./parts.tsx";
-import { FileFace, Film, Kind, seconds, Thumb } from "./Thumb.tsx";
+import { download, Marked, MISSING, openFile, Paged, sizeOf, useNear, viewable, when } from "./parts.tsx";
+import { FileFace, Film, Kind, LinkFace, seconds, Thumb, useTube } from "./Thumb.tsx";
 import type { Place } from "./Timeline.tsx";
 
 const LABEL: Record<string, string> = { sticker: "[Nhãn dán]", call: "[Cuộc gọi]", contact: "[Danh thiếp]", location: "[Vị trí]", poll: "[Bình chọn]", image: "[Ảnh]", gif: "[Ảnh động]", video: "[Video]", voice: "[Tin nhắn thoại]", file: "[Tệp]", unknown: "[Tin chưa nhận diện]" };
@@ -116,13 +117,16 @@ export function PhotoRow({ h, archive, store, words, on, go, open }: { h: Hit; a
   );
 }
 
-export function LinkRow({ h, archive, words, on, go }: { h: Hit; archive: Archive; words: string[]; on: boolean; go: () => void }) {
-  const l = h.link!;
+export function LinkRow({ h, archive, store, words, on, go }: { h: Hit; archive: Archive; store: Store; words: string[]; on: boolean; go: () => void }) {
+  const l = h.link!, [box, near] = useNear<HTMLSpanElement>("300px"), tube = useTube(l.url, near), title = l.title || tube?.title;
   let host = l.url;
   try { host = new URL(l.url).hostname.replace(/^www\./, ""); } catch { /* giữ nguyên */ }
+  // Link gõ trong câu thì câu đó thường nói link là gì
+  const said = l.title ? "" : snippet(h.row.s.replace(/https?:\/\/[^\s<>"]+/g, " ").replace(/\s+/g, " ").trim(), words);
   return (
-    <Row on={on} badge="link" note={<>{host} · <From h={h} tz={archive.timezone} /></>} acts={<button onClick={go}>Xem tin</button>}>
-      <a className="veil" href={l.url} target="_blank" rel="noreferrer noopener"><Marked text={l.title || l.url} words={words} /></a>
+    <Row on={on} badge={<LinkFace link={l} tube={tube} root={archive.root} store={store} near={near} box={box} />} note={<>{host} · <From h={h} tz={archive.timezone} /></>} acts={<button onClick={go}>Xem tin</button>}>
+      <a className="veil" href={l.url} title={l.url} target="_blank" rel="noreferrer noopener"><Marked text={title || readable(l.url)} words={words} /></a>
+      {said && <small className="veil"><Marked text={said} words={words} /></small>}
     </Row>
   );
 }

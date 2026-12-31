@@ -22,6 +22,7 @@ SAO LƯU
 TÌM VÀ XEM LẠI
 • Tìm trong tin nhắn, ảnh, tệp và link, không cần gõ dấu.
 • Lọc theo cuộc trò chuyện, người gửi, thời gian và lượt thích.
+• Xem trước ảnh, video, link và trang đầu của PDF, Word, Excel, PowerPoint ngay trong danh sách.
 • Đọc theo dòng thời gian hoặc chọn ngày trên lịch.
 • Mở Thư viện cạnh Zalo thì tin mới tự được lưu và hiện ra sau vài giây. Tắt được.
 • Xem tiếp tin cũ từ bản sao lưu ngay trong khung chat.
@@ -36,6 +37,7 @@ NHIỀU NƠI LƯU, CÓ BẢN SAO
 
 DỮ LIỆU THUỘC VỀ BẠN
 • Không có máy chủ trung gian, không thu thập số liệu, không gửi gì cho tác giả.
+• Không mở link trong tin nhắn. Ảnh và tên video YouTube là tuỳ chọn, mặc định tắt; bật lên thì extension mới hỏi YouTube.
 • Tin nhắn lưu thành file JSON và Markdown theo ngày, ảnh và tệp giữ nguyên dạng file, mở được mà không cần extension nếu bạn không bật mã hoá.
 • Luôn bỏ qua cuộc trò chuyện bật Chặn chia sẻ, tin mã hoá đầu cuối và tin tự xoá.
 
@@ -175,6 +177,7 @@ Needs a Zalo account, tied to a phone number, so we cannot share a login.
 3. Open chat.zalo.me and sign in.
 4. In the panel, click "Backup hôm nay" (back up today).
 5. Open "Thư viện" (library) to search and read the backup.
+Optional, off by default: in "Thư viện" > "Link", the switch "Hiện ảnh và tên video YouTube" requests the public thumbnail and title of YouTube links the user scrolls to, from i.ytimg.com and www.youtube.com/oembed, without cookies. Links in messages are never opened.
 Source code: https://github.com/vuthaihoc/zalo-ext
 ```
 

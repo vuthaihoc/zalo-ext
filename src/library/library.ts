@@ -17,12 +17,14 @@ import type { Query } from "./query.ts";
 import { cacheKey, coverOf, partOf, readCovers, readYears, writeYears, yearOf, type Cover } from "./years.ts";
 
 type Shown = Pick<Media, "kind" | "status" | "path" | "name" | "width" | "height" | "size" | "duration">;
+/** image: ảnh trong thẻ xem trước, đường dẫn trong kho */
+export interface Link { url: string; title?: string; image?: string }
 /** Một tin trong mục lục. Tên trường ngắn vì có hàng trăm nghìn dòng. */
 export interface Row {
   id: string; t: number; /** Vị trí trong people */ f: number; k: MessageType; s: string;
   /** Bản bỏ dấu của s, chỉ có khi khác s */
   z?: string;
-  m?: Shown[]; l?: { url: string; title?: string };
+  m?: Shown[]; l?: Link;
   /** Chữ quanh ảnh, đã bỏ dấu */
   c?: string;
   /** Số lượt thả biểu tượng, như số Zalo hiện, và các hình nhiều nhất */
@@ -36,7 +38,7 @@ export const VERSION = 2;
 export interface Cache { get(key: string): Promise<unknown>; put(key: string, value: unknown): Promise<void>; drop?(key: string): Promise<void> }
 
 export interface Conv { dir: string; key: string; info: ConversationInfo; people: [string, string][]; days: Map<string, Row[]>; name: string; type: ConversationInfo["type"]; /** Những năm chưa mở, và vài điều đã biết về chúng. Ngày của những năm này có mặt trong days nhưng không có dòng nào */ asleep?: Map<string, Cover | null> }
-export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: { url: string; title?: string }; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
+export interface Hit { conv: Conv; day: string; row: Row; /** Với ảnh, tệp và link: tin nào có nhiều thì mỗi cái một kết quả */ item?: Shown; link?: Link; /** 0 khớp trực tiếp, 1 chỉ khớp chữ xung quanh */ rank: number }
 export interface Loading { done: number; total: number }
 export interface Archive { store: Store; account: string; root: string; /** Lúc tạo kho, để không lẫn mục lục của kho khác */ createdAt?: string; /** Những năm mở sẵn với mọi cuộc */ years: Set<string>; timezone: string; convs: Conv[]; byKey: Map<string, Conv>; /** File không đọc được */ broken: string[]; /** Những ngày chưa có chữ để tìm, vì đang nằm ở nơi giữ phần cũ. newest: ngày mới nhất trong số đó */ away?: { days: number; newest: string }; /** Mục Khác, ghim, nhãn trong Zalo. null khi kho chưa có */ folders: Folders | null; avatars: Avatars | null; /** Chữ và hình của nhãn dán */ stickers: Stickers | null }
 
@@ -64,7 +66,7 @@ export function rowsOf(file: DayFile, people: [string, string][], at: Map<string
     return {
       id: m.id, t: m.ts, f: who(m.from), k: m.type, s, ...(z !== s && { z }), ...(c && { c }),
       ...(m.media?.length && { m: m.media.map(({ kind, status, path, name, width, height, size, duration }) => ({ kind, status, path, name, width, height, size, duration })) }),
-      ...(m.link && { l: { url: m.link.url, title: m.link.title } }),
+      ...(m.link && { l: { url: m.link.url, title: m.link.title, ...(m.link.image && { image: m.link.image }) } }),
       ...(likes && { r: likes.total, e: likes.icons }),
       ...(m.sticker && { n: stickerKey(m.sticker) }),
     };
@@ -270,7 +272,7 @@ export type Want = "messages" | "images" | "files" | "links";
 const SEEN = new Set(["image", "video"]);
 /** Mọi đường dẫn trong một tin, kể cả gõ thẳng trong câu. Dấu câu dính ở cuối không tính. */
 export function linksOf(r: Pick<Row, "s" | "l">) {
-  const all = new Map<string, { url: string; title?: string }>();
+  const all = new Map<string, Link>();
   if (r.l) all.set(r.l.url, r.l);
   if (r.s.includes("://")) for (const [m] of r.s.matchAll(/https?:\/\/[^\s<>"]+/g)) { const url = m.replace(/[.,;:!?'\])}]+$/, ""); if (!all.has(url)) all.set(url, { url }); }
   return [...all.values()];

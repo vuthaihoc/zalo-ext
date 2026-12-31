@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { readable } from "../../core/links.ts";
 import { overview } from "../../library/browse.ts";
 import { search, senderOf, type Archive, type Conv, type Hit, type Want } from "../../library/library.ts";
 import type { Store } from "../../storage/store.ts";
@@ -24,7 +25,7 @@ export function About({ archive, conv, waking, store, at, pick, open, go, all, c
       <Calendar key={conv.key + at} conv={conv} at={at} pick={pick} />
       <section><More want="images" n={images.length} name="Ảnh và video" />{images.length > 0 && <div className="photos">{images.slice(0, 9).map((h, n) => <Tile key={h.item!.path} h={h} root={archive.root} store={store} tz={archive.timezone} open={() => open(images, n)} />)}</div>}</section>
       <section><More want="files" n={files.length} name="Tệp" /><ul className="few">{files.slice(0, 4).map((h, n) => <li key={h.row.id + n}><button className="with" onClick={() => go(h)}><FileFace x={h.item!} root={archive.root} store={store} /><div><span className="titled"><Kind x={h.item!} /><span className="veil">{h.item!.name ?? "Tin nhắn thoại"}</span></span><small>{[sizeOf(h.item!.size), vn(h.day)].filter(Boolean).join(", ")}</small></div></button></li>)}</ul></section>
-      <section><More want="links" n={links.length} name="Link" /><ul className="few">{links.slice(0, 4).map((h, n) => <li key={h.row.id + n}><button onClick={() => go(h)}><span className="veil">{h.link!.title || h.link!.url}</span><small>{senderOf(h)}, {vn(h.day)}</small></button></li>)}</ul></section>
+      <section><More want="links" n={links.length} name="Link" /><ul className="few">{links.slice(0, 4).map((h, n) => <li key={h.row.id + n}><button onClick={() => go(h)}><span className="veil">{h.link!.title || readable(h.link!.url)}</span><small>{senderOf(h)}, {vn(h.day)}</small></button></li>)}</ul></section>
     </aside>
   );
 }

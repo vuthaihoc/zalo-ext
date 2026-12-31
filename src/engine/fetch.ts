@@ -3,6 +3,7 @@ import { MediaError } from "./types.ts";
 
 /** Nội dung tin nhắn do người khác gửi, nên chỉ tải từ máy chủ của Zalo. Khớp với host_permissions. */
 const HOSTS = /(^|\.)(zalo\.me|zdn\.vn|zadn\.vn|dlfl\.vn|dlfl\.me|dlmd\.me|zaloapp\.com)$/;
+export const isZalo = (address: string) => { try { return HOSTS.test(new URL(address).hostname); } catch { return false; } };
 const STALL = 30_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

@@ -69,6 +69,9 @@ export interface Media {
   urls?: { quality: string; url: string }[];
 }
 
+/** Thẻ xem trước của một link, do Zalo dựng. image: ảnh trong thẻ, đường dẫn trong kho; null là đã thử mà không có. thumb: địa chỉ ảnh đó ở máy chủ của Zalo, chỉ có trong lúc backup, không bao giờ ghi vào kho */
+export interface LinkCard { url: string; title?: string; description?: string; image?: string | null; thumb?: string }
+
 /** Ai đã thả biểu tượng này, và mấy lần. icon là mã của Zalo, ví dụ "/-heart" */
 export interface Reaction { icon: string; by: Record<string, number> }
 
@@ -84,7 +87,7 @@ export interface Message {
   text: string;
   mentions?: { uid: string; pos: number; len: number }[];
   quote?: { id: string; from: string; fromName?: string; text: string };
-  link?: { url: string; title?: string; description?: string };
+  link?: LinkCard;
   sticker?: { id: number; catId: number };
   media?: Media[];
   reactions?: Reaction[];

@@ -75,6 +75,13 @@ async function flushConversation(d: FlushDeps, root: string, dir: string, existi
       if (blob) await d.store.write(root + x.path, blob);
       else if (!(await exists(d.store, root + x.path))) { x.status = "failed"; x.reason = "Mất file trong phần giữ tạm"; delete x.path; }
     }
+    for (const { link } of next.messages) if (link?.image) {
+      const at = root + link.image, blob = await d.held.read(at);
+      used.push(at);
+      // Tên theo nội dung nên cuộc khác có thể đã đưa đúng ảnh này vào kho rồi
+      if (await exists(d.store, at)) continue;
+      if (blob) await d.store.write(at, blob); else delete link.image;
+    }
     const messages = withContext(merge(saved?.messages ?? [], next.messages, next.updatedAt));
     const file: DayFile = {
       ...next, closed: next.closed || !!saved?.closed, updatedAt: isoLocal(d.now(), next.timezone),

@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 31/12/2026. Áp dụng từ bản 0.26.0.
+Cập nhật: 31/12/2026. Áp dụng từ bản 0.27.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -58,9 +58,12 @@ Khi bạn bấm **Chép chuỗi xác thực**, extension đưa địa chỉ củ
 
 Extension chỉ kết nối tới:
 
-- **Máy chủ của Zalo**, để tải ảnh, video, tệp, nhãn dán, ảnh đại diện và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
+- **Máy chủ của Zalo**, để tải ảnh, video, tệp, nhãn dán, ảnh đại diện, ảnh trong thẻ xem trước của link và tin cũ của chính bạn, như khi bạn dùng Zalo Web.
 - **Google**, nếu bạn chọn lưu lên Google Drive, kể cả chỉ để giữ bản sao thứ hai: để đăng nhập, và để ghi, đọc bản sao lưu trong Drive của chính bạn. Extension chỉ xin quyền `drive.file`, tức là chỉ thấy những thư mục và file do nó tạo ra. Mục **Dung lượng** có hỏi Google xem tài khoản còn trống bao nhiêu để hiện cho bạn xem, không lưu lại con số đó. Google xử lý dữ liệu theo chính sách của họ.
 - **Máy chủ S3 bạn tự điền**, nếu bạn chọn lưu ở đó, kể cả chỉ để giữ bản sao thứ hai. Nhà cung cấp kho xử lý dữ liệu theo chính sách của họ.
+- **YouTube**, chỉ khi bạn bật **Hiện ảnh và tên video YouTube** trong Thư viện, mục **Link**. Mặc định là tắt. Khi bật, mỗi video YouTube bạn cuộn tới thì extension hỏi YouTube ảnh và tên của video đó, một lần. YouTube nhận được mã video, địa chỉ mạng của bạn và mã của extension; không nhận được tài khoản Google, tin nhắn, hay ai đã gửi link. Tắt công tắc thì không hỏi nữa.
+
+Extension không mở các link trong tin nhắn và không tải gì từ những trang đó.
 
 Không có nơi nào khác. Tác giả không nhận được, không xem được, không bán và không chia sẻ dữ liệu của bạn. Dữ liệu không được dùng cho quảng cáo, xét tín dụng hay huấn luyện AI.
 
@@ -83,6 +86,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 
 - **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
 - **Tắt theo dõi** bằng công tắc ở đầu Thư viện.
+- **Tắt ảnh và tên video YouTube** bằng công tắc trong Thư viện, mục **Link**. Những gì đã lấy về được cất cùng ảnh thu nhỏ.
 - **Xoá mục lục** và **Xoá ảnh thu nhỏ** trong mục **Dung lượng**.
 - **Gỡ kết nối** trong mục **Nơi lưu** để extension quên địa chỉ, khoá S3 hoặc đăng nhập Google của nơi đó. File đã lưu ở đó vẫn còn. Khoá mã hoá vẫn được giữ trên máy này, vì có thể đó là chỗ duy nhất còn khoá.
 - **Gỡ extension** thì Chrome xoá toàn bộ phần nằm trong trình duyệt, kể cả khoá S3 và đăng nhập Google.
@@ -105,7 +109,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 31 December 2026. Applies from version 0.26.0.
+Last updated: 31 December 2026. Applies from version 0.27.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -161,9 +165,12 @@ When you click **Chép chuỗi xác thực** (Copy connection string), the exten
 
 The extension connects only to:
 
-- **Zalo's servers**, to download your own photos, videos, files, stickers, profile pictures and older messages, as Zalo Web does.
+- **Zalo's servers**, to download your own photos, videos, files, stickers, profile pictures, link preview pictures and older messages, as Zalo Web does.
 - **Google**, if you choose to store backups on Google Drive, including only for the second copy: to sign you in, and to write and read the backup in your own Drive. The extension requests only the `drive.file` scope, so it can see only the folders and files it creates. The **Dung lượng** (Storage) page asks Google how much space your account has left in order to show it to you, and does not store that figure. Google handles that data under its own policy.
 - **The S3 server you enter**, if you choose to store backups there, including only for the second copy. Your storage provider handles that data under its own policy.
+- **YouTube**, only if you turn on **Hiện ảnh và tên video YouTube** (Show YouTube pictures and titles) in the Library, under **Link**. It is off by default. When it is on, the extension asks YouTube once for the picture and title of each YouTube video you scroll to. YouTube receives the video ID, your network address and the extension's ID; it does not receive your Google account, your messages, or who sent the link. Turning the switch off stops this.
+
+The extension never opens the links in your messages and downloads nothing from those sites.
 
 Nowhere else. The author does not receive, see, sell or share your data. It is not used for advertising, creditworthiness or AI training.
 
@@ -186,6 +193,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 
 - **Switch off** single conversations or content types under **Chọn nhóm**.
 - **Turn off tracking** with the switch at the top of the Library.
+- **Turn off YouTube pictures and titles** with the switch in the Library, under **Link**. What was already fetched is kept with the previews.
 - **Delete the index** under **Dung lượng** (Storage).
 - **Remove a connection** under **Nơi lưu** (Storage places) to make the extension forget that place's address, S3 keys or Google sign-in. Files saved there stay. The encryption key is kept on this computer, because it may be the only copy left.
 - **Uninstalling** makes Chrome delete everything the extension kept in the browser, including S3 keys and Google sign-in details.

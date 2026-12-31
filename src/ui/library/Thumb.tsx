@@ -1,9 +1,12 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, type MouseEvent, type ReactNode, type Ref, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { youtubeId } from "../../core/links.ts";
 import type { Media } from "../../core/types.ts";
 import { extOf, groupOf, previewOf, type Preview } from "../../library/kinds.ts";
+import type { Link } from "../../library/library.ts";
 import { coverOf, press } from "../../library/press.ts";
 import { openThumbs, Thumbs } from "../../library/thumbs.ts";
+import { knownTube, tubeOf, type Tube } from "../../library/youtube.ts";
 import { isAway } from "../../storage/reach.ts";
 import type { Store } from "../../storage/store.ts";
 import { MISSING, useNear } from "./parts.tsx";
@@ -64,10 +67,8 @@ const nameOf = (x: FileLike) => x.name ?? x.path ?? "", labelOf = (x: FileLike) 
 /** Nhãn màu ghi loại tệp, đứng trước tên. Chỉ hiện khi ô bên cạnh đang là ảnh trang đầu, xem .kind trong ui.css: chưa có ảnh thì biểu tượng ở đó đã ghi loại rồi. */
 export const Kind = ({ x }: { x: FileLike }) => <span className="kind" aria-hidden="true" data-of={groupOf(x.kind, nameOf(x))}>{labelOf(x)}</span>;
 
-/** Mặt của một tệp: ảnh trang đầu nếu làm được, còn không thì biểu tượng có màu theo loại. Ô luôn cao như nhau dù có ảnh hay chưa, để danh sách không nhảy. */
-export function FileFace({ x, root, store }: { x: FileLike; root: string; store: Store }) {
-  const [box, near] = useNear<HTMLSpanElement>("300px"), kind = x.status === "saved" && x.path ? previewOf(x.kind, x.path) : null;
-  // Ở cỡ nhỏ chỉ thấy dáng trang giấy, nên rê chuột vào thì hiện bản lớn ở bên cạnh
+/** Ô nhỏ đứng đầu một dòng. Ở cỡ này chỉ thấy dáng của ảnh, nên rê chuột vào thì hiện bản lớn ở bên cạnh */
+function Frame({ shape, children, box }: { shape: "" | "flat" | "none"; children: ReactNode; box?: Ref<HTMLSpanElement> }) {
   const [big, setBig] = useState<{ src: string; left: number; top: number; width: number } | null>(null);
   const zoom = (e: MouseEvent) => {
     const i = e.currentTarget.querySelector("img"), r = e.currentTarget.getBoundingClientRect(), room = innerWidth - r.right - 24;
@@ -75,11 +76,36 @@ export function FileFace({ x, root, store }: { x: FileLike; root: string; store:
     const width = Math.min(BIG, room, ((innerHeight - 24) * i.naturalWidth) / i.naturalHeight), high = (width * i.naturalHeight) / i.naturalWidth;
     setBig({ src: i.src, left: r.right + 12, top: Math.max(12, Math.min(r.top, innerHeight - high - 12)), width });
   };
-  const icon = <span className="ext" data-of={groupOf(x.kind, nameOf(x))}>{labelOf(x)}</span>;
   return (
-    <span ref={box} aria-hidden="true" className={`page ${!kind ? "none" : kind === "pdf" || kind === "docx" ? "" : "flat"}`} onMouseEnter={zoom} onMouseLeave={() => setBig(null)}>
-      {kind && near ? <Thumb store={store} path={root + x.path} kind={kind} instead={icon} /> : icon}
+    <span ref={box} aria-hidden="true" className={`page ${shape}`} onMouseEnter={zoom} onMouseLeave={() => setBig(null)}>
+      {children}
       {big && createPortal(<img className="zoom" src={big.src} alt="" style={{ left: big.left, top: big.top, width: big.width }} />, document.body)}
     </span>
   );
+}
+
+/** Mặt của một tệp: ảnh trang đầu nếu làm được, còn không thì biểu tượng có màu theo loại. Ô luôn cao như nhau dù có ảnh hay chưa, để danh sách không nhảy. */
+export function FileFace({ x, root, store }: { x: FileLike; root: string; store: Store }) {
+  const [box, near] = useNear<HTMLSpanElement>("300px"), kind = x.status === "saved" && x.path ? previewOf(x.kind, x.path) : null;
+  const icon = <span className="ext" data-of={groupOf(x.kind, nameOf(x))}>{labelOf(x)}</span>;
+  return <Frame box={box} shape={!kind ? "none" : kind === "pdf" || kind === "docx" ? "" : "flat"}>{kind && near ? <Thumb store={store} path={root + x.path} kind={kind} instead={icon} /> : icon}</Frame>;
+}
+
+/** Người dùng có cho hỏi YouTube không. Nằm ở storage.local.youtube, mặc định là không */
+export const Tubes = createContext(false);
+/** Ảnh và tên của video. near: chưa cuộn tới thì chưa hỏi */
+export function useTube(url: string, near: boolean): Tube | null {
+  const id = useContext(Tubes) ? youtubeId(url) : null, [got, set] = useState<Tube | null>(null);
+  useEffect(() => {
+    if (!id || !near) return;
+    let on = true;
+    tubeOf(id).then((t) => { if (on) set(t); }, () => {});
+    return () => { on = false; };
+  }, [id, near]);
+  return id ? got ?? knownTube(id) ?? null : null;
+}
+/** Mặt của một link: ảnh trong thẻ xem trước của Zalo, không có thì ảnh của video YouTube */
+export function LinkFace({ link, tube, root, store, near, box }: { link: Link; tube: Tube | null; root: string; store: Store; near: boolean; box: Ref<HTMLSpanElement> }) {
+  const icon = <span className="ext">link</span>, wide = !!link.image || (useContext(Tubes) && !!youtubeId(link.url));
+  return <Frame box={box} shape={wide ? "flat" : "none"}>{link.image && near ? <Thumb store={store} path={root + link.image} kind="picture" instead={icon} /> : tube?.url ? <span className="picture fit"><img src={tube.url} alt="" /></span> : icon}</Frame>;
 }

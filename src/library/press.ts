@@ -28,6 +28,7 @@ const READ = { docx: readDocx, xlsx: readXlsx, pptx: readPptx };
 /** Ảnh bìa của video, PDF và file Office. null khi không làm được */
 export async function coverOf(kind: Exclude<Preview, "image">, r: Reader): Promise<ArrayBuffer | null> {
   if (kind === "pdf") return pdfPage(r);
+  if (kind === "picture") return press({ page: new Blob([await r.read(0, r.size)]) });
   if (kind === "video") { const still = await stillOf(r); return still && press({ still }); }
   const doc = await openOffice(r);
   if (!doc) return null;

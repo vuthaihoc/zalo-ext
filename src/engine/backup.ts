@@ -12,6 +12,7 @@ import type { Account, Bytes, ConversationInfo, DayFile, Folders, HistoryEnd, Ke
 import { isAway } from "../storage/reach.ts";
 import { readJson, StoreError, writeJson, type Store } from "../storage/store.ts";
 import { again, conversationDirs, FATAL, hasFailed, saveFolders, statsOf, TIMEZONE, TRIES, updateIndex, updateInfo, writeDay, type ArchiveInfo } from "./archive.ts";
+import { cardSaver } from "./cards.ts";
 import { faceSaver } from "./faces.ts";
 import { stickerSaver } from "./stickers.ts";
 import { Breaker, walkBack } from "./history.ts";
@@ -73,7 +74,7 @@ export async function backup(given: Deps, kind: RunKind = "today", { sinceOf = (
     deps.log("conversations", { total: all.length, off: report.skipped.off, blocked: list.filter((c) => c.blocked).length, unnamed: list.filter((c) => !c.name).length });
     const faces = faceSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), stickers = stickerSaver(deps, root, day, () => isoLocal(now(), tz), part?.met), shown = list.filter((c) => !c.blocked), seen = new Set<string>();
     await faces({ people: [account.id, ...shown.filter((c) => c.type !== "group").map((c) => c.id)], groups: shown.filter((c) => c.type === "group").map((c) => c.id) }, !only && !part);
-    const progress: Progress = { done: 0, total: list.length, current: "", messages: 0, images: 0, files: 0 }, media = slots(MEDIA);
+    const progress: Progress = { done: 0, total: list.length, current: "", messages: 0, images: 0, files: 0 }, media = slots(MEDIA), cards = cardSaver(deps, root, media);
     /** Lấy danh sách ra trước rồi mới lưu, vì trong lúc lưu các cuộc khác vẫn thêm người vào */
     const saveSeen = async () => { const people = [...seen]; seen.clear(); await faces({ people, groups: [] }); };
     if (shown.length > 1) await store.peek?.(shown.flatMap((c) => { const dir = dirs.get(convKey(c.type, c.id)); return dir ? [`${root}conversations/${dir}`] : []; }));
@@ -86,7 +87,7 @@ export async function backup(given: Deps, kind: RunKind = "today", { sinceOf = (
       try {
         if (conv.blocked) { report.skipped.blocked++; part?.note(conv.key, { blocked: true }); }
         else {
-          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, stickers, media, report, progress };
+          const job: Job = { deps, account, root, tz, day, conv, rule: ruleOf(conv), dir: await dirOf(convKey(conv.type, conv.id)), info: null, low: addDays(day, 1), counted: false, wrote: false, seen, stickers, cards, media, report, progress };
           const saved = await again(() => (reach ? backupHistory(job, reach.since, breaker) : backupRecent(job, part?.since[conv.key] ?? since, !part)));
           const info = (await again(() => lateReactions(job, reacted?.[conv.key] ?? 0))) ?? saved;
           const { away } = job;
@@ -150,7 +151,7 @@ function together(given: Deps) {
 
 interface Job {
   deps: Deps; account: Account; root: string; tz: string; /** Hôm nay */ day: string;
-  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; /** Những ngày có tin mới mà phần cũ nằm ở bản sao đang không vào được: chưa ghi, vì ghi thì thành một bản thiếu */ away?: { days: Set<string>; why: string }; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; /** Chỗ tải ảnh và tệp, dùng chung cho cả lượt */ media: Slots; report: RunReport; progress: Progress;
+  conv: ZaloConversation; rule: Rule; /** Có khi cuộc này đã có thư mục trong kho */ dir: string | undefined; /** Bản mới nhất của info.json mà lượt này biết */ info: ConversationInfo | null; /** Đã đọc lại mọi ngày từ đây tới nay */ low: string; /** Những ngày có tin mới mà phần cũ nằm ở bản sao đang không vào được: chưa ghi, vì ghi thì thành một bản thiếu */ away?: { days: Set<string>; why: string }; counted: boolean; /** Đã ghi lại info.json, nghĩa là cuộc này có gì đó mới */ wrote: boolean; /** Những người có trong các ngày đã đọc, để lưu ảnh đại diện */ seen: Set<string>; stickers: ReturnType<typeof stickerSaver>; cards: ReturnType<typeof cardSaver>; /** Chỗ tải ảnh và tệp, dùng chung cho cả lượt */ media: Slots; report: RunReport; progress: Progress;
 }
 
 interface Got { raw: number; missing: boolean; newest: number }
@@ -418,7 +419,7 @@ async function saveDay(job: Job, x: { day: string; incoming: Message[]; raw: Zal
   for (const { id, deletedBy: by } of x.raw) if (by?.name && by.uid !== account.id && mine.has(id)) participants[by.uid] ??= { name: by.name };
 
   for (const uid of Object.keys(participants)) job.seen.add(uid);
-  messages = await saveMedia(job, messages, name, participants);
+  messages = await job.cards(await saveMedia(job, messages, name, participants), rule.image);
   if (signal.aborted) return null;
 
   await job.stickers.learn(messages);

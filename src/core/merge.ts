@@ -1,5 +1,5 @@
 import { withReactions } from "./reactions.ts";
-import type { Media, Message } from "./types.ts";
+import type { LinkCard, Media, Message } from "./types.ts";
 
 export const messageKey = (m: Pick<Message, "id" | "cliMsgId">) => m.id || `c${m.cliMsgId}`;
 
@@ -11,6 +11,13 @@ function mergeMedia(old: Media[] | undefined, next: Media[] | undefined) {
   if (!old || !next) return old ?? next;
   // Đã lưu thì giữ, kể cả khi Zalo đổi đường dẫn
   return next.map((n, i) => (old[i]?.status === "saved" ? old[i] : old[i]?.tries && n.status !== "saved" ? { ...n, tries: old[i].tries } : n));
+}
+
+/** Đã thử lấy ảnh của thẻ rồi thì giữ kết quả, khỏi lấy lại */
+function mergeLink(old: LinkCard | undefined, next: LinkCard): LinkCard {
+  if (old?.image === undefined) return next;
+  const { thumb: _, ...l } = next;
+  return { ...l, image: old.image ?? next.image ?? null };
 }
 
 /** Tin được trả lời bị thu hồi hay bị xoá thì Zalo thay luôn chữ trong phần trích bằng câu này */
@@ -33,6 +40,7 @@ export function merge(saved: Message[], incoming: Message[], seenAt: string): Me
     if (old.quote && n.quote && old.quote.id === n.quote.id && BLANKED.test(n.quote.text)) m.quote = old.quote;
     const media = mergeMedia(old.media, n.media);
     if (media) m.media = media;
+    if (n.link) m.link = mergeLink(old.link, n.link);
     // Zalo không biết thì giữ lượt thích đã lưu; biết là đã bỏ hết thì bỏ theo
     out.set(messageKey(n), withReactions(m, n.reactions ?? old.reactions));
   }

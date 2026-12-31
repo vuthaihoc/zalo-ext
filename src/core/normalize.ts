@@ -74,6 +74,7 @@ export function normalize(raw: ZaloMessage, selfId: string, tz: string): Message
         out.link = { url: m.href };
         if (str(params.mediaTitle)) out.link.title = str(params.mediaTitle);
         if (str(m.description)) out.link.description = str(m.description);
+        if (isUrl(m.thumb)) out.link.thumb = m.thumb;
       } else { set("contact", [plain, str(m.description)].filter(Boolean).join(" · ")); keepRaw(); }
       break;
     }

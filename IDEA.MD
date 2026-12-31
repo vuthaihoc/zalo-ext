@@ -180,7 +180,7 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
 | **Tin nhắn** | Danh sách cuộc trò chuyện → dòng thời gian, lịch tháng tô đậm ngày có tin, nhảy đến ngày |
 | **Ảnh và video** | Lưới chung mọi cuộc trò chuyện; bấm để xem lớn, rồi mở đoạn chat quanh nó |
 | **Tệp** | Danh sách tệp và tin thoại; lọc theo đuôi tệp; mở xem ngay loại Chrome đọc được |
-| **Link** | Mọi link, kể cả link gõ trong câu; lọc theo trang web |
+| **Link** | Mọi link, kể cả link gõ trong câu; lọc theo trang web; ảnh và tiêu đề từ thẻ xem trước của Zalo |
 | **Tìm kiếm** | Không phân biệt dấu và hoa thường: gõ `hoa don` ra "hoá đơn" |
 
 - **Bố cục theo bề rộng**: hẹp thì một cột; vừa thì danh sách và đoạn chat; rộng thì thêm cột thông tin (lịch, ảnh, tệp, link của cuộc đang mở). Khi chưa mở cuộc nào, chỗ giữa cho biết kho có gì.
@@ -200,6 +200,12 @@ Mở trong side panel (gọn) hoặc tab toàn màn hình.
   - **PDF** (`src/library/pdf.ts`): trang đầu, vẽ bằng PDF.js, chỉ nạp khi gặp file PDF đầu tiên. File trên 2 MB thì đọc từng đoạn: PDF bịa 13 MB tải 3,4 MB. Mở được trang quét kiểu fax, JBIG2 và JPEG 2000. Có mật khẩu thì chỉ có biểu tượng.
   - **docx, xlsx, pptx** (`src/office/`): đọc XML trong file rồi vẽ phác, không dùng thư viện ngoài. Không vẽ hình khối, biểu đồ, đầu trang và chân trang. PowerPoint cất sẵn ảnh bìa trong file nên dùng luôn ảnh đó; Word và Excel thì tự vẽ trước, vì ảnh cất sẵn hay là bản cũ. File do python-docx và python-pptx tạo ra mang theo ảnh trắng của mẫu, nên bị loại ra.
   - Đuôi `doc`, `xls`, `ppt` đời cũ không làm, theo lựa chọn của người dùng.
+- **Link** (0.27.0):
+  - **Không bao giờ mở link để lấy tiêu đề hay chụp ảnh trang.** Link đăng nhập một lần hay huỷ đăng ký có thể bị kích hoạt, trang đó biết bạn vừa vào, và phải xin quyền đọc mọi trang web. Chỉ dùng thứ Zalo đã có sẵn trong thẻ xem trước.
+  - Ảnh của thẻ tải từ máy chủ của Zalo lúc backup, theo công tắc lưu ảnh của cuộc đó. Tên file theo nội dung nên link gửi vào nhiều nhóm chỉ lưu một lần. `link.image` là đường dẫn; `null` là đã thử mà không có, để khỏi thử lại. Địa chỉ ảnh ở Zalo không ghi vào kho.
+  - Địa chỉ dễ đọc luôn để tên trang thật lên đầu và bỏ ký tự ẩn, để link giả dạng không lừa được.
+  - YouTube: mặc định tắt. Bật thì hỏi `i.ytimg.com` và `www.youtube.com/oembed`, không cookie, mỗi video một lần khi cuộn tới, cất cùng ảnh thu nhỏ.
+  - Không làm favicon, theo lựa chọn của người dùng. Cách có sẵn của Chrome đòi quyền kèm cảnh báo.
 - **Ảnh đại diện** cạnh tin đầu tiên của mỗi người, ở danh sách cuộc trò chuyện và cột thông tin, đọc từ kho. Không có thì hiện chữ đầu của tên.
 - **Nhãn dán** hiện bằng hình, tìm được theo chữ Zalo ghi cho nhãn hoặc tên bộ. Chưa có hình thì ghi "Nhãn dán".
 - **Lượt thích** đè lên góc dưới của tin như Zalo, không chiếm riêng một dòng; bấm để xem ai đã thả. Nút "Nhiều lượt thích" lọc và xếp theo số lượt, gõ `có:thích` cũng được.
@@ -407,6 +413,7 @@ Có từ 0.18.0. Backup và Thư viện chỉ dùng kho chính; mỗi ngày mộ
     │   ├── voices/
     │   ├── files/
     │   ├── avatars/                           ← ảnh đại diện, u_<id>__<mã nội dung>.jpg và g_<id>__….jpg
+    │   ├── links/                             ← ảnh trong thẻ xem trước của link, <mã nội dung>.jpg
     │   └── stickers/                          ← nhãn dán, <mã bộ>_<mã nhãn>__<mã nội dung>.png
     │   ├── messages-2026-12.ndjson.gz
     │   └── media-2026-12.ndjson.gz
