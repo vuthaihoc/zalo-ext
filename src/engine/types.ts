@@ -31,7 +31,10 @@ export interface Daily {
   videoMB: number;
   /** Báo cả khi lưu được gì mới; lỗi thì luôn báo */
   notifyDone: boolean;
+  /** Tự lưu tin mới trong lúc Zalo đang mở. Chưa chọn thì theo `on`: ai đã muốn tự động thì được cả phần này, còn người khác không bỗng dưng bị đọc suốt */
+  live?: boolean;
 }
+export const isQuiet = (s: Settings) => s.daily.live ?? s.daily.on;
 export const DEFAULTS: Settings = { base: EVERYTHING, maxMB: { video: 100, file: 50 }, markdown: true, exif: true, exifContext: true, log: true, daily: { on: false, skip: false, time: "09:00", every: 0, videoMB: 20, notifyDone: false }, inZalo: true };
 
 /** Ghép với mặc định; hiểu cả cách lưu của bản 0.1, khi video và file còn là { on, maxMB }. */

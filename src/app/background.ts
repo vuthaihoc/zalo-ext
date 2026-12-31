@@ -1,14 +1,14 @@
 import { faceOf } from "../core/face.ts";
 import { closeDay, copyAfterRun, copySince, localDay, mayOpen, miss, nextCopy, nextRun } from "../core/schedule.ts";
 import type { ShiftReport } from "../engine/shift.ts";
-import { readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
+import { isQuiet, readSettings, type Only, type Reach, type RunKind, type Settings } from "../engine/types.ts";
 import { answerToken } from "../storage/google.ts";
 import { loadCopy, loadHomes, loadPlace, placeOf } from "../storage/place.ts";
 import type { HiddenState } from "./hidden.ts";
 import { limitOf, ZALO_URL, type Command, type FromZalo, type Reply, type Target } from "../zalo/protocol.ts";
 import { agreed, NOT_AGREED } from "./consent.ts";
 import { openPage, openPlace, openZalo } from "./go.ts";
-import { isLive, LIVE_PORT, Watcher, type Around, type LiveState } from "./live.ts";
+import { isLive, LIVE_PORT, STAY_PORT, Watcher, type Around, type LiveState } from "./live.ts";
 import { readReady, READY_KEYS } from "./ready.ts";
 import { VERSION, type AllState, type CleanedState, type Connected, type Copying, type CopyState, type DailyState, type Held, type Job, type LastRun, type LiveReply, type MoveState, type Opened, type Rules, type ToBackground, type ToOffscreen, type ToPages, type ToPanel, type Wording, type WordsState } from "./messages.ts";
 
@@ -183,9 +183,11 @@ async function open(accountId: string, key: string): Promise<Opened> {
 
 /** Lượt gần nhất hỏng, hoặc đang giữ tạm vì chưa ghi được. Service worker thức dậy lần sau thì tính lại. */
 let trouble = false;
+/** Live mode đang chạy trôi chảy */
+let eye = false;
 const FACE_ALARM = "face";
 let painting: Promise<unknown> = Promise.resolve();
-/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Dấu …: đang chạy. Dấu ! đỏ: lượt vừa rồi có lỗi. Dấu ! cam: tới lượt mà chưa vào được Zalo. 2h, 20p: còn bao lâu tới lượt sau. */
+/** Chấm đỏ: tự động backup còn thiếu gì đó, mục Backup nói rõ. Dấu xanh: vừa backup xong. Con mắt: đang theo dõi Zalo và lưu tin mới. Dấu …: đang chạy. Dấu ! đỏ: lượt vừa rồi có lỗi. Dấu ! cam: tới lượt mà chưa vào được Zalo. 2h, 20p: còn bao lâu tới lượt sau. */
 const paint = (t = trouble) => {
   trouble = t;
   return (painting = painting.catch(() => {}).then(draw));
@@ -193,9 +195,9 @@ const paint = (t = trouble) => {
 async function draw() {
   const { dot, set, daily, agreed } = await readReady(), { job } = await chrome.storage.session.get("job"), { lastRun } = await chrome.storage.local.get<{ lastRun?: LastRun }>("lastRun");
   const okAt = lastRun?.outcome === "done" && !lastRun.errors.length ? Date.parse(lastRun.finishedAt) : undefined, clock = (at: number) => new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-  const { icon, badge, waiting, until } = faceOf({ now: Date.now(), job: !!job, dot, trouble, auto: set, missed: !!daily?.missed, next: daily?.next, okAt });
+  const { icon, badge, waiting, until } = faceOf({ now: Date.now(), job: !!job, dot, trouble, auto: set, watching: eye, missed: !!daily?.missed, next: daily?.next, okAt });
   await chrome.action.setIcon({ path: { 16: `icons/icon-16${icon}.png`, 32: `icons/icon-32${icon}.png` } });
-  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : waiting ? `ZaloKeep Pro: chưa backup được từ ${clock(daily!.missed!)} vì chưa vào được Zalo. Mở Zalo là tự backup ngay` : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
+  await chrome.action.setTitle({ title: dot ? (!agreed ? "ZaloKeep Pro: cần bạn đồng ý trước khi bắt đầu. Bấm để xem" : set ? "ZaloKeep Pro: lượt tự động backup gần nhất bị lỗi. Bấm để xem" : "ZaloKeep Pro: tự động backup chưa sẵn sàng. Bấm để xem còn thiếu gì") : waiting ? `ZaloKeep Pro: chưa backup được từ ${clock(daily!.missed!)} vì chưa vào được Zalo. Mở Zalo là tự backup ngay` : icon === "-eye" ? `ZaloKeep Pro: đang theo dõi Zalo, tin mới tự được lưu${set && daily?.next ? `. Lần tự động backup tới ${clock(daily.next)}` : ""}` : until && daily?.next ? `ZaloKeep Pro: ${icon ? "vừa backup xong. L" : "l"}ần tự động backup tới ${clock(daily.next)}` : "Mở ZaloKeep Pro" });
   await chrome.action.setBadgeBackgroundColor({ color: waiting ? "#a85400" : badge === "!" ? "#c62828" : "#0b6355" });
   await chrome.action.setBadgeText({ text: badge });
   await (until ? chrome.alarms.create(FACE_ALARM, { when: until }) : chrome.alarms.clear(FACE_ALARM));
@@ -523,18 +525,29 @@ const ready: Promise<void> = sync().then(plan).then(planCopy).catch(console.erro
 
 // ---- Live mode ----
 
-/** Các Thư viện đang mở. Hết thì thôi theo dõi */
-const libraries = new Set<chrome.runtime.Port>();
-let watching = false, liveState: LiveState = { at: "starting" }, nudge: () => void = () => {}, off = false;
+/** Các Thư viện đang mở, và các trang Zalo đang mở khi người dùng cho tự lưu trong lúc dùng Zalo. Hết cả hai thì thôi theo dõi */
+const libraries = new Set<chrome.runtime.Port>(), zalos = new Set<chrome.runtime.Port>();
+/** near: có Thư viện đang xem và được theo dõi. quiet: được tự lưu trong lúc dùng Zalo */
+let watching = false, liveState: LiveState = { at: "starting" }, nudge: () => void = () => {}, off = false, near = false, quiet = false;
 const showLive = (s: LiveState) => {
   liveState = s;
+  // Để mục Tự động backup cho biết vừa lưu lúc nào hay đang vướng gì
+  void chrome.storage.session.set({ quiet: zalos.size && quiet ? s : null }).catch(() => {});
   for (const p of libraries) try { p.postMessage(s); } catch { libraries.delete(p); }
 };
-const liveOn = async () => isLive((await chrome.storage.local.get("live")).live);
-const wantLive = async () => libraries.size > 0 && (await liveOn());
+const wantLive = async () => {
+  const { live, settings } = await chrome.storage.local.get<{ live?: unknown; settings?: unknown }>(["live", "settings"]);
+  off = !isLive(live);
+  near = libraries.size > 0 && !off;
+  quiet = isQuiet(readSettings(settings));
+  return near || (quiet && zalos.size > 0);
+};
+/** Thư viện đã tắt theo dõi, nhưng tin mới vẫn được lưu theo nhịp chậm */
+const offState = (): LiveState => ({ at: "off", ...(quiet && zalos.size > 0 && { quiet: true }) });
 
 const around: Around = {
   now: Date.now,
+  quiet: () => !near,
   busy: async () => !!starting || !!(await jobNow()),
   connect: async (wake) => {
     const c = await connect(1, wake);
@@ -551,39 +564,49 @@ const around: Around = {
     if (!r) throw new Error("Phần chạy ngầm vừa bị tắt. Đang thử lại.");
     return r;
   },
-  show: (s) => { if (!off) showLive(s); }, // vừa tắt mà gói cuối chưa ghi xong
+  // Tắt theo dõi ở Thư viện thì ở đó phải ghi là tắt, dù gói cuối chưa ghi xong hay nhịp chậm vẫn chạy
+  show: (s) => { see(s.at === "watching" || s.at === "saving"); showLive(off && libraries.size ? { ...offState(), ...(s.savedAt && { savedAt: s.savedAt }) } : s); },
 };
 
-/** Theo dõi cho tới khi Thư viện cuối cùng đóng lại. Chrome tắt service worker rảnh 30 giây, nên thỉnh thoảng gọi nó một tiếng. */
+/** Chỉ vẽ lại icon khi thật sự đổi, vì mỗi lần lưu xong đều đi qua đây */
+const see = (on: boolean) => { if (eye !== on) { eye = on; repaint(); } };
+
+/** Theo dõi cho tới khi không còn Thư viện hay trang Zalo nào nối vào. Chrome tắt service worker rảnh 30 giây, nên thỉnh thoảng gọi nó một tiếng. */
 async function watch() {
   if (watching) return nudge();
-  if (!(await wantLive())) return showLive({ at: "off" });
+  if (!(await wantLive())) return showLive(offState());
   if (watching) return;
   watching = true;
   const beat = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000), watcher = new Watcher(around);
-  showLive({ at: "starting" });
+  around.show({ at: "starting" });
   try {
     await ready;
     while (await wantLive()) {
       const wait = await watcher.tick();
       await new Promise<void>((ok) => { const t = setTimeout(ok, wait); nudge = () => { clearTimeout(t); ok(); }; });
     }
-  } finally { clearInterval(beat); watching = false; }
+  } finally { clearInterval(beat); watching = false; see(false); }
   await closeOffscreen();
   if (await wantLive()) return watch();
-  showLive({ at: "off" });
+  showLive(offState());
 }
 chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === STAY_PORT && port.sender?.url?.startsWith(ZALO_URL)) {
+    zalos.add(port);
+    port.onDisconnect.addListener(() => { zalos.delete(port); if (!zalos.size) nudge(); });
+    void watch().catch(console.error);
+    return;
+  }
   if (port.name !== LIVE_PORT || !port.sender?.url?.startsWith(chrome.runtime.getURL(""))) return;
   libraries.add(port);
   port.onDisconnect.addListener(() => { libraries.delete(port); if (!libraries.size) nudge(); });
-  port.postMessage(liveState);
+  port.postMessage(off ? offState() : liveState);
   void watch().catch(console.error);
 });
 // Vừa đổi nơi lưu, nhóm, đồng ý: xét lại ngay thay vì đợi hết nhịp
 chrome.storage.local.onChanged.addListener((c) => {
-  if (c.live) { off = !isLive(c.live.newValue); showLive({ at: off ? "off" : "starting" }); }
-  if (c.live || (libraries.size && (c.agreed || c.placeName || c.placeAt || c.rules || c.settings))) void watch().catch(console.error);
+  if (c.live) { off = !isLive(c.live.newValue); showLive(off ? offState() : { at: "starting" }); }
+  if (c.live || (libraries.size + zalos.size && (c.agreed || c.placeName || c.placeAt || c.rules || c.settings || c.lastRun))) void watch().catch(console.error);
 });
 
 // ---- Quyền ghi lâu dài ----

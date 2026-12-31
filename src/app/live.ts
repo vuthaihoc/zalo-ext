@@ -1,5 +1,6 @@
 /**
- * Live mode: khi Thư viện đang mở, cứ vài giây hỏi Zalo xem cuộc nào vừa đổi rồi backup đúng những cuộc đó.
+ * Live mode: cứ vài giây hỏi Zalo xem cuộc nào vừa đổi rồi backup đúng những cuộc đó.
+ * Hai nhịp: có Thư viện đang mở thì nhanh, để tin mới hiện ra ngay; chỉ có Zalo đang mở thì chậm, vì chạy cả ngày.
  * Ở đây chỉ có phần quyết định, không đụng tới Chrome, để test được. Chạy trong service worker.
  * Service worker bị tắt giữa chừng thì mất trí nhớ cũng không sao: lần sau so lại với mục lục trong kho là biết còn thiếu gì.
  */
@@ -14,11 +15,14 @@ import type { Command, Commands, Last, Reply, Target } from "../zalo/protocol.ts
 
 /** Thư viện nối vào service worker bằng tên này. Còn nối là còn theo dõi */
 export const LIVE_PORT = "live";
+/** Trang Zalo nối vào bằng tên này khi người dùng cho tự lưu trong lúc dùng Zalo */
+export const STAY_PORT = "stay";
 /** Công tắc nằm ở storage.local.live, mặc định bật */
 export const isLive = (x: unknown) => x !== false;
 
 /** Đang làm gì, để Thư viện hiện ra. savedAt: lần gần nhất có gì mới được lưu */
-export type LiveState = { account?: Account; savedAt?: number } & (
+/** quiet: Thư viện không theo dõi, nhưng vẫn đang tự lưu theo nhịp chậm */
+export type LiveState = { account?: Account; savedAt?: number; quiet?: true } & (
   | { at: "off" | "starting" | "watching" | "saving" | "waiting" }
   /** no-backup: tài khoản này chưa có trong kho */
   | { at: "trouble"; code: ErrorCode | "no-backup"; message: string });
@@ -30,6 +34,8 @@ export interface BatchResult { busy?: true; done: string[]; again: string[]; blo
 
 export interface Around {
   now(): number;
+  /** Không có Thư viện nào đang xem, chỉ tự lưu trong lúc Zalo mở */
+  quiet(): boolean;
   /** Đang có lượt backup hoặc chuyển kho */
   busy(): Promise<boolean>;
   /** Tìm nơi Zalo đang mở, không tự mở. wake: được đánh thức tab đang bị Chrome cho ngủ */
@@ -42,13 +48,13 @@ export interface Around {
 }
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const LOOK = 5 * SECOND;
+/**
+ * look: bao lâu xem Zalo một lần. slow: lượt thích và tin bị thu hồi không làm tin cuối đổi nên hỏi riêng, thưa hơn. local, far: nghỉ giữa hai gói, với thư mục trên máy và với kho trên mạng.
+ * Mỗi gói là chừng chục lần gọi, và file của ngày hôm đó bị ghi lại cả file, nên nhịp chạy cả ngày phải thưa hơn nhiều.
+ */
+const PACE = { near: { look: 5 * SECOND, slow: MINUTE, local: 4 * SECOND, far: 10 * SECOND }, quiet: { look: 20 * SECOND, slow: 2 * MINUTE, local: MINUTE, far: 5 * MINUTE } };
 /** Kho Zalo lớn thì mỗi lần hỏi lâu hơn. Nghỉ ít nhất gấp chừng này lần thời gian vừa hỏi, để tab Zalo không bị nặng */
 const EASE = 50;
-/** Lượt thích và tin bị thu hồi không làm tin cuối đổi, nên hỏi riêng, thưa hơn */
-const SLOW = MINUTE;
-/** Nghỉ giữa hai gói. S3 thì gom lâu hơn một chút, vì mỗi gói là chừng chục lần gọi */
-const GAP = { local: 4 * SECOND, far: 10 * SECOND };
 /** Tin mình gửi thường xong trong một hai giây. Đợi chừng này rồi mới đọc, kẻo gặp lúc còn đang gửi */
 const SENDING = 2 * SECOND;
 /** Mỗi gói chừng này cuộc, để chạy bù một danh sách dài thì cuộc mới nhất hiện ra trước */
@@ -80,7 +86,8 @@ export class Watcher {
   private order = false;
   private slowAt = 0;
   private slowRuns = 0;
-  private saveAt = 0;
+  /** Xong gói gần nhất lúc nào. Nhớ lúc xong chứ không nhớ hẹn tới lúc nào, để vừa mở Thư viện là theo được nhịp nhanh */
+  private lastAt = -Infinity;
   private wokenAt = -Infinity;
   private fails = 0;
   private failing = "";
@@ -97,6 +104,8 @@ export class Watcher {
     }
   }
 
+  private get pace() { return this.around.quiet() ? PACE.quiet : PACE.near; }
+
   private show(s: { at: "starting" | "watching" | "saving" | "waiting" } | { at: "trouble"; code: ErrorCode | "no-backup"; message: string }) {
     const next: LiveState = { ...s, ...(this.link && { account: this.link.account }), ...(this.savedAt && { savedAt: this.savedAt }) }, text = JSON.stringify(next);
     if (text !== this.state) { this.state = text; this.around.show(next); }
@@ -110,7 +119,9 @@ export class Watcher {
     // Trang Zalo đang tải thì chưa đủ thứ để đọc; vài lần liền mới chắc là Zalo đã đổi
     if ((code === "changed" || code === "silent") && this.fails < 4) this.show({ at: "starting" });
     else this.show({ at: "trouble", code, message });
-    return lost || this.fails < 4 ? LOOK : Math.min(MINUTE, LOOK * 2 ** (this.fails - 3));
+    const { look } = this.pace, quiet = this.around.quiet();
+    // Có người đang đợi ở Thư viện thì Zalo vừa mở lại là phải biết ngay; không thì cứ thưa dần
+    return (lost && !quiet) || this.fails < 4 ? look : Math.min(quiet ? 5 * MINUTE : MINUTE, look * 2 ** (this.fails - 3));
   }
 
   private async step(): Promise<number> {
@@ -123,7 +134,7 @@ export class Watcher {
     if ((await place.allowed()) !== "granted") return this.fail("permission", place.need);
 
     if (!this.link) {
-      const wake = now - this.wokenAt > 5 * MINUTE;
+      const wake = !around.quiet() && now - this.wokenAt > 5 * MINUTE;
       if (wake) this.wokenAt = now;
       const c = await around.connect(wake);
       if (!c.ok) return this.fail(c.code === "retry" ? "silent" : c.code, c.error);
@@ -136,7 +147,7 @@ export class Watcher {
     const { target, account } = this.link, accountId = account.id;
     if (!this.index) {
       const index = await this.readIndex(place.open(), accountId);
-      if (!index) { this.show({ at: "trouble", code: "no-backup", message: "Tài khoản này chưa có trong kho. Hãy chạy Backup hôm nay một lần trước." }); return 10 * SECOND; }
+      if (!index) { this.show({ at: "trouble", code: "no-backup", message: "Tài khoản này chưa có trong kho. Hãy chạy Backup hôm nay một lần trước." }); return around.quiet() ? 10 * MINUTE : 10 * SECOND; }
       this.index = index;
       // So lại từ đầu với kho: đó là phần chạy bù
       this.seen.clear();
@@ -153,7 +164,7 @@ export class Watcher {
     };
     const today = dayOf(now, this.index.tz), floor = addDays(today, -7);
 
-    const asked = around.now(), recent = await get("last", { accountId, since: now - 7 * DAY }), look = Math.max(LOOK, EASE * (around.now() - asked));
+    const asked = around.now(), recent = await get("last", { accountId, since: now - 7 * DAY }), look = Math.max(this.pace.look, EASE * (around.now() - asked));
     for (const l of recent) {
       const before = this.seen.get(l.key), saved = this.index.newest.get(l.key), sign = signOf(l);
       if (before?.sign === sign || !wanted(l.key)) continue;
@@ -179,7 +190,7 @@ export class Watcher {
         this.add(r.key, dayOf(r.ts, this.index.tz), {});
       }
       this.recalled = known;
-      this.slowAt = around.now() + Math.max(SLOW, EASE * (around.now() - now));
+      this.slowAt = around.now() + Math.max(this.pace.slow, EASE * (around.now() - now));
     }
 
     if (this.linkedAt && now - this.linkedAt > SETTLE) {
@@ -189,16 +200,17 @@ export class Watcher {
     }
 
     const due = [...this.pending].filter(([key, p]) => p.after <= now && wanted(key)).sort(([, a], [, b]) => b.ts - a.ts);
-    if (!due.length || now < this.saveAt) {
+    const ready = this.lastAt + this.pace[place.kind === "local" ? "local" : "far"];
+    if (!due.length || now < ready) {
       this.fails = 0;
       this.show({ at: "watching" });
-      const next = due.length ? this.saveAt : Math.min(...[...this.pending].flatMap(([key, p]) => (wanted(key) ? [Math.max(p.after, this.saveAt)] : [])));
+      const next = due.length ? ready : Math.min(...[...this.pending].flatMap(([key, p]) => (wanted(key) ? [Math.max(p.after, ready)] : [])));
       return Math.max(SECOND / 2, Math.min(look, next - now));
     }
-    return this.save(target, account, due.slice(0, CHUNK), due.length > CHUNK, place.kind === "local" ? GAP.local : GAP.far);
+    return this.save(target, account, due.slice(0, CHUNK), due.length > CHUNK);
   }
 
-  private async save(target: Target, account: Account, picked: [string, Pending][], more: boolean, gap: number): Promise<number> {
+  private async save(target: Target, account: Account, picked: [string, Pending][], more: boolean): Promise<number> {
     this.show({ at: "saving" });
     // Lấy ra trước: cuộc nào đổi tiếp trong lúc đang ghi thì được thêm lại
     for (const [key] of picked) this.pending.delete(key);
@@ -224,10 +236,10 @@ export class Watcher {
     if (r.error) return this.fail(r.error.code, r.error.message);
     this.fails = 0;
     this.order = false;
-    this.saveAt = more ? 0 : now + gap;
+    this.lastAt = more ? -Infinity : now;
     if (more) return 0;
     this.show({ at: "watching" });
-    return Math.min(gap, LOOK);
+    return Math.min(this.pace.local, this.pace.look);
   }
 
   private add(key: string, since: string, { ts = 0, after = 0, tries = 0, reacted }: { ts?: number; after?: number; tries?: number; reacted?: number }) {
@@ -240,7 +252,7 @@ export class Watcher {
 
   /** Sang kho khác hoặc tài khoản khác: những gì đang nhớ không còn đúng */
   private forget() {
-    this.index = null; this.reacted = this.recalled = null; this.savedAt = undefined; this.saveAt = 0;
+    this.index = null; this.reacted = this.recalled = null; this.savedAt = undefined; this.lastAt = -Infinity;
     for (const m of [this.seen, this.pending, this.muted, this.early]) m.clear();
   }
 

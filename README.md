@@ -10,7 +10,7 @@ Extension Chrome sao lưu tin nhắn, ảnh và file từ Zalo Web vào một th
 
 Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc gì, lưu ở đâu, gửi đi đâu: xem [Chính sách riêng tư](PRIVACY.md).
 
-**Đang có (0.27.0):**
+**Đang có (0.28.0):**
 
 - **Backup hôm nay**, **Tự động backup** (mỗi ngày một lần, hoặc 30 phút đến 12 giờ một lần), **Backup tất cả** (lùi về tin cũ nhất lấy được).
 - Chọn từng nhóm, từng loại nội dung cần lưu.
@@ -21,7 +21,7 @@ Trang giới thiệu: https://vuthaihoc.github.io/zalo-ext/. Extension đọc g�
 - **Nhãn dán**: lưu hình và chữ của từng nhãn, tìm được theo chữ đó.
 - **Thư viện**: tìm tin nhắn, ảnh và video, tệp, link; lọc theo cuộc trò chuyện, người gửi, thời gian, lượt thích; xếp cuộc trò chuyện theo Ưu tiên, Khác và nhãn như trong Zalo; đọc theo dòng thời gian và lịch.
 - **Mã hoá**: bật riêng cho Google Drive hoặc S3 thì cả nội dung lẫn tên file được mã hoá trước khi gửi đi. Mở lại bằng mật khẩu, mã khôi phục, hoặc `rclone`.
-- **Live mode**: Thư viện đang mở thì tin mới bên Zalo tự được lưu và hiện ra sau vài giây.
+- **Live mode**: Thư viện đang mở thì tin mới bên Zalo tự được lưu và hiện ra sau vài giây. Chỉ mở Zalo thì cũng tự lưu, thưa hơn.
 - **Xem tin cũ ngay trong Zalo**: bấm **Bản backup** dưới tên cuộc trò chuyện, hoặc cuộn tới chỗ Zalo hết tin thì hiện tiếp tin từ bản backup.
 
 Việc còn lại: xem [PLAN.MD](PLAN.MD).
@@ -100,7 +100,7 @@ Bản ẩn không vào được Zalo thì lượt đầu trong ngày thử lại
 
 Icon trên thanh công cụ có **chấm đỏ** nghĩa là tự động backup chưa chạy được, hoặc lượt gần nhất bị lỗi. Mở mục **Backup** sẽ thấy còn thiếu việc gì, cách làm và nút để làm luôn. Đủ hết thì hiện tick xanh "Tự động backup đã sẵn sàng". Không cần tự động backup thì bấm **Tôi không cần tự động backup**, chấm đỏ sẽ tắt.
 
-Mọi thứ ổn thì icon có **dấu xanh** trong 5 phút sau khi backup xong, rồi **đếm ngược** tới lượt tự động kế tiếp: `2h` là khoảng 2 giờ, `20p` là 20 phút. Dấu `…` là đang chạy, dấu `!` đỏ là lượt vừa rồi có lỗi, dấu `!` cam là chưa backup được vì chưa vào được Zalo.
+Mọi thứ ổn thì icon có **dấu xanh** trong 5 phút sau khi backup xong, rồi **đếm ngược** tới lượt tự động kế tiếp: `2h` là khoảng 2 giờ, `20p` là 20 phút. **Con mắt** là đang theo dõi Zalo và tự lưu tin mới, hiện thay cho dấu xanh và số đếm ngược. Dấu `…` là đang chạy, dấu `!` đỏ là lượt vừa rồi có lỗi, dấu `!` cam là chưa backup được vì chưa vào được Zalo.
 
 Lưu vào thư mục trên máy thì cần chọn **Cho phép mỗi lần truy cập** khi Chrome hỏi. Nếu lúc chạy chưa ghi được, tin và ảnh được giữ tạm trong extension và ghi bù sau.
 
@@ -162,6 +162,8 @@ Gõ không dấu cũng tìm được. Cũng có thể lọc bằng cách gõ nga
 ### Live mode
 
 Khi Thư viện đang mở, extension xem Zalo có gì mới khoảng 5 giây một lần, chỉ backup những cuộc vừa có tin, rồi hiện tin ra ngay. Lưu lên S3 thì gom lại, chừng 10 giây một lần. Tin bạn tự gửi cũng được lưu. Lượt thích và tin bị thu hồi thì chậm hơn, khoảng một phút.
+
+**Chỉ mở Zalo, không mở Thư viện** thì tin mới cũng tự được lưu, mỗi phút với thư mục trên máy và 5 phút với kho trên mạng. Nhờ vậy giữ được nhiều tin trước khi bị thu hồi; tin bị thu hồi ngay trong lúc chờ thì có thể không kịp. Công tắc **Lưu tin mới khi đang dùng Zalo** nằm trong mục **Tự động backup**, bật sẵn nếu bạn đã bật tự động backup. Đóng Zalo thì dừng. Vẫn nên giữ lịch tự động, để lưu cả lúc Zalo đang đóng.
 
 - **Mặc định bật.** Tắt bằng công tắc ở đầu Thư viện. Dòng chữ bên cạnh cho biết đang theo dõi, hay vướng gì: chưa mở Zalo, chưa đăng nhập, chưa ghi được vào nơi lưu.
 - Cần Zalo Web đang mở và đã đăng nhập; extension không tự mở Zalo cho việc này. Mở Zalo sau thì phần còn thiếu trong bảy ngày gần nhất tự được lưu bù. Lâu hơn thì bấm **Backup hôm nay** hoặc để tự động backup lo.

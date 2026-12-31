@@ -4,7 +4,7 @@ import { type Around, type Batch, type BatchResult, isLive, type LiveState, Watc
 import type { ErrorCode } from "../../src/core/errors.ts";
 import type { Overrides } from "../../src/core/rules.ts";
 import type { DayFile, ZaloMessage } from "../../src/core/types.ts";
-import { DEFAULTS, type Tired } from "../../src/engine/types.ts";
+import { DEFAULTS, isQuiet, readSettings, type Tired } from "../../src/engine/types.ts";
 import type { Last, Reply } from "../../src/zalo/protocol.ts";
 import { photo, say, ts, World } from "./kit.ts";
 
@@ -13,7 +13,7 @@ const G1 = "999/conversations/g_1__nhom", no = (code: ErrorCode, error = code as
 class Bench {
   w = new World(); own: Overrides = {}; states: LiveState[] = []; batches: Batch[] = []; asks: string[] = [];
   zalo: "open" | "closed" | "login" = "open"; me = "999"; permission: PermissionState = "granted"; kind = "local"; home = "a"; running = false; reply: BatchResult | null = null;
-  sending = new Set<string>(); reacted: Record<string, number> = {}; met = new Set<string>(); tired: Tired = new Map(); dirs: string[] = []; stop = false;
+  sending = new Set<string>(); reacted: Record<string, number> = {}; met = new Set<string>(); tired: Tired = new Map(); dirs: string[] = []; stop = false; quiet = false; woke: boolean[] = [];
   constructor() {
     const { w } = this;
     w.now = ts("2026-12-22", "09:00");
@@ -30,9 +30,9 @@ class Bench {
   recall(key: string, id: string) { this.w.local[key] = this.w.local[key]!.map((m) => (m.id === id ? { ...m, type: "MSG_UNDO", message: "" } : m)); }
   private gone = (key: string, id: string) => this.w.local[key]?.find((m) => m.id === id)?.type === "MSG_UNDO";
   around: Around = {
-    now: () => this.w.now,
+    now: () => this.w.now, quiet: () => this.quiet,
     busy: async () => this.running,
-    connect: async () => (this.zalo === "closed" ? no("no-zalo") : this.zalo === "login" ? no("login") : { ok: true, value: { target: 1, account: { id: this.me, name: "Tôi" } } }),
+    connect: async (wake) => (this.woke.push(wake), this.zalo === "closed" ? no("no-zalo") : this.zalo === "login" ? no("login") : { ok: true, value: { target: 1, account: { id: this.me, name: "Tôi" } } }),
     ask: async (_t, cmd, args) => {
       this.asks.push(cmd);
       if (this.zalo !== "open") return no("no-zalo");
@@ -331,4 +331,55 @@ describe("Mất nối, lỗi, và nhường lượt khác", () => {
   });
 
   it("mặc định bật", () => { expect([undefined, null, true, false].map(isLive)).toEqual([true, true, true, false]); });
+});
+
+describe("Chỉ có Zalo đang mở: nhịp chậm", () => {
+  beforeEach(async () => { b.quiet = true; await b.backup(); await b.run(60); b.batches = []; });
+  /** Mỗi `step` giây có một tin mới, trong `seconds` giây */
+  const chat = async (seconds: number, step: number, from = 1000) => {
+    const start = b.w.now, end = start + seconds * 1000; let n = 0;
+    while (b.w.now < end) {
+      for (; start + n * step * 1000 <= b.w.now; n++) b.arrive("g1", say(from + n, start + n * step * 1000));
+      const wait = await b.watcher.tick();
+      b.w.now += Math.max(1, wait);
+    }
+    return n;
+  };
+
+  it("tin đầu tiên vẫn được lưu sớm, sau đó gom lại; không sót tin nào", async () => {
+    b.arrive("g1", say(100, b.w.now)); await b.run(25); expect(b.batches).toHaveLength(1); expect(await b.texts()).toContain("tin 100");
+    const n = await chat(600, 7); await b.run(90); expect(b.batches.length).toBeLessThanOrEqual(13); expect(b.batches.length).toBeGreaterThanOrEqual(9);
+    expect((await b.texts()).filter((t) => Number(t.slice(4)) >= 1000)).toHaveLength(n);
+  });
+
+  it("nhóm nhắn liên tục 8 tiếng: kho trên mạng chỉ bị gọi khoảng nghìn lần, thay vì hàng chục nghìn", async () => {
+    b.kind = "s3"; let calls = 0; const { store } = b.w; for (const k of ["read", "write", "list"] as const) { const fn = store[k].bind(store) as (...a: never[]) => never; Object.assign(store, { [k]: (...a: never[]) => { calls++; return fn(...a); } }); }
+    const n = await chat(8 * 3600, 60); await b.run(330); const slow = { batches: b.batches.length, calls };
+    expect((await b.texts()).filter((t) => Number(t.slice(4)) >= 1000)).toHaveLength(n); expect(slow.batches).toBeLessThan(100); expect(slow.calls).toBeLessThan(1500);
+    b.quiet = false; b.batches = []; calls = 0; await chat(600, 10, 9000); expect(calls * 48).toBeGreaterThan(slow.calls * 15);
+  }, 30_000);
+
+  it("mở Thư viện giữa lúc đang đợi thì lưu ngay theo nhịp nhanh, đóng lại thì chậm lại", async () => {
+    b.kind = "drive"; b.arrive("g1", say(100, b.w.now)); await b.run(25); b.arrive("g1", say(101, b.w.now)); await b.run(60); expect(b.batches).toHaveLength(1);
+    b.quiet = false; await b.run(6); expect(b.batches).toHaveLength(2); b.quiet = true; b.arrive("g1", say(102, b.w.now)); await b.run(120); expect(b.batches).toHaveLength(2); await b.run(200); expect(b.batches).toHaveLength(3); expect(await b.texts()).toEqual(expect.arrayContaining(["tin 100", "tin 101", "tin 102"]));
+  });
+
+  it("tin bị thu hồi sau khi đã lưu thì giữ được nội dung", async () => {
+    const m = say(100, b.w.now); b.arrive("g1", m); await b.run(25); b.recall("g1", m.id); await b.run(240); const f = JSON.parse(await (await b.w.store.read(`${G1}/2026/2026-12-22.json`))!.text()) as DayFile;
+    expect(f.messages.find((x) => x.id === m.id)).toMatchObject({ text: "tin 100", recalled: true });
+  });
+
+  it("không đánh thức tab Zalo đang ngủ, và thưa dần khi vướng", async () => {
+    b.woke = []; b.zalo = "closed"; b.asks = []; await b.run(3600); expect(b.woke.length).toBeLessThan(25); expect(b.woke).not.toContain(true); expect(b.state).toMatchObject({ at: "trouble", code: "no-zalo" });
+    b.zalo = "open"; b.arrive("g1", say(100, b.w.now)); await b.run(330); expect(await b.texts()).toContain("tin 100");
+    b.quiet = false; b.zalo = "closed"; b.woke = []; await b.run(60); expect(b.woke.length).toBeGreaterThan(9);
+  });
+
+  it("tài khoản chưa có trong kho: không hỏi kho liên tục", async () => {
+    let asked = 0; const c = new Bench(), read = c.w.store.read.bind(c.w.store); c.quiet = true; c.w.store.read = (p) => { asked++; return read(p); }; await c.run(3600); expect(c.state).toMatchObject({ code: "no-backup" }); expect(asked).toBeLessThan(16);
+  });
+
+  it("chưa chọn thì theo công tắc tự động backup", () => {
+    const of = (daily: object) => isQuiet(readSettings({ daily })); expect([of({}), of({ on: true }), of({ on: true, live: false }), of({ live: true })]).toEqual([false, true, false, true]);
+  });
 });

@@ -2,7 +2,7 @@
 
 [English version below](#privacy-policy-english)
 
-Cập nhật: 31/12/2026. Áp dụng từ bản 0.27.0.
+Cập nhật: 31/12/2026. Áp dụng từ bản 0.28.0.
 
 ZaloKeep Pro sao lưu trò chuyện từ Zalo Web vào nơi **do bạn chọn**. Extension không có máy chủ riêng, không thu thập số liệu và không gửi gì cho tác giả. ZaloKeep Pro không phải sản phẩm của Zalo.
 
@@ -19,6 +19,8 @@ Chỉ đọc trên trang `chat.zalo.me` mà bạn đã đăng nhập, và chỉ 
 - Ảnh đại diện của những nhóm và những người có trong các cuộc trò chuyện đó.
 
 **Trong lúc Thư viện đang mở**, vài giây một lần extension xem cuộc nào vừa có tin mới rồi lưu ngay những cuộc đó, không đợi bạn bấm. Tắt việc theo dõi này bằng công tắc ở đầu Thư viện; đóng Thư viện thì cũng dừng.
+
+**Trong lúc Zalo Web đang mở**, nếu bạn bật **Lưu tin mới khi đang dùng Zalo**, extension cũng xem và lưu những cuộc vừa có tin mới, chừng một đến năm phút một lần, dù Thư viện không mở. Công tắc này nằm trong Cài đặt, mục **Tự động backup**. Nó bật sẵn nếu bạn đã bật tự động backup, và tắt nếu bạn chưa bật. Đóng Zalo thì dừng.
 
 Cuộc trò chuyện bạn ẩn bằng mã PIN trong Zalo **cũng được sao lưu** như các cuộc khác. Không muốn thì tắt cuộc đó trong mục **Chọn nhóm**.
 
@@ -76,7 +78,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 | `identity` | Đăng nhập Google, chỉ khi bạn chọn lưu lên Google Drive |
 | `storage`, `unlimitedStorage` | Cài đặt, mục lục, phần giữ tạm |
 | `sidePanel` | Hiện extension ở bảng bên cạnh |
-| `offscreen` | Chạy sao lưu ở nền, chạy Zalo Web ẩn khi tới giờ tự động mà Zalo đang đóng, và lưu tin mới khi Thư viện đang mở |
+| `offscreen` | Chạy sao lưu ở nền, chạy Zalo Web ẩn khi tới giờ tự động mà Zalo đang đóng, và lưu tin mới khi Thư viện hoặc Zalo đang mở |
 | `scripting` | Nạp lại phần đọc vào tab Zalo đang mở sau khi cài hoặc cập nhật |
 | `alarms` | Tự động backup theo lịch bạn đặt, và chép sang bản sao thứ hai mỗi ngày |
 | `notifications` | Báo kết quả và lỗi; không hiện nội dung tin nhắn |
@@ -85,7 +87,7 @@ Không có nơi nào khác. Tác giả không nhận được, không xem đư�
 ## Xem, tắt và xoá dữ liệu
 
 - **Tắt** từng cuộc trò chuyện hoặc từng loại nội dung trong mục **Chọn nhóm**.
-- **Tắt theo dõi** bằng công tắc ở đầu Thư viện.
+- **Tắt theo dõi** bằng công tắc ở đầu Thư viện, và công tắc **Lưu tin mới khi đang dùng Zalo** trong mục **Tự động backup**.
 - **Tắt ảnh và tên video YouTube** bằng công tắc trong Thư viện, mục **Link**. Những gì đã lấy về được cất cùng ảnh thu nhỏ.
 - **Xoá mục lục** và **Xoá ảnh thu nhỏ** trong mục **Dung lượng**.
 - **Gỡ kết nối** trong mục **Nơi lưu** để extension quên địa chỉ, khoá S3 hoặc đăng nhập Google của nơi đó. File đã lưu ở đó vẫn còn. Khoá mã hoá vẫn được giữ trên máy này, vì có thể đó là chỗ duy nhất còn khoá.
@@ -109,7 +111,7 @@ Câu hỏi hoặc báo lỗi: [GitHub Issues](https://github.com/vuthaihoc/zalo-
 
 # Privacy policy (English)
 
-Last updated: 31 December 2026. Applies from version 0.27.0.
+Last updated: 31 December 2026. Applies from version 0.28.0.
 
 ZaloKeep Pro backs up your Zalo Web chats to a place **you choose**. The extension has no server of its own, collects no analytics, and sends nothing to its author. ZaloKeep Pro is not a Zalo product.
 
@@ -126,6 +128,8 @@ It reads only the `chat.zalo.me` page you are signed in to, and only to back up,
 - Profile pictures of the groups and people in those conversations.
 
 **While the Library is open**, the extension checks every few seconds which conversations have new messages and saves those right away, without waiting for you to click. You can turn this tracking off with the switch at the top of the Library; closing the Library also stops it.
+
+**While Zalo Web is open**, if **Lưu tin mới khi đang dùng Zalo** (Save new messages while using Zalo) is on, the extension also checks for and saves conversations with new messages, about every one to five minutes, even when the Library is closed. The switch is in Settings, under **Tự động backup** (Automatic backup). It is on by default if you have turned on automatic backup, and off if you have not. Closing Zalo stops it.
 
 Conversations you hide with a PIN in Zalo **are backed up too**, like any other. To exclude one, switch it off under **Chọn nhóm** (Choose conversations).
 
@@ -183,7 +187,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 | `identity` | Signing in to Google, only if you choose to store backups on Google Drive |
 | `storage`, `unlimitedStorage` | Settings, index, temporarily held data |
 | `sidePanel` | Showing the extension in the side panel |
-| `offscreen` | Running backups in the background, running Zalo Web hidden when a scheduled backup is due and Zalo is closed, and saving new messages while the Library is open |
+| `offscreen` | Running backups in the background, running Zalo Web hidden when a scheduled backup is due and Zalo is closed, and saving new messages while the Library or Zalo is open |
 | `scripting` | Reloading the reader into an open Zalo tab after an install or update |
 | `alarms` | Automatic backups on the schedule you set, and the daily copy to the second copy |
 | `notifications` | Reporting results and errors; never shows message content |
@@ -192,7 +196,7 @@ Nowhere else. The author does not receive, see, sell or share your data. It is n
 ## Viewing, stopping and deleting
 
 - **Switch off** single conversations or content types under **Chọn nhóm**.
-- **Turn off tracking** with the switch at the top of the Library.
+- **Turn off tracking** with the switch at the top of the Library, and **Lưu tin mới khi đang dùng Zalo** under **Tự động backup**.
 - **Turn off YouTube pictures and titles** with the switch in the Library, under **Link**. What was already fetched is kept with the previews.
 - **Delete the index** under **Dung lượng** (Storage).
 - **Remove a connection** under **Nơi lưu** (Storage places) to make the extension forget that place's address, S3 keys or Google sign-in. Files saved there stay. The encryption key is kept on this computer, because it may be the only copy left.

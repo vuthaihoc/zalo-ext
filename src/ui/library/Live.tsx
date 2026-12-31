@@ -29,6 +29,7 @@ const STORE = new Set(["no-folder", "permission", "missing", "full", "key", "blo
 /** Một câu ngắn cho mỗi tình trạng. account: tài khoản đang xem trong Thư viện */
 export function liveLine(s: LiveState, account: string): Line {
   const zalo: [string, () => void] = ["Mở Zalo", () => void openZalo()], place: [string, () => void] = ["Xem nơi lưu", () => void openPlace()];
+  if (s.at === "off" && s.quiet) return { text: "Chỉ tự lưu vài phút một lần", tone: "off", more: "Thư viện không theo dõi nữa, nhưng tin mới vẫn được lưu trong lúc Zalo đang mở. Tắt hẳn ở Cài đặt, mục Tự động backup." };
   if (s.at === "off") return { text: "Không theo dõi Zalo", tone: "off", more: "Bật lên thì tin mới tự được lưu và hiện ở đây khi Thư viện đang mở." };
   if (s.at === "starting") return { text: "Đang nối với Zalo…", tone: "busy" };
   if (s.at === "waiting") return { text: "Đợi lượt đang chạy xong", tone: "busy", more: "Đang có lượt backup hoặc chuyển kho. Xong thì theo dõi tiếp." };

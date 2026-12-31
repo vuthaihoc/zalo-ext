@@ -29,6 +29,7 @@ function Ask() {
             <li>Ảnh đại diện của những người và nhóm có trong bản sao lưu.</li>
           </ul>
           <p>Mặc định là mọi cuộc trò chuyện, <strong>kể cả cuộc ẩn bằng mã PIN</strong>. Bạn tắt được từng cuộc trong mục Chọn nhóm.</p>
+          <p>Đọc khi bạn bấm backup, khi tới lịch, và khi Thư viện đang mở. Nếu bạn bật tự động backup thì cả trong lúc Zalo đang mở.</p>
         </section>
         <section>
           <h2>Dùng để làm gì</h2>

@@ -16,6 +16,7 @@ ZaloKeep Pro sao lưu tin nhắn, ảnh, video và tệp từ Zalo Web vào mộ
 SAO LƯU
 • Backup hôm nay: một nút để lưu tin trong ngày.
 • Tự động backup: mỗi ngày một lần, hoặc cách nhau từ 30 phút đến 12 giờ. Lỡ giờ thì chạy bù khi bạn mở lại Chrome.
+• Lưu tin mới khi đang dùng Zalo: cứ vài phút một lần, để kịp giữ nhiều tin trước khi bị thu hồi. Tắt được.
 • Backup tất cả: lùi dần về tin cũ nhất còn lấy được. Dừng lúc nào cũng được, lần sau chạy tiếp.
 • Chọn từng cuộc trò chuyện, và chọn riêng tin nhắn, ảnh, video, thoại hay tệp.
 
@@ -95,7 +96,7 @@ The search index of the user's backup and any messages or photos waiting to be w
 `offscreen`
 
 ```text
-A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. It also copies the backup between the storage locations the user has connected. When a backup scheduled by the user is due and Zalo Web is not open, the document loads chat.zalo.me in a frame, using the user's existing sign-in, and removes it when that backup ends. While the user has the Library page open, it also saves new messages as they arrive; it is closed when the Library is closed or this option is switched off.
+A backup can take from minutes to hours. The offscreen document downloads photos and files as blobs and writes them to the user's folder or bucket, which the service worker cannot do reliably because it is stopped when idle. It also copies the backup between the storage locations the user has connected. When a backup scheduled by the user is due and Zalo Web is not open, the document loads chat.zalo.me in a frame, using the user's existing sign-in, and removes it when that backup ends. It also saves new messages while the user has the Library page open, or has Zalo Web open with "Lưu tin mới khi đang dùng Zalo" (save new messages while using Zalo) switched on; it is closed when those pages are closed or the option is switched off.
 ```
 
 `scripting`

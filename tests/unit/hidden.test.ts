@@ -1,5 +1,7 @@
 /** Zalo ẩn trong trang ngầm: phần nối trong trang Zalo tự nhận ra mình nằm ở đâu, và đường dây hỏi đáp với nó */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONSENT } from "../../src/app/consent.ts";
+import { STAY_PORT } from "../../src/app/live.ts";
 import { HIDDEN, PANEL_PORT, type Reply } from "../../src/zalo/protocol.ts";
 
 vi.mock("../../src/zalo/beyond.ts", () => ({ beyond: () => {} }));
@@ -8,15 +10,17 @@ const port = (name: string) => ({ name, sent: [] as { id: number; cmd: string }[
 let told: unknown[], joined: string[], hear: number, onConnect: Hub<[ReturnType<typeof port>]>;
 beforeEach(() => {
   told = []; joined = []; hear = 0; onConnect = new Hub(); vi.resetModules();
-  vi.stubGlobal("chrome", { runtime: { getURL: (p: string) => `chrome-extension://abc/${p}`, sendMessage: async (m: unknown) => { told.push(m); }, connect: ({ name }: { name: string }) => { joined.push(name); return port(name); }, onConnect, onMessage: { addListener: () => { hear++; } } } });
+  // Đã đồng ý và đã bật tự động: nơi nào được giữ đường nối tự lưu thì sẽ nối
+  const stored: Record<string, unknown> = { agreed: { v: CONSENT }, settings: { daily: { on: true } } };
+  vi.stubGlobal("chrome", { storage: { local: { get: async (k: string) => ({ [k]: stored[k] }), onChanged: { addListener: () => {} } } }, runtime: { id: "abc", getURL: (p: string) => `chrome-extension://abc/${p}`, sendMessage: async (m: unknown) => { told.push(m); }, connect: ({ name }: { name: string }) => { joined.push(name); return port(name); }, onConnect, onMessage: { addListener: () => { hear++; } } } });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
-const at = async (parents: string[], name = "") => { vi.stubGlobal("location", { ancestorOrigins: parents }); vi.stubGlobal("window", { name }); await import("../../src/zalo/bridge.ts"); return { told, joined, hear }; };
+const at = async (parents: string[], name = "") => { vi.stubGlobal("location", { ancestorOrigins: parents }); vi.stubGlobal("window", { name }); await import("../../src/zalo/bridge.ts"); await new Promise((ok) => setTimeout(ok, 5)); return { told, joined, hear }; };
 
 describe("Trang Zalo tự nhận ra mình nằm ở đâu", () => {
   const ME = "chrome-extension://abc", HERE = { to: "bg", type: "here" };
-  it("ở tab: nghe câu hỏi, báo là vừa mở", async () => expect(await at([])).toEqual({ told: [HERE], joined: [], hear: 1 }));
-  it("trong side panel: nối ra, báo là vừa mở", async () => expect(await at([ME])).toEqual({ told: [HERE], joined: [PANEL_PORT], hear: 0 }));
+  it("ở tab: nghe câu hỏi, báo là vừa mở", async () => expect(await at([])).toEqual({ told: [HERE], joined: [STAY_PORT], hear: 1 }));
+  it("trong side panel: nối ra, báo là vừa mở", async () => expect(await at([ME])).toEqual({ told: [HERE], joined: [PANEL_PORT, STAY_PORT], hear: 0 }));
   it("khung ẩn: nối ra đường riêng, không báo, để không tự bảo mình nhường chỗ", async () => expect(await at([ME], HIDDEN)).toEqual({ told: [], joined: [HIDDEN], hear: 0 }));
   it("nằm trong trang đăng nhập ở khung của ta: báo là chưa đăng nhập", async () => expect(await at(["https://id.zalo.me", ME])).toEqual({ told: [{ to: "offscreen", type: "zalo-out" }], joined: [], hear: 0 }));
   it("ở mọi chỗ khác thì im lặng", async () => { for (const p of [["https://id.zalo.me"], ["https://xau.example"], ["chrome-extension://khac"], ["https://xau.example", ME], [ME, ME]]) { vi.resetModules(); expect(await at(p, HIDDEN)).toEqual({ told: [], joined: [], hear: 0 }); } });

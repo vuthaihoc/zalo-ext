@@ -123,7 +123,7 @@ Bốn tab: **Zalo · Backup · Chọn nhóm · Thư viện**, và nút bánh ră
   - Đo ở Chrome 157 trên Linux, 25/12/2026. Trang giả trong khung ẩn thấy cùng IndexedDB, localStorage và cookie với tab, đồng hồ không bị làm chậm, `visibilityState` là `visible`. Trang `chat.zalo.me` thật, chưa đăng nhập, tải được trong khung và sang trang đăng nhập sau khoảng 6 giây. Với tài khoản thật, cùng ngày và cùng máy: Zalo đóng hết, lượt tự động vẫn xong và icon có dấu xanh. **Chưa thử với tài khoản thật:** mở Zalo giữa lượt; Windows và macOS.
 - Đã đăng xuất Zalo, hết quyền Drive hay sai khoá S3: gửi thông báo, không thử lại vô hạn.
 - **Chưa sẵn sàng thì báo rõ.** Icon trên thanh công cụ có chấm đỏ; mục Backup liệt kê từng việc, việc nào xong có tick xanh, việc nào thiếu có cách làm và nút bấm (danh sách ở dưới).
-- **Đang ổn thì cũng cho biết** (0.23.0): icon có dấu xanh 5 phút sau khi backup xong trọn vẹn, rồi đếm ngược tới lượt sau (`2h`, `20p`). Trong giờ cuối số đổi 5 phút một lần, 10 phút cuối mới từng phút, để khỏi đánh thức service worker suốt ngày.
+- **Đang ổn thì cũng cho biết** (0.23.0): icon có dấu xanh 5 phút sau khi backup xong trọn vẹn, rồi đếm ngược tới lượt sau (`2h`, `20p`). Đang theo dõi Zalo (Live mode) thì có con mắt thay cho cả hai (0.28.0), vì lúc đó tin mới được lưu liên tục. Trong giờ cuối số đổi 5 phút một lần, 10 phút cuối mới từng phút, để khỏi đánh thức service worker suốt ngày.
 - **Lượt lặp lại không vào được Zalo** thì không im lặng đếm lại như trước (0.23.1): icon hiện dấu `!` màu cam, mục Backup nói đã lỡ từ lúc nào kèm nút mở Zalo, và mỗi ngày có tối đa một thông báo. Zalo vừa mở, ở tab hay trong side panel, thì lượt đó chạy bù ngay.
 - Những việc phải đủ:
   1. Đã chọn nơi lưu.
@@ -242,7 +242,11 @@ Dành cho lúc Zalo đã dọn tin cũ, hoặc vừa đăng nhập trên máy m�
 
 Thư viện đang mở thì tin mới bên Zalo tự được backup và hiện ra, không phải bấm gì.
 
-- **Chỉ chạy khi có Thư viện đang mở** (tab, side panel hay trang Cài đặt). Mặc định bật, có công tắc ở đầu Thư viện.
+- **Nhịp nhanh khi có Thư viện đang mở** (tab, side panel hay trang Cài đặt). Mặc định bật, có công tắc ở đầu Thư viện.
+- **Nhịp chậm khi chỉ có Zalo đang mở** (0.28.0): 20 giây xem một lần, ghi cách nhau 1 phút với thư mục trên máy, 5 phút với kho trên mạng. Công tắc ở mục Tự động backup (`daily.live`), chưa chọn thì theo công tắc tự động backup, để người chưa bật gì không bỗng dưng bị đọc suốt.
+  - Trang Zalo giữ một đường nối tới service worker (`stay` trong `src/zalo/bridge.ts`), chỉ khi được bật. Còn nối là còn theo dõi, đóng Zalo thì service worker ngủ hẳn. Không đánh thức tab Zalo đang ngủ.
+  - Vì sao phải chậm: mô phỏng nhóm nhắn liên tục 8 tiếng với kho trên mạng, nhịp chậm gọi kho 873 lần, nhịp nhanh khoảng 26.000 lần. File của ngày bị ghi lại cả file, nên kho bật lưu phiên bản cũ còn phình theo số lần ghi.
+  - Đo ở Chrome 157 trên Linux với Zalo giả: phần nền chiếm khoảng 40 MB, CPU dưới 0,1%.
 - **Nhận ra thay đổi:** 5 giây một lần hỏi tin cuối của từng cuộc rồi so với mục lục trong kho, chỉ đọc những cuộc đã đổi. Lượt thích và tin thu hồi không làm tin cuối đổi nên hỏi riêng, mỗi phút một lần. Zalo trả lời chậm thì tự hỏi thưa đi.
 - **Gom lại rồi ghi:** thư mục trên máy cách nhau ít nhất 4 giây, S3 là 10 giây. Tin mình đang gửi thì đợi 2 giây rồi đọc, và đọc lại thưa dần cho tới khi gửi xong. Mỗi gói tối đa 20 cuộc, cuộc mới nhất trước. Không ghi báo cáo `_runs/`; nhật ký ở `_logs/live-<giờ>.jsonl`, nửa giờ một file, hôm sau ghi đè.
 - **Chạy bù** khi vừa mở Thư viện và khi nối lại được với Zalo, tối đa bảy ngày. Xa hơn là việc của các lượt backup thường.
